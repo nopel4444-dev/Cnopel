@@ -1,5 +1,6 @@
 let curBranch = localStorage.getItem('cnopel_branch') || 'b1';
-const getDbUrl = () => 'https://firebaseio.com_' + curBranch + '.json';
+const getDbUrl = () => 'https://cnopel-default-rtdb.firebaseio.com/' + curBranch + '.json';
+
 
 const DEFAULT_DB = {
   prof: { name: 'C.Nopel — Owner', email: 'cnopel@pos.com', role: 'مالك', biz: 'C.Nopel', pin: '1234' },
