@@ -1,7 +1,6 @@
 let curBranch = localStorage.getItem('cnopel_branch') || 'b1';
 const getDbUrl = () => 'https://cnopel-default-rtdb.firebaseio.com/' + curBranch + '.json';
 
-
 const DEFAULT_DB = {
   prof: { name: 'C.Nopel — Owner', email: 'cnopel@pos.com', role: 'مالك', biz: 'C.Nopel', pin: '1234' },
   set: { round: false, over: true, disc: false, pre: false, game: false, shift: false, hideShf: false, hideInv: false, qr: false, rec: false, recTitle: 'C.Nopel', recNote: 'شكراً لزيارتكم' },
@@ -49,8 +48,8 @@ const save = () => {
   isSaving = true;
   db.updatedAt = Date.now();
   localStorage.setItem('cnopel_pro_' + curBranch, JSON.stringify(db));
-  fetch(getDbUrl(), { method: 'PUT', body: JSON.stringify(db) }).finally(() => {
-    setTimeout(() => { isSaving = false; }, 2000);
+  return fetch(getDbUrl(), { method: 'PUT', body: JSON.stringify(db) }).finally(() => {
+    setTimeout(() => { isSaving = false; }, 1200);
   });
 };
 
@@ -68,11 +67,28 @@ async function syncCloud() {
       if (!document.getElementById('sec-rep').classList.contains('hidden')) renderRep();
       if (!document.getElementById('sec-shf').classList.contains('hidden')) renderShf();
       if (!document.getElementById('sec-exp').classList.contains('hidden')) renderExp();
+
+      if (!document.getElementById('mInv').classList.contains('hidden') && selId) {
+        const curSt = db.stations.find(s => s.id === selId);
+        if (!curSt || !curSt.act) {
+          closeM('mInv');
+          notify('ℹ️ تم إغلاق الجلسة من جهاز آخر');
+        } else {
+          renderInv();
+        }
+      }
+      if (!document.getElementById('mStart').classList.contains('hidden') && selId) {
+        const curSt = db.stations.find(s => s.id === selId);
+        if (curSt && curSt.act) {
+          closeM('mStart');
+          notify('ℹ️ تم بدء الجلسة من جهاز آخر');
+        }
+      }
     }
   } catch (e) {}
 }
 
-setInterval(syncCloud, 5000);
+setInterval(syncCloud, 2000);
 
 function notify(msg) {
   const t = document.getElementById('toast');
@@ -104,7 +120,7 @@ const fmt = ms => {
 const getElapsed = act => !act ? 0 : (act.paused ? act.acc : act.acc + (Date.now() - act.t));
 
 function calcCost(st) {
-  if (!st.act || st.type === 'cafe') return 0;
+  if (!st || !st.act || st.type === 'cafe') return 0;
   if (st.act.m === 'game') return st.g || st.s;
   let el = getElapsed(st.act);
   if (st.act.limit && !db.set.over) el = Math.min(el, st.act.limit * 60000);
@@ -177,10 +193,15 @@ function renderDash() {
   }).join('');
 }
 
-function openStart(id) {
+async function openStart(id) {
+  await syncCloud();
   if (db.set.shift && !db.activeShift) return notify('⚠️ يجب فتح شيفت أولاً من القائمة!');
-  selId = id;
   const st = db.stations.find(s => s.id === id);
+  if (!st) return;
+  if (st.act) return openInv(id);
+  if (st.maint) return notify('🔧 الجهاز في الصيانة');
+
+  selId = id;
   document.getElementById('mTitle').innerText = st.name;
   document.getElementById('pS').innerText = st.s + ' ج.م';
   document.getElementById('pM').innerText = st.m + ' ج.م';
@@ -206,6 +227,11 @@ function selTime(t) {
 
 function confirmStart() {
   const st = db.stations.find(s => s.id === selId);
+  if (!st) return;
+  if (st.act) {
+    closeM('mStart');
+    return openInv(st.id);
+  }
   let limit = tmpTime === 'fixed' ? Number(document.getElementById('sMins').value) : null;
   let startStr = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
   st.act = { t: Date.now(), acc: 0, paused: false, m: tmpMode, limit, startStr, ord: [] };
@@ -222,45 +248,67 @@ function quickInvoice() {
   openInv(act.id);
 }
 
-function openInv(id) {
+async function openInv(id) {
+  await syncCloud();
+  const st = db.stations.find(s => s.id === id);
+  if (!st || !st.act) {
+    renderDash();
+    return notify('ℹ️ هذا الجهاز غير مشغّل حالياً');
+  }
   selId = id;
   document.getElementById('iDisc').value = 0;
   document.getElementById('dBox').classList.toggle('hidden', !db.set.disc);
   document.getElementById('mInv').classList.remove('hidden');
   renderInv();
 }
-function setInvMode(m) { db.stations.find(s => s.id === selId).act.m = m; save(); renderInv(); renderDash(); }
+
+function setInvMode(m) {
+  const st = db.stations.find(s => s.id === selId);
+  if (!st || !st.act) return;
+  st.act.m = m;
+  save(); renderInv(); renderDash();
+}
+
 function togglePause() {
-  const act = db.stations.find(s => s.id === selId).act;
+  const st = db.stations.find(s => s.id === selId);
+  if (!st || !st.act) return;
+  const act = st.act;
   if (act.paused) { act.t = Date.now(); act.paused = false; } else { act.acc += Date.now() - act.t; act.paused = true; }
   save(); renderInv(); renderDash();
 }
+
 function changeLimit() {
   const st = db.stations.find(s => s.id === selId);
+  if (!st || !st.act) return;
   openForm('تعديل مدة الحجز', '<label class="muted">الوقت بالدقيقة (0 لوقت مفتوح):</label><input type="number" id="fLim" value="' + (st.act.limit || 0) + '">', () => {
     const m = Number(document.getElementById('fLim').value);
     st.act.limit = m > 0 ? m : null;
     save(); renderInv(); notify('⏱️ تم تحديث الوقت');
   });
 }
+
 function transferStation() {
   const free = db.stations.filter(s => !s.act && !s.maint && s.type !== 'cafe');
   if (!free.length) return notify('لا يوجد أجهزة متاحة للنقل');
   openForm('نقل إلى جهاز آخر', '<label class="muted">اختر الجهاز المتاح:</label><select id="fTr">' + free.map(s => '<option value="' + s.id + '">' + s.name + '</option>').join('') + '</select>', () => {
     const toId = Number(document.getElementById('fTr').value), old = db.stations.find(s => s.id === selId), nxt = db.stations.find(s => s.id === toId);
+    if (!old || !old.act || !nxt) return false;
     nxt.act = old.act; old.act = null; selId = nxt.id;
     save(); renderInv(); renderDash(); notify('🔄 تم النقل إلى ' + nxt.name);
   });
 }
+
 function toggleBufPicker() { document.getElementById('iBtns').classList.toggle('hidden'); }
 function selPay(p) {
   payMethod = p;
   document.getElementById('payCash').classList.toggle('active', p === 'cash');
   document.getElementById('payInsta').classList.toggle('active', p === 'insta');
 }
+
 function renderInv() {
   const st = db.stations.find(s => s.id === selId);
   if (!st || !st.act) return;
+  st.act.ord = st.act.ord || [];
   document.getElementById('iName').innerText = st.name;
   document.getElementById('iStartAt').innerText = st.type === 'cafe' ? '☕ طاولة كافيه' : '🕒 بدأ الساعة ' + st.act.startStr;
   document.getElementById('iTime').innerText = st.type === 'cafe' ? 'طلبات كافيه' : fmt(getElapsed(st.act));
@@ -274,20 +322,33 @@ function renderInv() {
   document.getElementById('iOrders').innerHTML = st.act.ord.map((o, idx) => '<div class="row"><span>' + o.name + '</span><span>' + o.p + ' ج.م <button type="button" onclick="remOrd(' + idx + ')" class="btn-red" style="padding:2px 6px;font-size:11px">✕</button></span></div>').join('');
   document.getElementById('iBtns').innerHTML = db.prods.map(p => '<button type="button" onclick="addOrd(' + p.id + ')" class="btn-outline">' + p.name + ' (' + p.p + ')</button>').join('');
 }
+
 function addOrd(pid) {
   const p = db.prods.find(x => x.id === pid);
+  const st = db.stations.find(s => s.id === selId);
+  if (!p || !st || !st.act) return;
   if (p.st <= 0) return notify('⚠️ نفد المخزون من ' + p.name);
   p.st--;
-  db.stations.find(s => s.id === selId).act.ord.push({ id: p.id, name: p.name, p: p.p });
+  st.act.ord.push({ id: p.id, name: p.name, p: p.p });
   save(); renderInv();
 }
+
 function remOrd(idx) {
-  const st = db.stations.find(s => s.id === selId), item = st.act.ord.splice(idx, 1)[0], p = db.prods.find(x => x.id === item.id);
+  const st = db.stations.find(s => s.id === selId);
+  if (!st || !st.act) return;
+  const item = st.act.ord.splice(idx, 1)[0], p = db.prods.find(x => x.id === item.id);
   if (p) p.st++;
   save(); renderInv();
 }
+
 function payInv() {
-  const st = db.stations.find(s => s.id === selId), tc = calcCost(st), bc = st.act.ord.reduce((a, b) => a + b.p, 0), d = Number(document.getElementById('iDisc').value) || 0;
+  const st = db.stations.find(s => s.id === selId);
+  if (!st || !st.act) {
+    closeM('mInv');
+    renderDash();
+    return notify('ℹ️ تم إغلاق الجلسة بالفعل');
+  }
+  const tc = calcCost(st), bc = (st.act.ord || []).reduce((a, b) => a + b.p, 0), d = Number(document.getElementById('iDisc').value) || 0;
   const tot = Math.max(0, tc + bc - d);
   db.invs.unshift({ st: st.name, type: st.type, tc, bc, tot, pay: payMethod === 'cash' ? 'كاش' : 'انستاباي', date: new Date().toISOString().slice(0, 10), t: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) });
   st.act = null;
@@ -376,10 +437,15 @@ function addCafeTable() {
   });
 }
 
-function openCafe(id) {
+async function openCafe(id) {
+  await syncCloud();
   const st = db.stations.find(s => s.id === id);
-  if (!st.act) st.act = { t: Date.now(), acc: 0, paused: false, m: 'cafe', limit: null, startStr: '', ord: [] };
-  save(); openInv(id);
+  if (!st) return;
+  if (!st.act) {
+    st.act = { t: Date.now(), acc: 0, paused: false, m: 'cafe', limit: null, startStr: '', ord: [] };
+    save();
+  }
+  openInv(id);
 }
 
 function renderBuf() {
