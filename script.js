@@ -28,7 +28,7 @@ let flt = 'all', expFlt = 'all', bokFlt = 'all', mngType = 'device', selId = nul
 let curBranch = localStorage.getItem('cnopel_branch') || 'b1';
 const getDbUrl = () => 'https://' + 'cnopel-default-rtdb.' + 'firebaseio.com' + '/cnopel_' + curBranch + '.json';
 const save = () => {
-  localStorage.setItem('cnopel_pro_' + curBranch, JSON.stringify(db));
+  t('cnopel_pro_' + curBranch, JSON.stringify(db));
   fetch(getDbUrl(), { method: 'PUT', body: JSON.stringify(db) }).catch(() => {});
 };
 async function syncCloud() {
