@@ -186,10 +186,9 @@
         storeOrMapUrl: "",
         features: ["شاشات كبيرة / 4K", "مكيف بالكامل", "مأكولات ومشروبات", "واي فاي / كروت نت"],
         extraNotes: "",
-        photos: new Array()
+        photos: []
       }
     },
-
     units: [
       { id: "ps-1", name: "جهاز 1", category: "بلايستيشن", singleRate: 10, multiRate: 20, gameRate: 15, maintenance: false, session: null },
       { id: "ps-2", name: "جهاز 2", category: "بلايستيشن", singleRate: 10, multiRate: 20, gameRate: 15, maintenance: false, session: null },
@@ -253,7 +252,7 @@
           ...structuredClone(DEFAULT_STATE.settings.venue),
           ...((parsed.settings && parsed.settings.venue) || {}),
           features: Array.isArray(parsed.settings?.venue?.features) ? parsed.settings.venue.features : structuredClone(DEFAULT_STATE.settings.venue.features),
-          photos: Array.isArray(parsed.settings?.venue?.photos) ? parsed.settings.venue.photos : new Array()
+          photos: Array.isArray(parsed.settings?.venue?.photos) ? parsed.settings.venue.photos : []
         }
       }
     };
@@ -366,7 +365,6 @@
       isPushingCloud = false;
     }
   }
-
   async function pullFromFirebase(forceRender = false) {
     if (!navigator.onLine || isPushingCloud) return;
     if (!forceRender && Date.now() - lastLocalMutationTs < 1500) return;
@@ -437,6 +435,7 @@
 
   setInterval(() => pullFromFirebase(false), 2000);
   setTimeout(() => pullFromFirebase(true), 200);
+
   function getCurrentEmployee() {
     return (state.employees || []).find((e) => e.id === state.currentEmployeeId) || state.employees[0] || {
       id: "emp-owner",
@@ -530,7 +529,6 @@
     document.getElementById("sideDrawer")?.classList.remove("open");
     document.getElementById("drawerBackdrop")?.classList.add("hidden");
   }
-
   function addAuditLog(action, details) {
     const emp = getCurrentEmployee();
     state.auditLogs.unshift({
@@ -695,7 +693,6 @@
   function closeStartSessionModal() {
     document.getElementById("startSessionModal").classList.add("hidden");
   }
-
   function renderStartSessionModalContent() {
     const unit = state.units.find((u) => u.id === pendingStartDraft.unitId);
     if (!unit) return;
@@ -887,7 +884,7 @@
       fixedMinutes,
       gameCount: initialGames,
       gameRateSnapshot: Number(unit.gameRate || 0),
-      buffetItems: new Array(),
+      buffetItems: [],
       discount: 0,
       isPrepaid: Boolean(options.isPrepaid),
       prepaidAmount: Number(options.prepaidAmount || 0),
@@ -926,6 +923,7 @@
     if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
     showToast(`تم التحويل إلى ${newMode === "multi" ? "ملتي 👥" : "سنجل 👤"} — الحساب يكمل بالسعر الجديد`);
   }
+
   function addGameToSession(unitId, delta = 1) {
     if (!canOperateActiveShift()) return;
     const unit = state.units.find((u) => u.id === unitId);
@@ -946,7 +944,8 @@
     const unit = state.units.find((u) => u.id === unitId);
     if (!unit || !unit.session || unit.session.timeType !== "fixed") return;
 
-    const quickAdd =;
+    const quickAdd = new Array(15, 30, 45, 60);
+
     openSubModal(`
       <div class="modal-header">
         <div>
@@ -977,7 +976,6 @@
       showToast(`تم تمديد الوقت +${addMins} دقيقة (الإجمالي ${unit.session.fixedMinutes} د)`);
     };
   }
-
   function openTransferDialog(unitId) {
     if (!canOperateActiveShift()) return;
     if (!hasPerm("can_transfer_session")) {
@@ -1119,7 +1117,6 @@
     renderAll();
     if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
   }
-
   function changeSessionBuffetQty(unitId, itemId, delta) {
     if (!canOperateActiveShift()) return;
     if (!hasPerm("can_modify_buffet")) {
@@ -1199,7 +1196,7 @@
       gameCount: bd.gameCount,
       gameCost: bd.gameCost,
       buffetCost: bd.buffetCost,
-      buffetItems: structuredClone(unit.session.buffetItems || new Array()),
+      buffetItems: structuredClone(unit.session.buffetItems || []),
       discount: bd.discount,
       prepaidAmount: bd.prepaidAmount,
       total: bd.total,
@@ -1234,7 +1231,7 @@
     const unit = state.units.find((u) => u.id === unitId);
     if (!unit || !unit.session) return;
 
-    (unit.session.buffetItems || new Array()).forEach((item) => {
+    (unit.session.buffetItems || []).forEach((item) => {
       const prod = state.buffetCatalog.find((p) => p.id === item.id);
       if (prod) prod.stock = Number(prod.stock) + Number(item.qty || 0);
     });
@@ -1257,7 +1254,6 @@
     renderAll();
     showToast(`تم إلغاء جلسة ${unit.name}`);
   }
-
   function openSessionModal(unitId) {
     const unit = state.units.find((u) => u.id === unitId);
     if (!unit || !unit.session) return;
@@ -1366,7 +1362,6 @@
         <button class="mode-btn ${s.mode === "multi" ? "active" : ""} ${hasPerm("can_switch_mode") ? "" : "btn-disabled"}"
           onclick="window.switchSessionMode('${unit.id}', 'multi')">👥 ملتي (${unit.multiRate} ج.م)</button>
       </div>
-
       <div class="action-strip-3" style="${bd.isFixed ? "" : "grid-template-columns:1fr 1fr;"}">
         <button class="btn ${hasPerm("can_transfer_session") ? "" : "btn-disabled"}" onclick="window.openTransferDialog('${unit.id}')">نقل الحجز</button>
         <button class="btn ${hasPerm("can_change_time") ? "" : "btn-disabled"}" onclick="window.openChangeTimeDialog('${unit.id}')">تغيير الوقت</button>
@@ -1443,2080 +1438,1062 @@
     document.getElementById("sessionModal").classList.remove("hidden");
   }
 
-  function closeSessionModal() {
-    state.activeSessionUnitId = null;
-    document.getElementById("sessionModal").classList.add("hidden");
-  }
-
   function setPaymentMethod(unitId, method) {
     state.selectedPaymentMethod = method;
     saveState();
     openSessionModal(unitId);
   }
 
+  function closeSessionModal() {
+    state.activeSessionUnitId = null;
+    document.getElementById("sessionModal").classList.add("hidden");
+  }
+
+  function openAddBuffetModal(unitId) {
+    const unit = state.units.find((u) => u.id === unitId);
+    if (!unit || !unit.session) return;
+
+    const listHtml = state.buffetCatalog
+      .map((item) => {
+        const out = Number(item.stock) <= 0;
+        return `
+          <div class="buffet-item-row">
+            <div>
+              <strong>${item.name}</strong>
+              <div style="font-size:0.78rem;color:var(--text-muted);">${item.price} ج.م — متاح: ${item.stock}</div>
+            </div>
+            <button class="btn btn-primary ${out ? "btn-disabled" : ""}"
+              onclick="window.addBuffetItemToSession('${unit.id}', '${item.id}'); window.openAddBuffetModal('${unit.id}');">
+              ${out ? "نفذ" : "+ إضافة"}
+            </button>
+          </div>
+        `;
+      })
+      .join("");
+
+    openSubModal(`
+      <div class="modal-header">
+        <h3>إضافة بوفيه — ${unit.name}</h3>
+        <button class="icon-btn" onclick="window.closeSubModal()">✕</button>
+      </div>
+      <div style="max-height:55vh;overflow-y:auto;">${listHtml}</div>
+      <div style="margin-top:12px;text-align:left;">
+        <button class="btn" onclick="window.closeSubModal()">تم</button>
+      </div>
+    `);
+  }
   function openCurrentInvoiceModal(unitId) {
     const unit = state.units.find((u) => u.id === unitId);
     if (!unit || !unit.session) return;
     const s = unit.session;
     const bd = computeSessionBreakdown(unit);
     const invCfg = state.settings.invoice;
-    const canModBuffet = hasPerm("can_modify_buffet");
+    const headerTitle = invCfg.customEnabled && invCfg.shopName ? invCfg.shopName : state.profile.businessName;
 
-    const buffetDetailHtml =
-      !s.buffetItems || s.buffetItems.length === 0
-        ? `<div style="color:var(--text-muted);font-size:0.86rem;">لا يوجد بوفيه مضاف</div>`
-        : s.buffetItems
-            .map(
-              (item) => `
-              <div class="buffet-item-row">
-                <div><strong>${item.name}</strong> × ${item.qty}</div>
-                <div style="display:flex;align-items:center;gap:6px;">
-                  <strong>${item.price * item.qty} ج.م</strong>
-                  <button class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', 1);window.openCurrentInvoiceModal('${unit.id}')">+</button>
-                  <button class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', -1);window.openCurrentInvoiceModal('${unit.id}')">-</button>
-                </div>
-              </div>
-            `
-            )
-            .join("");
-
-    const box = document.getElementById("currentInvoiceBox");
-    box.innerHTML = `
+    openSubModal(`
       <div class="modal-header">
         <div>
-          <h3>الفاتورة الحالية</h3>
-          <div style="font-size:0.82rem;color:var(--text-muted);">
-            ${invCfg.customEnabled ? `<strong>${invCfg.shopName}</strong> • ` : ""}${unit.name} • بدأ ${formatTimeOnly(s.startedAt)}
-          </div>
+          <div style="font-size:0.78rem;color:var(--text-muted);">${headerTitle}</div>
+          <h3>الفاتورة الحالية — ${unit.name}</h3>
         </div>
-        <button class="icon-btn" onclick="window.closeCurrentInvoiceModal()">✕</button>
+        <button class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
-
-      <div class="invoice-summary-box">
-        <div style="font-weight:800;color:#c4b5fd;margin-bottom:6px;">تفاصيل اللعب</div>
-        <div class="summary-line">
-          <span>${unit.name} — ${s.mode === "multi" ? "ملتي" : "سنجل"} (${formatMinutesHuman(bd.billableSec)})</span>
-          <strong>${bd.timeCost} ج.م</strong>
-        </div>
-        ${
-          bd.gameCount > 0
-            ? `<div class="summary-line"><span>ألعاب (${bd.gameCount} جيم)</span><strong>${bd.gameCost} ج.م</strong></div>`
-            : ""
-        }
+      <div class="buffet-box" style="font-size:0.9rem;">
+        <div class="summary-line"><span>النمط الحالي:</span><strong>${s.mode === "multi" ? "ملتي" : "سنجل"}</strong></div>
+        <div class="summary-line"><span>الوقت المنقضي:</span><strong>${formatClock(bd.elapsedSec)}</strong></div>
+        <div class="summary-line"><span>تكلفة الوقت:</span><strong>${bd.timeCost} ج.م</strong></div>
+        ${state.settings.billing.gamePricingEnabled ? `<div class="summary-line"><span>سعر الألعاب (${bd.gameCount}):</span><strong>${bd.gameCost} ج.م</strong></div>` : ""}
+        <div class="summary-line"><span>تكلفة البوفيه:</span><strong>${bd.buffetCost} ج.م</strong></div>
+        ${bd.discount > 0 ? `<div class="summary-line" style="color:#f87171;"><span>الخصم:</span><strong>- ${bd.discount} ج.م</strong></div>` : ""}
+        ${s.isPrepaid ? `<div class="summary-line" style="color:#86efac;"><span>مدفوع مقدماً:</span><strong>- ${bd.prepaidAmount} ج.م</strong></div>` : ""}
+        <hr style="border-color:var(--border);margin:8px 0;" />
+        <div class="summary-line" style="font-size:1.05rem;"><strong>الإجمالي الكلي:</strong><strong>${bd.total} ج.م</strong></div>
+        ${s.isPrepaid ? `<div class="summary-line" style="font-size:1rem;color:#c4b5fd;"><strong>المتبقي للتحصيل:</strong><strong>${bd.remainingDue} ج.م</strong></div>` : ""}
+        ${invCfg.customEnabled && invCfg.invoiceFooterNote ? `<div style="margin-top:10px;text-align:center;font-size:0.78rem;color:var(--text-muted);">${invCfg.invoiceFooterNote}</div>` : ""}
       </div>
-
-      <div class="invoice-summary-box">
-        <div style="font-weight:800;color:#c4b5fd;margin-bottom:6px;">البوفيه</div>
-        ${buffetDetailHtml}
+      <div style="text-align:left;">
+        <button class="btn btn-primary" onclick="window.closeSubModal()">إغلاق</button>
       </div>
-
-      <div class="invoice-summary-box">
-        <div class="summary-line"><span>اللعب</span><strong>${bd.timeCost + bd.gameCost} ج.م</strong></div>
-        <div class="summary-line"><span>البوفيه</span><strong>${bd.buffetCost} ج.م</strong></div>
-        ${bd.discount > 0 ? `<div class="summary-line" style="color:#fca5a5;"><span>الخصم</span><strong>- ${bd.discount} ج.م</strong></div>` : ""}
-        ${s.isPrepaid ? `<div class="summary-line" style="color:#86efac;"><span>مدفوع مقدماً</span><strong>- ${bd.prepaidAmount} ج.م</strong></div>` : ""}
-        <div class="summary-line total"><span>المطلوب تحصيله</span><span>${bd.remainingDue} ج.م</span></div>
-        <div class="summary-line">
-          <span>طريقة الدفع</span>
-          <strong>${state.selectedPaymentMethod === "instapay" ? "إنستاباي" : "كاش"}</strong>
-        </div>
-      </div>
-
-      ${
-        invCfg.customEnabled && invCfg.invoiceFooterNote
-          ? `<div style="text-align:center;font-size:0.82rem;color:var(--text-muted);margin-bottom:10px;">${invCfg.invoiceFooterNote}</div>`
-          : ""
-      }
-
-      <button class="btn btn-primary" style="width:100%;" onclick="window.closeCurrentInvoiceModal()">إغلاق</button>
-    `;
-
-    document.getElementById("currentInvoiceModal").classList.remove("hidden");
+    `);
   }
 
-  function closeCurrentInvoiceModal() {
-    document.getElementById("currentInvoiceModal").classList.add("hidden");
+  function openSubModal(innerHtml) {
+    const box = document.getElementById("subModalBox");
+    box.innerHTML = innerHtml;
+    document.getElementById("subModal").classList.remove("hidden");
   }
 
-  function openAddBuffetModal(unitId) {
-    if (!canOperateActiveShift()) return;
-    if (!hasPerm("can_add_buffet")) {
-      showToast("غير مسموح للكاشير بإضافة بوفيه");
-      return;
-    }
-
-    const cats = ["الكل", "مشروبات", "وجبات", "أخرى"];
-    const counts = {
-      الكل: state.buffetCatalog.length,
-      مشروبات: state.buffetCatalog.filter((i) => i.category === "مشروبات").length,
-      وجبات: state.buffetCatalog.filter((i) => i.category === "وجبات").length,
-      أخرى: state.buffetCatalog.filter((i) => i.category === "أخرى").length
-    };
-
-    const filtered = state.buffetCatalog.filter((item) => {
-      const matchCat = state.buffetCategoryFilter === "الكل" || item.category === state.buffetCategoryFilter;
-      const q = (state.buffetSearchQuery || "").trim().toLowerCase();
-      const matchQ = !q || item.name.toLowerCase().includes(q);
-      return matchCat && matchQ;
-    });
-
-    const box = document.getElementById("addBuffetBox");
-    box.innerHTML = `
-      <div class="modal-header">
-        <h3>أضف بوفيه</h3>
-        <button class="icon-btn" onclick="window.closeAddBuffetModal()">✕</button>
-      </div>
-
-      <div class="filter-row">
-        ${cats
-          .map((c) => {
-            const label = c === "الكل" ? "الكل" : `${c} (${counts[c] || 0})`;
-            return `<button class="filter-chip ${state.buffetCategoryFilter === c ? "active" : ""}" onclick="window.setBuffetFilter('${unitId}', '${c}')">${label}</button>`;
-          })
-          .join("")}
-      </div>
-
-      <input id="buffetSearchInput" class="input" placeholder="ابحث عن منتج..." value="${state.buffetSearchQuery || ""}" />
-
-      <div class="catalog-grid">
-        ${filtered
-          .map((item) => {
-            const isOut = Number(item.stock) <= 0;
-            return `
-              <div class="catalog-card ${isOut ? "sold-out" : ""}" ${isOut ? "" : `onclick="window.pickBuffetProduct('${unitId}', '${item.id}')"`}>
-                <div style="font-weight:800;">${item.name}</div>
-                <div style="color:#c4b5fd;font-weight:700;margin-top:4px;">${item.price} ج.م</div>
-                ${
-                  isOut
-                    ? `<span class="sold-out-badge">نفذ</span>`
-                    : `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">متاح: ${item.stock}</div>`
-                }
-              </div>
-            `;
-          })
-          .join("")}
-      </div>
-    `;
-
-    const searchInput = document.getElementById("buffetSearchInput");
-    searchInput.oninput = (e) => {
-      state.buffetSearchQuery = e.target.value;
-      openAddBuffetModal(unitId);
-    };
-
-    document.getElementById("addBuffetModal").classList.remove("hidden");
+  function closeSubModal() {
+    document.getElementById("subModal").classList.add("hidden");
   }
 
-  function closeAddBuffetModal() {
-    document.getElementById("addBuffetModal").classList.add("hidden");
-  }
-
-  function setBuffetFilter(unitId, cat) {
-    state.buffetCategoryFilter = cat;
-    openAddBuffetModal(unitId);
-  }
-
-  function pickBuffetProduct(unitId, prodId) {
-    addBuffetItemToSession(unitId, prodId);
-    openAddBuffetModal(unitId);
-  }
-
-  function openQrModal(unitId = null) {
-    if (!state.settings.qr.enabled) {
-      showToast("الطلب بالكود (QR) متوقف من الإعدادات");
-      return;
-    }
-
-    const availableProducts = state.buffetCatalog.filter((p) => Number(p.stock) > 0);
-    const box = document.getElementById("qrModalBox");
-
-    if (unitId) {
-      const unit = state.units.find((u) => u.id === unitId);
-      box.innerHTML = `
-        <div class="modal-header">
-          <div>
-            <h3>الطلب بالكود (QR) — ${unit ? unit.name : ""}</h3>
-            <div style="font-size:0.8rem;color:var(--text-muted);">يمسح العميل الكود ويطلب من مكانه، ثم يوافق الموظف على الطلب</div>
-          </div>
-          <button class="icon-btn" onclick="window.closeQrModal()">✕</button>
-        </div>
-
-        <label style="display:block;font-weight:700;margin-bottom:6px;">اختر صنفاً ليطلبه العميل:</label>
-        <select id="qrProdSelect" class="select" style="margin-bottom:10px;">
-          ${availableProducts.map((p) => `<option value="${p.id}">${p.name} — ${p.price} ج.م (متاح ${p.stock})</option>`).join("")}
-        </select>
-
-        <label style="display:block;font-weight:700;margin-bottom:6px;">الكمية</label>
-        <input id="qrQtyInput" type="number" min="1" max="20" class="input" value="1" style="margin-bottom:12px;" />
-
-        <button class="btn btn-primary" style="width:100%;" id="submitCustomerQrBtn">إرسال طلب العميل عبر QR</button>
-      `;
-
-      document.getElementById("submitCustomerQrBtn").onclick = () => {
-        const prodId = document.getElementById("qrProdSelect").value;
-        const qty = Math.max(1, Number(document.getElementById("qrQtyInput").value || 1));
-        const prod = state.buffetCatalog.find((p) => p.id === prodId);
-        if (!prod || Number(prod.stock) < qty) {
-          showToast("الكمية المطلوبة غير متوفرة أو الصنف نفذ");
-          return;
-        }
-        state.qrOrders.unshift({
-          id: "QR-" + Date.now().toString().slice(-5),
-          unitId: unit.id,
-          unitName: unit.name,
-          prodId: prod.id,
-          prodName: prod.name,
-          price: Number(prod.price),
-          qty,
-          status: "pending"
-        });
-        saveState();
-        closeQrModal();
-        renderAll();
-        showToast("تم إرسال طلب QR بانتظار موافقة الموظف");
-      };
-    } else {
-      const pending = state.qrOrders.filter((o) => o.status === "pending");
-      box.innerHTML = `
-        <div class="modal-header">
-          <h3>طلبات الكود (QR) الواردة</h3>
-          <button class="icon-btn" onclick="window.closeQrModal()">✕</button>
-        </div>
-        ${
-          pending.length === 0
-            ? `<p style="color:var(--text-muted);">لا توجد طلبات QR معلقة حالياً</p>`
-            : pending
-                .map(
-                  (o) => `
-                  <div class="buffet-item-row">
-                    <div>
-                      <strong>${o.unitName}</strong>: ${o.prodName} × ${o.qty} (${o.price * o.qty} ج.م)
-                    </div>
-                    <div style="display:flex;gap:6px;">
-                      <button class="btn btn-success" onclick="window.approveQrOrder('${o.id}')">موافقة</button>
-                      <button class="btn btn-danger" onclick="window.rejectQrOrder('${o.id}')">رفض</button>
-                    </div>
-                  </div>
-                `
-                )
-                .join("")
-        }
-      `;
-    }
-
-    document.getElementById("qrModal").classList.remove("hidden");
-  }
-
-  function closeQrModal() {
-    document.getElementById("qrModal").classList.add("hidden");
-  }
-
-  function approveQrOrder(orderId) {
-    if (!canOperateActiveShift()) return;
-    const order = state.qrOrders.find((o) => o.id === orderId);
-    if (!order || order.status !== "pending") return;
-
-    const unit = state.units.find((u) => u.id === order.unitId);
-    const prod = state.buffetCatalog.find((p) => p.id === order.prodId);
-    if (!prod || Number(prod.stock) < order.qty) {
-      showToast("المخزون غير كافٍ أو الصنف نفذ");
-      return;
-    }
-
-    if (unit && !unit.session) {
-      startSession(unit.id, { mode: "single", timeType: "open" });
-    }
-
-    for (let i = 0; i < order.qty; i++) {
-      addBuffetItemToSession(order.unitId, order.prodId);
-    }
-
-    order.status = "approved";
-    addAuditLog("موافقة طلب QR", `${order.unitName} — ${order.prodName} × ${order.qty}`);
-    saveState();
-    renderAll();
-    openQrModal();
-  }
-
-  function rejectQrOrder(orderId) {
-    const order = state.qrOrders.find((o) => o.id === orderId);
-    if (!order) return;
-    order.status = "rejected";
-    addAuditLog("رفض طلب QR", `${order.unitName} — ${order.prodName}`);
-    saveState();
-    renderAll();
-    openQrModal();
-  }
-
-  function openLoginModal(forceLock = false, branchSwitchOnly = false) {
+  function openLoginModal() {
     const allowedBranches = getAvailableBranchesForCurrentMode();
     if (!allowedBranches.some((b) => b.id === state.activeBranchId)) {
-      state.activeBranchId = allowedBranches.id;
+      state.activeBranchId = allowedBranches.at(0).id;
+
     }
 
-    const emps = state.employees || new Array();
-    const box = document.getElementById("loginModalBox");
-    box.innerHTML = `
-      <div class="modal-header">
-        <div style="flex:1;text-align:center;">
-          <strong style="font-size:1.3rem;">C.Nopel</strong>
-          <div style="font-size:2rem;margin:4px 0;">🎮</div>
-          <div style="font-size:0.82rem;color:var(--text-muted);">
-            ${branchSwitchOnly ? "تبديل الفرع النشط" : "تسجيل الدخول واختيار الفرع"}
+    const emps = state.employees || [];
+    let selectedEmpId = state.currentEmployeeId;
+    selectedEmpId = emps.length ? emps.at(0).id : "emp-owner";
+
+     
+    }
+
+
+    const renderLoginBox = () => {
+      const emp = emps.find((e) => e.id === selectedEmpId) || emps.at(0);
+
+      openSubModal(`
+        <div class="modal-header">
+          <div>
+            <h3>🔐 تسجيل الدخول للنظام</h3>
+            <div style="font-size:0.78rem;color:var(--text-muted);">${state.profile.businessName}</div>
           </div>
+          ${state.isLoggedIn ? `<button class="icon-btn" onclick="window.closeSubModal()">✕</button>` : ""}
         </div>
-        ${forceLock ? "" : `<button class="icon-btn" onclick="window.closeLoginModal()">✕</button>`}
-      </div>
 
-      <label style="display:block;font-weight:700;margin-bottom:6px;">الفرع</label>
-      <select id="loginBranchSelect" class="select" style="margin-bottom:10px;">
-        ${allowedBranches
-          .map((b) => `<option value="${b.id}" ${b.id === state.activeBranchId ? "selected" : ""}>${b.name}</option>`)
-          .join("")}
-      </select>
-
-      ${branchSwitchOnly ? "" : `
-        <label style="display:block;font-weight:700;margin-bottom:6px;">المستخدم / الموظف</label>
+        <label style="display:block;font-weight:700;margin-bottom:6px;">اختر الحساب / الموظف</label>
         <select id="loginEmpSelect" class="select" style="margin-bottom:10px;">
-          ${emps.map((e) => `<option value="${e.id}" ${e.id === state.currentEmployeeId ? "selected" : ""}>${e.name} (${e.role === "owner" ? "مالك" : "كاشير"})</option>`).join("")}
+          ${emps.map((e) => `<option value="${e.id}" ${e.id === selectedEmpId ? "selected" : ""}>${e.name} (${e.role === "owner" ? "المالك" : "كاشير"})</option>`).join("")}
+        </select>
+
+        <label style="display:block;font-weight:700;margin-bottom:6px;">الفرع</label>
+        <select id="loginBranchSelect" class="select" style="margin-bottom:10px;">
+          ${allowedBranches.map((b) => `<option value="${b.id}" ${b.id === state.activeBranchId ? "selected" : ""}>${b.name}</option>`).join("")}
         </select>
 
         <label style="display:block;font-weight:700;margin-bottom:6px;">الرقم السري (PIN)</label>
-        <input id="loginPinInput" type="password" class="input" placeholder="••••" style="margin-bottom:14px;" />
-      `}
+        <input id="loginPinInput" type="password" inputmode="numeric" class="input" placeholder="أدخل الرقم السري..." style="margin-bottom:12px;" />
 
-      <button class="btn btn-primary" style="width:100%;" id="submitLoginBtn">
-        ${branchSwitchOnly ? "فتح الفرع" : "دخول"}
-      </button>
-    `;
+        <button class="btn btn-primary" style="width:100%;" id="confirmLoginBtn">دخول ▶</button>
+      `);
 
-    document.getElementById("submitLoginBtn").onclick = () => {
-      const selectedBranch = document.getElementById("loginBranchSelect").value;
-      if (!branchSwitchOnly) {
-        const selectedEmpId = document.getElementById("loginEmpSelect").value;
-        const emp = emps.find((e) => e.id === selectedEmpId) || emps;
-        const enteredPin = (document.getElementById("loginPinInput").value || "").trim();
+      document.getElementById("loginEmpSelect").onchange = (e) => {
+        selectedEmpId = e.target.value;
+        renderLoginBox();
+      };
 
-        if (!emp || enteredPin !== String(emp.pin || "")) {
-          showToast("الرقم السري غير صحيح!");
+      document.getElementById("confirmLoginBtn").onclick = () => {
+        const chosenEmp = emps.find((e) => e.id === selectedEmpId);
+        const branchId = document.getElementById("loginBranchSelect").value;
+        const pinVal = (document.getElementById("loginPinInput").value || "").trim();
+
+        if (!chosenEmp) return;
+        if (chosenEmp.pin && pinVal !== String(chosenEmp.pin)) {
+          showToast("الرقم السري (PIN) غير صحيح");
           return;
         }
-        state.currentEmployeeId = emp.id;
-        state.currentRole = emp.role === "owner" ? "owner" : "cashier";
-        state.isLoggedIn = true;
-      }
 
-      state.activeBranchId = selectedBranch;
-      if (!isOwner() && state.activeMainTab === "settings") {
-        state.activeMainTab = "home";
-      }
-      saveLocalAuth();
-      lastCloudHash = "";
-      closeLoginModal();
-      pullFromFirebase(true);
-      renderAll();
-      showToast(branchSwitchOnly ? "تم التبديل إلى الفرع بنجاح" : "تم تسجيل الدخول بنجاح");
+        state.isLoggedIn = true;
+        state.currentEmployeeId = chosenEmp.id;
+        state.currentRole = chosenEmp.role === "owner" ? "owner" : "cashier";
+        state.activeBranchId = branchId;
+
+        if (!hasPerm("page_" + state.activeMainTab)) {
+          state.activeMainTab = "home";
+        }
+
+        addAuditLog("تسجيل دخول", `${chosenEmp.name}`);
+        saveState();
+        closeSubModal();
+        pullFromFirebase(true);
+        renderAll();
+        showToast(`أهلاً بك ${chosenEmp.name}`);
+      };
     };
 
-    document.getElementById("loginModal").classList.remove("hidden");
+    renderLoginBox();
   }
-
-  function closeLoginModal() {
-    if (!state.isLoggedIn) return;
-    document.getElementById("loginModal").classList.add("hidden");
-  }
-
-  function logoutSystem() {
+  function handleLogout() {
+    const emp = getCurrentEmployee();
+    addAuditLog("تسجيل خروج", emp ? emp.name : "");
     state.isLoggedIn = false;
-    saveLocalAuth();
+    saveState();
+    renderAll();
+    openLoginModal();
+  }
+
+  function renderTopAndDrawerProfile() {
+    const emp = getCurrentEmployee();
+    const roleLabel = isOwner() ? "المالك" : "كاشير";
+    const allowedBranches = getAvailableBranchesForCurrentMode();
+    if (!allowedBranches.some((b) => b.id === state.activeBranchId)) {
+      state.activeBranchId = allowedBranches.at(0).id;
+
+   const branchObj = allowedBranches.find((b) => b.id === state.activeBranchId) || allowedBranches.at(0);
+
+    
+
+    document.getElementById("headerBusinessName").textContent = state.profile.businessName;
+    document.getElementById("headerRoleBadge").textContent = `${emp ? emp.name : roleLabel} • ${branchObj ? branchObj.name : ""}`;
+
+    document.getElementById("drawerOwnerName").textContent = emp ? emp.name : state.profile.ownerName;
+    document.getElementById("drawerBusinessName").textContent = state.profile.businessName;
+    document.getElementById("drawerRoleTag").textContent = isOwner() ? "صلاحيات كاملة (المالك)" : "حساب كاشير مخصص";
+
+    const branchSelect = document.getElementById("branchSelect");
+    branchSelect.innerHTML = allowedBranches
+      .map((b) => `<option value="${b.id}" ${b.id === state.activeBranchId ? "selected" : ""}>${b.name}</option>`)
+      .join("");
+    branchSelect.onchange = (e) => {
+      state.activeBranchId = e.target.value;
+      saveState();
+      pullFromFirebase(true);
+      renderAll();
+    };
+  }
+
+  function renderDrawerMenu() {
+    const navItems = [
+      { id: "home", label: "الرئيسية", icon: "🏠", perm: "page_home" },
+      { id: "devices", label: "الأجهزة", icon: "🎮", perm: "page_devices" },
+      { id: "tables", label: "الترابيزات", icon: "🎱", perm: "page_tables" },
+      { id: "rooms", label: "الغرف", icon: "🚪", perm: "page_rooms" },
+      { id: "cafe", label: "الكافيه", icon: "☕", perm: "page_cafe" },
+      { id: "buffet", label: "البوفيه", icon: "🍔", perm: "page_buffet" },
+      { id: "reports", label: "التقارير", icon: "📊", perm: "page_reports" },
+      { id: "shifts", label: "الشيفتات", icon: "🕒", perm: "page_shifts" },
+      { id: "audit", label: "سجل الحركات", icon: "📋", perm: "page_audit" },
+      { id: "settings", label: "الإعدادات", icon: "⚙️", perm: "page_settings" }
+    ];
+
+    const list = document.getElementById("drawerNavList");
+    list.innerHTML = navItems
+      .map((item) => {
+        const allowed = hasPerm(item.perm);
+        const active = state.activeMainTab === item.id;
+        return `
+          <button class="drawer-item ${active ? "active" : ""} ${allowed ? "" : "locked"}"
+            onclick="window.switchMainTab('${item.id}')">
+            <span style="display:flex;align-items:center;gap:9px;">
+              <span>${item.icon}</span>
+              <span>${item.label}</span>
+            </span>
+            <span>${allowed ? "" : "🔒"}</span>
+          </button>
+        `;
+      })
+      .join("");
+  }
+
+  function switchMainTab(tabId) {
+    if (!hasPerm("page_" + tabId)) {
+      showToast("غير مسموح لك بفتح هذه الصفحة");
+      return;
+    }
+    state.activeMainTab = tabId;
     closeDrawer();
-    openLoginModal(true, false);
-    showToast("تم تسجيل الخروج");
+    saveState();
+    renderAll();
+  }
+
+  function renderAlertsAndHeader() {
+    const expiredFixed = state.units.filter((u) => {
+      if (!u.session) return false;
+      return computeSessionBreakdown(u).isExpired;
+    });
+
+    const alertBanner = document.getElementById("expiredAlertBanner");
+    if (expiredFixed.length > 0) {
+      alertBanner.classList.remove("hidden");
+      alertBanner.innerHTML = `
+        <span>⏰ انتهى الوقت المحدد لـ: <strong>${expiredFixed.map((u) => u.name).join(" ، ")}</strong></span>
+                <button class="btn btn-warn" onclick="window.openSessionModal('${expiredFixed.at(0).id}')">فتح الفاتورة</button>
+
+      `;
+    } else {
+      alertBanner.classList.add("hidden");
+    }
+
+    const reqShift = Boolean(state.settings.shiftConfig && state.settings.shiftConfig.requireShiftEnabled);
+    const shiftBanner = document.getElementById("shiftWarningBanner");
+    if (reqShift && !state.activeShift) {
+      shiftBanner.classList.remove("hidden");
+      shiftBanner.innerHTML = `
+        <span>⚠️ لا يوجد شيفت مفتوح حالياً — ابدأ شيفت لتفعيل الحجز والتحصيل</span>
+        <button class="btn btn-primary" onclick="window.switchMainTab('shifts')">بدء شيفت</button>
+      `;
+    } else {
+      shiftBanner.classList.add("hidden");
+    }
+
+    const subBanner = document.getElementById("subscriptionBanner");
+    if (isClientSubscriptionExpired()) {
+      subBanner.classList.remove("hidden");
+      subBanner.innerHTML = `<span>⛔ انتهت صلاحية اشتراك العميل — تواصل مع الإدارة للتجديد</span>`;
+    } else {
+      subBanner.classList.add("hidden");
+    }
+
+    const pendingQr = (state.qrOrders || []).filter((q) => q.status === "pending").length;
+    const qrBtn = document.getElementById("headerQrBtn");
+    if (state.settings.qr.enabled) {
+      qrBtn.classList.remove("hidden");
+      document.getElementById("pendingQrCount").textContent = String(pendingQr);
+    } else {
+      qrBtn.classList.add("hidden");
+    }
   }
   function renderHomeView(container) {
-    if (isClientSubscriptionExpired()) {
-      const expStr = new Date(state.subscription.expiresAt).toLocaleDateString("ar-EG");
-      container.innerHTML = `
-        <div class="panel" style="border-color:rgba(239,68,68,0.6);">
-          <h3 style="color:#fca5a5;">انتهت فترة الاشتراك الشهري</h3>
-          <p class="setting-desc" style="margin-top:6px;">
-            انتهت صلاحية الاشتراك بتاريخ <strong>${expStr}</strong>. يرجى تجديد الاشتراك لإعادة فتح التشغيل.
-          </p>
-          ${
-            isOwner()
-              ? `<button class="btn btn-success" style="margin-top:12px;" onclick="window.renewClientSubscription()">تجديد الاشتراك الآن</button>`
-              : ""
-          }
-        </div>
-      `;
-      return;
-    }
-
-    if (!hasPerm("page_home")) {
-      container.innerHTML = `<div class="panel"><h3>الصفحة مقفولة</h3><p class="setting-desc">ليس لديك صلاحية الوصول للرئيسية.</p></div>`;
-      return;
-    }
-
-    const categories = ["الكل", "بلايستيشن", "بينج بونج", "بلياردو", "غرف", "كافيه"];
-    const filteredUnits = state.units.filter(
-      (u) => state.activeUnitFilter === "الكل" || u.category === state.activeUnitFilter
-    );
     const busyCount = state.units.filter((u) => Boolean(u.session)).length;
-    const reqShift = Boolean(state.settings.shiftConfig && state.settings.shiftConfig.requireShiftEnabled);
+    const freeCount = state.units.filter((u) => !u.session && !u.maintenance).length;
+    const categories = ["الكل", "بلايستيشن", "بينج بونج", "بلياردو", "غرف", "كافيه"];
+
+    const filteredUnits = state.activeUnitFilter === "الكل"
+      ? state.units
+      : state.units.filter((u) => u.category === state.activeUnitFilter);
 
     const cardsHtml = filteredUnits
       .map((u) => {
         const isBusy = Boolean(u.session);
-        const bd = computeSessionBreakdown(u);
-        let ratesText = "";
-        if (Number(u.singleRate || 0) === 0 && Number(u.multiRate || 0) === 0) {
-          ratesText = (state.settings.billing.gamePricingEnabled && Number(u.gameRate || 0) > 0) ? `🎯 ${u.gameRate} ج.م/جيم` : `0 ج.م`;
-        } else {
-          ratesText = `👤 ${u.singleRate} ج.م &nbsp; 👥 ${u.multiRate} ج.م`;
-        }
-
+        const bd = isBusy ? computeSessionBreakdown(u) : null;
         return `
-          <div class="unit-card ${isBusy ? "busy" : ""} ${bd.isExpired ? "expired-alert" : ""} ${u.maintenance ? "maintenance-card" : ""}">
-            <div class="unit-top">
-              <span class="unit-cat-pill">${u.category}</span>
-              <div style="display:flex;align-items:center;gap:5px;">
-                ${isBusy && bd.isFixed ? `<span class="hourglass-badge" title="وقت محدد">⏳ ${u.session.fixedMinutes}د</span>` : ""}
-                <span class="status-dot-indicator ${isBusy ? "busy" : ""}"></span>
+          <div class="unit-card ${isBusy ? "busy" : ""} ${u.maintenance ? "maint" : ""}"
+            onclick="${isBusy ? `window.openSessionModal('${u.id}')` : `window.openStartSessionModal('${u.id}')`}">
+            <div class="unit-card-top">
+              <div>
+                <div class="unit-name">${u.name}</div>
+                <span class="unit-cat-pill">${u.category}</span>
               </div>
+              <span class="status-badge ${u.maintenance ? "status-maint" : isBusy ? "status-busy" : "status-free"}">
+                ${u.maintenance ? "صيانة" : isBusy ? "مشغول" : "متاح"}
+              </span>
             </div>
 
-            <div class="unit-name">${u.name}</div>
-            <div class="unit-rates-row">${ratesText}</div>
-
-            ${isBusy && u.session.isPrepaid ? `<div><span class="prepaid-badge">✅ مدفوع مقدماً</span></div>` : ""}
-
-            ${
-              isBusy
-                ? `
-                  <div class="unit-live-box">
-                    <div style="display:flex;justify-content:space-between;font-weight:800;">
-                      <span>${u.session.mode === "multi" ? "ملتي" : "سنجل"}</span>
-                      <span class="live-card-clock" data-unit-id="${u.id}">${formatClock(bd.elapsedSec)}</span>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;margin-top:3px;color:#c4b5fd;">
-                      <span>${u.session.isPrepaid ? "المتبقي" : "الإجمالي"}</span>
-                      <strong class="live-card-total" data-unit-id="${u.id}">${u.session.isPrepaid ? bd.remainingDue : bd.total} ج.م</strong>
-                    </div>
-                  </div>
-                `
-                : ""
-            }
-
-            <div class="unit-actions">
-              ${
-                u.maintenance
-                  ? `<button class="btn btn-warn btn-disabled" style="flex:1;">🔧 صيانة</button>`
-                  : isBusy
-                    ? `<button class="start-gradient-btn" onclick="window.openSessionModal('${u.id}')">الفاتورة ◀</button>`
-                    : `<button class="start-gradient-btn ${hasPerm("can_start_session") ? "" : "btn-disabled"}" onclick="window.openStartSessionModal('${u.id}')">ابدأ الحجز ▶</button>`
-              }
-              ${
-                state.settings.qr.enabled && !u.maintenance
-                  ? `<button class="qr-mini-btn" onclick="window.openQrModal('${u.id}')">QR</button>`
-                  : ""
-              }
-            </div>
+            ${isBusy ? `
+              <div class="unit-live-box">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span style="font-size:0.8rem;color:var(--text-muted);">${u.session.mode === "multi" ? "👥 ملتي" : "👤 سنجل"}</span>
+                  <strong class="unit-clock" data-unit-clock="${u.id}">${formatClock(bd.elapsedSec)}</strong>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+                  <span style="font-size:0.78rem;color:var(--text-muted);">الحساب الحالي:</span>
+                  <strong style="color:#c4b5fd;" data-unit-total="${u.id}">${bd.total} ج.م</strong>
+                </div>
+              </div>
+            ` : `
+              <div style="margin-top:12px;font-size:0.82rem;color:var(--text-muted);display:flex;justify-content:space-between;">
+                <span>سنجل: ${u.singleRate} ج.م</span>
+                <span>ملتي: ${u.multiRate} ج.م</span>
+              </div>
+            `}
           </div>
         `;
       })
       .join("");
 
     container.innerHTML = `
-      ${reqShift && !state.activeShift ? `
-        <div class="alert-banner" style="background:rgba(239,68,68,0.18);border-color:rgba(239,68,68,0.5);">
-          <span>⛔ نظام الشيفتات مفعّل — افتح شيفت أولاً لبدء العمل</span>
-          <button class="btn btn-primary" onclick="window.navigateMainTab('shifts')">فتح الشيفت</button>
-        </div>
-      ` : ""}
+      <div class="stats-strip">
+        <div class="stat-pill"><span>الأجهزة النشطة</span><strong style="color:#a78bfa;">${busyCount} / ${state.units.length}</strong></div>
+        <div class="stat-pill"><span>المتاح حالياً</span><strong style="color:#4ade80;">${freeCount}</strong></div>
+      </div>
 
-      <div class="filter-row" id="homeFilterRow">
+      <div class="filter-bar">
         ${categories
-          .map((cat) => {
-            const count =
-              cat === "الكل"
-                ? state.units.length
-                : state.units.filter((u) => u.category === cat).length;
-            return `<button class="filter-chip ${state.activeUnitFilter === cat ? "active" : ""}"
-              onclick="window.setUnitFilter('${cat}')">${cat} (${count})</button>`;
-          })
+          .map(
+            (cat) => `
+          <button class="filter-chip ${state.activeUnitFilter === cat ? "active" : ""}"
+            onclick="window.setUnitFilter('${cat}')">${cat}</button>
+        `
+          )
           .join("")}
-      </div>
-
-      <div class="status-strip-center">
-        <div class="status-pill-muted">
-          ${busyCount > 0 ? `🟢 يوجد ${busyCount} حجوزات نشطة حالياً` : "• لا يوجد حجوزات"}
-        </div>
-      </div>
-
-      <div class="section-header-line">
-        <span>${state.activeUnitFilter} (${filteredUnits.length})</span>
       </div>
 
       <div class="units-grid">${cardsHtml}</div>
     `;
   }
 
-  function renderManageUnitsView(container, manageType) {
-    const typeMap = {
-      manage_devices: { title: "الأجهزة", permPage: "page_devices", permEdit: "can_manage_devices", cats: ["بلايستيشن"], defaultCat: "بلايستيشن", addLabel: "+ جهاز جديد" },
-      manage_tables: { title: "الترابيزات", permPage: "page_tables", permEdit: "can_manage_devices", cats: ["بينج بونج", "بلياردو"], defaultCat: "بينج بونج", addLabel: "+ ترابيزة جديدة" },
-      manage_rooms: { title: "الغرف", permPage: "page_rooms", permEdit: "can_manage_rooms", cats: ["غرف"], defaultCat: "غرف", addLabel: "+ غرفة جديدة" },
-      manage_cafe: { title: "طاولات الكافيه", permPage: "page_cafe", permEdit: "can_manage_devices", cats: ["كافيه"], defaultCat: "كافيه", addLabel: "+ طاولة جديدة" }
-    };
-    const cfg = typeMap[manageType] || typeMap.manage_devices;
+  function setUnitFilter(cat) {
+    state.activeUnitFilter = cat;
+    saveState();
+    renderAll();
+  }
 
-    if (!hasPerm(cfg.permPage)) {
-      container.innerHTML = `<div class="panel"><h3>الصفحة مقفولة</h3><p class="setting-desc">ليس لديك صلاحية الوصول إلى ${cfg.title}.</p></div>`;
-      return;
-    }
-
-    const canEdit = hasPerm(cfg.permEdit);
-    const list = state.units.filter((u) => cfg.cats.includes(u.category));
+  function renderUnitsManageView(container, categoryFilter, title) {
+    const canManage = hasPerm("can_manage_devices") || hasPerm("can_manage_rooms");
+    const list = state.units.filter((u) => u.category === categoryFilter);
 
     container.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <div>
-          <strong style="font-size:1.1rem;">${cfg.title}</strong>
-          <div style="font-size:0.78rem;color:var(--text-muted);">${list.length} مسجل</div>
-        </div>
-        ${canEdit ? `<button class="btn btn-primary" onclick="window.openUnitEditorModal(null, '${cfg.defaultCat}')">${cfg.addLabel}</button>` : ""}
+      <div class="section-header">
+        <h2>${title}</h2>
+        ${canManage ? `<button class="btn btn-primary" onclick="window.openAddUnitModal('${categoryFilter}')">+ إضافة جديد</button>` : ""}
       </div>
 
       <div class="units-grid">
-        ${list.map((u) => {
-          const isBusy = Boolean(u.session);
-          return `
-            <div class="manage-unit-card">
-              <div class="unit-top">
-                <span class="unit-cat-pill">${u.category}</span>
-                <span style="font-size:0.75rem;font-weight:800;color:${u.maintenance ? "#fbbf24" : (isBusy ? "#4ade80" : "#94a3b8")};">
-                  ${u.maintenance ? "🔧 صيانة" : (isBusy ? "🟢 مشغول" : "متاح")}
-                </span>
-              </div>
-              <div class="unit-name">${u.name}</div>
-              <div style="font-size:0.78rem;color:var(--text-muted);">
-                سنجل: <strong style="color:#60a5fa;">${u.singleRate} ج.م/س</strong> •
-                ملتي: <strong style="color:#60a5fa;">${u.multiRate} ج.م/س</strong>
-              </div>
-              ${canEdit ? `
-                <div class="manage-actions-bar">
-                  <button class="mini-btn" onclick="window.openUnitEditorModal('${u.id}', '${u.category}')">✏️ تعديل</button>
-                  <button class="mini-btn" onclick="window.toggleUnitMaintenance('${u.id}')" title="صيانة">🔧</button>
-                  <button class="mini-btn" style="color:#fca5a5;" onclick="window.deleteUnitItem('${u.id}')" title="مسح">🗑️</button>
-                </div>
-              ` : ""}
+        ${list
+          .map(
+            (u) => `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong>${u.name}</strong>
+              <span class="status-badge ${u.maintenance ? "status-maint" : u.session ? "status-busy" : "status-free"}">
+                ${u.maintenance ? "صيانة" : u.session ? "مشغول" : "متاح"}
+              </span>
             </div>
-          `;
-        }).join("")}
+            <div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:10px;">
+              سنجل: <strong>${u.singleRate}</strong> ج.م | ملتي: <strong>${u.multiRate}</strong> ج.م | جيم: <strong>${u.gameRate || 0}</strong> ج.م
+            </div>
+            ${
+              canManage
+                ? `
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn" onclick="window.openEditUnitModal('${u.id}')">تعديل</button>
+                <button class="btn" onclick="window.toggleUnitMaintenance('${u.id}')">${u.maintenance ? "إنهاء الصيانة" : "صيانة"}</button>
+                <button class="btn btn-danger" onclick="window.deleteUnit('${u.id}')">حذف</button>
+              </div>
+            `
+                : ""
+            }
+          </div>
+        `
+          )
+          .join("")}
       </div>
     `;
   }
 
-  function openUnitEditorModal(unitId, defaultCategory) {
-    const existing = unitId ? state.units.find((u) => u.id === unitId) : null;
-    const allCats = ["بلايستيشن", "بينج بونج", "بلياردو", "غرف", "كافيه"];
-
+  function openAddUnitModal(defaultCat) {
     openSubModal(`
       <div class="modal-header">
-        <h3>${existing ? `تعديل — ${existing.name}` : "إضافة عنصر جديد"}</h3>
+        <h3>إضافة وحدة جديدة</h3>
         <button class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <div>
-          <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;">الاسم</label>
-          <input id="editUnitName" class="input" placeholder="مثال: جهاز 4 أو غرفة VIP 2" value="${existing ? existing.name : ""}" />
-        </div>
-        <div>
-          <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;">القسم</label>
-          <select id="editUnitCat" class="select">
-            ${allCats.map(c => `<option value="${c}" ${(existing ? existing.category : defaultCategory) === c ? "selected" : ""}>${c}</option>`).join("")}
-          </select>
-        </div>
-        <div class="grid-2">
-          <div>
-            <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.82rem;">سعر الساعة سنجل (0 مسموح)</label>
-            <input id="editUnitSingle" type="number" min="0" class="input" value="${existing ? existing.singleRate : 10}" />
-          </div>
-          <div>
-            <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.82rem;">سعر الساعة ملتي (0 مسموح)</label>
-            <input id="editUnitMulti" type="number" min="0" class="input" value="${existing ? existing.multiRate : 20}" />
-          </div>
-        </div>
-        <button class="btn btn-primary" id="saveUnitEditorBtn">حفظ التعديلات</button>
+      <label style="display:block;font-weight:700;margin-bottom:5px;">الاسم</label>
+      <input id="newUnitName" class="input" placeholder="مثال: جهاز 4" style="margin-bottom:10px;" />
+      <label style="display:block;font-weight:700;margin-bottom:5px;">القسم</label>
+      <select id="newUnitCat" class="select" style="margin-bottom:10px;">
+        ${["بلايستيشن", "بينج بونج", "بلياردو", "غرف", "كافيه"].map((c) => `<option value="${c}" ${c === defaultCat ? "selected" : ""}>${c}</option>`).join("")}
+      </select>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px;">
+        <div><label style="font-size:0.78rem;">سعر السنجل</label><input id="newUnitSingle" type="number" class="input" value="10" /></div>
+        <div><label style="font-size:0.78rem;">سعر الملتي</label><input id="newUnitMulti" type="number" class="input" value="20" /></div>
+        <div><label style="font-size:0.78rem;">سعر الجيم</label><input id="newUnitGame" type="number" class="input" value="15" /></div>
       </div>
+      <button class="btn btn-primary" style="width:100%;" id="saveNewUnitBtn">حفظ</button>
     `);
 
-    document.getElementById("saveUnitEditorBtn").onclick = () => {
-      const name = document.getElementById("editUnitName").value.trim();
-      if (!name) {
-        showToast("يرجى كتابة الاسم");
-        return;
-      }
-      const category = document.getElementById("editUnitCat").value;
-      const singleRate = Math.max(0, Number(document.getElementById("editUnitSingle").value || 0));
-      const multiRate = Math.max(0, Number(document.getElementById("editUnitMulti").value || 0));
-
-      if (existing) {
-        existing.name = name;
-        existing.category = category;
-        existing.singleRate = singleRate;
-        existing.multiRate = multiRate;
-        addAuditLog("تعديل جهاز/مكان", `${name} (سنجل ${singleRate} / ملتي ${multiRate})`);
-      } else {
-        state.units.push({
-          id: "u-" + Date.now(),
-          name,
-          category,
-          singleRate,
-          multiRate,
-          gameRate: 0,
-          maintenance: false,
-          session: null
-        });
-        addAuditLog("إضافة جهاز/مكان", `${name} (${category})`);
-      }
-
+    document.getElementById("saveNewUnitBtn").onclick = () => {
+      const name = (document.getElementById("newUnitName").value || "").trim();
+      if (!name) return showToast("اكتب الاسم أولاً");
+      state.units.push({
+        id: "u-" + Date.now(),
+        name,
+        category: document.getElementById("newUnitCat").value,
+        singleRate: Number(document.getElementById("newUnitSingle").value || 0),
+        multiRate: Number(document.getElementById("newUnitMulti").value || 0),
+        gameRate: Number(document.getElementById("newUnitGame").value || 0),
+        maintenance: false,
+        session: null
+      });
+      addAuditLog("إضافة جهاز/وحدة", name);
       saveState();
       closeSubModal();
       renderAll();
-      showToast("تم الحفظ بنجاح");
+    };
+  }
+  function openEditUnitModal(unitId) {
+    const unit = state.units.find((u) => u.id === unitId);
+    if (!unit) return;
+    openSubModal(`
+      <div class="modal-header">
+        <h3>تعديل — ${unit.name}</h3>
+        <button class="icon-btn" onclick="window.closeSubModal()">✕</button>
+      </div>
+      <label style="display:block;font-weight:700;margin-bottom:5px;">الاسم</label>
+      <input id="editUnitName" class="input" value="${unit.name}" style="margin-bottom:10px;" />
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px;">
+        <div><label style="font-size:0.78rem;">سعر السنجل</label><input id="editUnitSingle" type="number" class="input" value="${unit.singleRate}" /></div>
+        <div><label style="font-size:0.78rem;">سعر الملتي</label><input id="editUnitMulti" type="number" class="input" value="${unit.multiRate}" /></div>
+        <div><label style="font-size:0.78rem;">سعر الجيم</label><input id="editUnitGame" type="number" class="input" value="${unit.gameRate || 0}" /></div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;" id="saveEditUnitBtn">حفظ التعديلات</button>
+    `);
+
+    document.getElementById("saveEditUnitBtn").onclick = () => {
+      const name = (document.getElementById("editUnitName").value || "").trim();
+      if (!name) return;
+      unit.name = name;
+      unit.singleRate = Number(document.getElementById("editUnitSingle").value || 0);
+      unit.multiRate = Number(document.getElementById("editUnitMulti").value || 0);
+      unit.gameRate = Number(document.getElementById("editUnitGame").value || 0);
+      addAuditLog("تعديل أسعار/بيانات", unit.name);
+      saveState();
+      closeSubModal();
+      renderAll();
     };
   }
 
   function toggleUnitMaintenance(unitId) {
     const unit = state.units.find((u) => u.id === unitId);
-    if (!unit) return;
-    if (unit.session) {
-      showToast("لا يمكن وضع الجهاز في الصيانة أثناء وجود حجز شغال");
-      return;
-    }
+    if (!unit || unit.session) return showToast("أغلق الجلسة النشطة أولاً");
     unit.maintenance = !unit.maintenance;
-    addAuditLog("حالة الصيانة", `${unit.name}: ${unit.maintenance ? "صيانة" : "متاح"}`);
+    addAuditLog("تغيير حالة الصيانة", `${unit.name} (${unit.maintenance ? "صيانة" : "متاح"})`);
     saveState();
     renderAll();
-    showToast(unit.maintenance ? `تم وضع ${unit.name} في الصيانة` : `${unit.name} متاح الآن`);
   }
 
-  function deleteUnitItem(unitId) {
-    const idx = state.units.findIndex((u) => u.id === unitId);
-    if (idx === -1) return;
-    const unit = state.units[idx];
-    if (unit.session) {
-      showToast("لا يمكن مسح جهاز عليه جلسة مفتوحة حالياً");
-      return;
-    }
-    state.units.splice(idx, 1);
-    addAuditLog("حذف جهاز/مكان", unit.name);
+  function deleteUnit(unitId) {
+    const unit = state.units.find((u) => u.id === unitId);
+    if (!unit || unit.session) return showToast("لا يمكن حذف وحدة عليها جلسة نشطة");
+    state.units = state.units.filter((u) => u.id !== unitId);
+    addAuditLog("حذف وحدة", unit.name);
     saveState();
     renderAll();
-    showToast(`تم حذف ${unit.name}`);
   }
 
   function renderBuffetView(container) {
-    if (!hasPerm("page_buffet")) {
-      container.innerHTML = `<div class="panel"><h3>البوفيه مقفول</h3><p class="setting-desc">ليس لديك صلاحية الوصول للبوفيه.</p></div>`;
-      return;
-    }
-
     const canStock = hasPerm("can_manage_stock");
-    const lowStockItems = state.buffetCatalog.filter((p) => Number(p.stock) <= 5);
-    const lowStockBanner =
-      lowStockItems.length > 0
-        ? `<div class="low-stock-banner">⚠️ مخزون منخفض / نافذ: ${lowStockItems.map((i) => i.name).join(" ، ")}</div>`
-        : "";
-
-    const cats = ["الكل", "مشروبات", "وجبات", "أخرى"];
-    const filtered = state.buffetCatalog.filter(
-      (p) => state.buffetCategoryFilter === "الكل" || p.category === state.buffetCategoryFilter
-    );
+    const cats = ["الكل", "وجبات", "مشروبات", "أخرى"];
+    const filtered = state.buffetCatalog.filter((item) => {
+      const matchCat = state.buffetCategoryFilter === "الكل" || item.category === state.buffetCategoryFilter;
+      const matchQ = !state.buffetSearchQuery || item.name.includes(state.buffetSearchQuery);
+      return matchCat && matchQ;
+    });
 
     container.innerHTML = `
-      ${lowStockBanner}
-
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <div>
-          <strong style="font-size:1.1rem;">المنتجات</strong>
-          <div style="font-size:0.78rem;color:var(--text-muted);">${state.buffetCatalog.length} منتج مسجل</div>
-        </div>
-        ${canStock ? `<button class="btn btn-primary" id="btnAddNewCatalogItem">+ إضافة منتج</button>` : ""}
+      <div class="section-header">
+        <h2>البوفيه والمخزون</h2>
+        ${canStock ? `<button class="btn btn-primary" onclick="window.openAddBuffetProductModal()">+ صنف جديد</button>` : ""}
       </div>
 
-      <div class="filter-row">
+      <div class="filter-bar">
         ${cats
           .map(
-            (c) => `<button class="filter-chip ${state.buffetCategoryFilter === c ? "active" : ""}"
-              onclick="window.setBuffetViewFilter('${c}')">${c}</button>`
+            (c) => `
+          <button class="filter-chip ${state.buffetCategoryFilter === c ? "active" : ""}"
+            onclick="window.setBuffetCatFilter('${c}')">${c}</button>
+        `
           )
           .join("")}
       </div>
 
-      <div class="buffet-cards-grid">
+      <div class="units-grid">
         ${filtered
-          .map((p) => {
-            const isOut = Number(p.stock) <= 0;
-            return `
-              <div class="buffet-prod-card">
-                <div class="unit-top">
-                  <span class="unit-cat-pill">${p.category}</span>
-                  ${isOut ? `<span class="sold-out-badge">نفذ</span>` : ""}
-                </div>
-                <div class="unit-name">${p.name}</div>
-                <div style="font-size:1.05rem;font-weight:800;color:#fff;">${p.price} ج.م</div>
-                <div style="font-size:0.8rem;color:${isOut ? "#fca5a5" : "#4ade80"};font-weight:700;">
-                  ${p.stock} قطعة
-                </div>
-                ${
-                  canStock
-                    ? `<div style="margin-top:auto;">
-                        <button class="mini-btn" style="width:100%;" onclick="window.openStockAdjustModal('${p.id}')">📦 تعديل المخزون</button>
-                      </div>`
-                    : ""
-                }
+          .map(
+            (p) => `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>${p.name}</strong>
+              <span class="unit-cat-pill">${p.category}</span>
+            </div>
+            <div style="margin:8px 0;font-size:0.88rem;display:flex;justify-content:space-between;">
+              <span>السعر: <strong>${p.price} ج.م</strong></span>
+              <span style="color:${p.stock > 0 ? "#4ade80" : "#f87171"};">المخزون: <strong>${p.stock}</strong></span>
+            </div>
+            ${
+              canStock
+                ? `
+              <div style="display:flex;gap:6px;margin-top:8px;">
+                <button class="btn" onclick="window.adjustBuffetStock('${p.id}', 1)">+1 مخزون</button>
+                <button class="btn" onclick="window.adjustBuffetStock('${p.id}', -1)">-1</button>
+                <button class="btn btn-danger" onclick="window.deleteBuffetProduct('${p.id}')">حذف</button>
               </div>
-            `;
-          })
+            `
+                : ""
+            }
+          </div>
+        `
+          )
           .join("")}
       </div>
     `;
-
-    const addBtn = document.getElementById("btnAddNewCatalogItem");
-    if (addBtn) {
-      addBtn.onclick = () => {
-        openSubModal(`
-          <div class="modal-header">
-            <h3>إضافة صنف بوفيه</h3>
-            <button class="icon-btn" onclick="window.closeSubModal()">✕</button>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:10px;">
-            <input id="newProdName" class="input" placeholder="اسم الصنف" />
-            <select id="newProdCat" class="select">
-              <option value="مشروبات">مشروبات</option>
-              <option value="وجبات">وجبات</option>
-              <option value="أخرى">أخرى</option>
-            </select>
-            <input id="newProdPrice" type="number" min="0" class="input" placeholder="السعر (ج.م)" />
-            <input id="newProdStock" type="number" min="0" class="input" placeholder="الكمية في المخزون" />
-            <button class="btn btn-primary" id="saveNewProdBtn">حفظ الصنف</button>
-          </div>
-        `);
-
-        document.getElementById("saveNewProdBtn").onclick = () => {
-          const name = document.getElementById("newProdName").value.trim();
-          const category = document.getElementById("newProdCat").value;
-          const price = Math.max(0, Number(document.getElementById("newProdPrice").value || 0));
-          const stock = Math.max(0, Number(document.getElementById("newProdStock").value || 0));
-          if (!name) return;
-
-          state.buffetCatalog.push({ id: "b-" + Date.now(), name, category, price, stock });
-          addAuditLog("إضافة صنف بوفيه", `${name} — ${price} ج.م (مخزون ${stock})`);
-          saveState();
-          closeSubModal();
-          renderAll();
-        };
-      };
-    }
   }
 
-  function openStockAdjustModal(prodId) {
-    if (!hasPerm("can_manage_stock")) return;
+  function setBuffetCatFilter(c) {
+    state.buffetCategoryFilter = c;
+    renderAll();
+  }
+
+  function adjustBuffetStock(prodId, delta) {
     const prod = state.buffetCatalog.find((p) => p.id === prodId);
     if (!prod) return;
+    prod.stock = Math.max(0, Number(prod.stock || 0) + delta);
+    saveState();
+    renderAll();
+  }
 
+  function deleteBuffetProduct(prodId) {
+    state.buffetCatalog = state.buffetCatalog.filter((p) => p.id !== prodId);
+    saveState();
+    renderAll();
+  }
+
+  function openAddBuffetProductModal() {
     openSubModal(`
       <div class="modal-header">
-        <div>
-          <h3>📦 تعديل المخزون — ${prod.name}</h3>
-          <div style="font-size:0.8rem;color:var(--text-muted);">المخزون الحالي: <strong>${prod.stock} قطعة</strong></div>
-        </div>
+        <h3>إضافة صنف للبوفيه</h3>
         <button class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <div>
-          <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.82rem;">اكتب الكمية للإضافة أو الخصم (مثال: 10 أو 25):</label>
-          <input id="customStockDeltaInput" type="number" min="1" class="input" placeholder="اكتب الرقم هنا..." value="1" />
-        </div>
-        <div class="grid-2">
-          <button class="btn btn-success" id="btnApplyAddStock">+ إضافة للمخزون</button>
-          <button class="btn btn-danger" id="btnApplySubStock">- خصم من المخزون</button>
-        </div>
-        <div style="border-top:1px solid var(--border-subtle);padding-top:10px;">
-          <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.82rem;">تعديل السعر (ج.م):</label>
-          <div style="display:flex;gap:8px;">
-            <input id="editProdPriceInput" type="number" min="0" class="input" value="${prod.price}" />
-            <button class="btn btn-primary" id="btnSaveProdPrice">حفظ السعر</button>
-          </div>
-        </div>
+      <label style="display:block;font-weight:700;margin-bottom:5px;">اسم الصنف</label>
+      <input id="newProdName" class="input" placeholder="مثال: عصير مانجو" style="margin-bottom:10px;" />
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+        <div><label style="font-size:0.78rem;">السعر (ج.م)</label><input id="newProdPrice" type="number" class="input" value="15" /></div>
+        <div><label style="font-size:0.78rem;">الكمية بالمخزون</label><input id="newProdStock" type="number" class="input" value="10" /></div>
       </div>
+      <label style="display:block;font-weight:700;margin-bottom:5px;">القسم</label>
+      <select id="newProdCat" class="select" style="margin-bottom:12px;">
+        <option value="وجبات">وجبات</option>
+        <option value="مشروبات">مشروبات</option>
+        <option value="أخرى">أخرى</option>
+      </select>
+      <button class="btn btn-primary" style="width:100%;" id="saveNewProdBtn">إضافة الصنف</button>
     `);
 
-    document.getElementById("btnApplyAddStock").onclick = () => {
-      const raw = Math.abs(Number(document.getElementById("customStockDeltaInput").value || 0));
-      if (raw <= 0) return;
-      prod.stock = Number(prod.stock || 0) + raw;
-      addAuditLog("إضافة مخزون بوفيه", `${prod.name} (+${raw} -> ${prod.stock})`);
+    document.getElementById("saveNewProdBtn").onclick = () => {
+      const name = (document.getElementById("newProdName").value || "").trim();
+      if (!name) return showToast("اكتب اسم الصنف");
+      state.buffetCatalog.push({
+        id: "b-" + Date.now(),
+        name,
+        price: Number(document.getElementById("newProdPrice").value || 0),
+        stock: Number(document.getElementById("newProdStock").value || 0),
+        category: document.getElementById("newProdCat").value
+      });
+      addAuditLog("إضافة صنف بوفيه", name);
       saveState();
       closeSubModal();
       renderAll();
-      showToast(`تمت إضافة ${raw} إلى ${prod.name}`);
-    };
-
-    document.getElementById("btnApplySubStock").onclick = () => {
-      const raw = Math.abs(Number(document.getElementById("customStockDeltaInput").value || 0));
-      if (raw <= 0) return;
-      prod.stock = Math.max(0, Number(prod.stock || 0) - raw);
-      addAuditLog("خصم مخزون بوفيه", `${prod.name} (-${raw} -> ${prod.stock})`);
-      saveState();
-      closeSubModal();
-      renderAll();
-      showToast(`تم خصم ${raw} من ${prod.name}`);
-    };
-
-    document.getElementById("btnSaveProdPrice").onclick = () => {
-      prod.price = Math.max(0, Number(document.getElementById("editProdPriceInput").value || 0));
-      addAuditLog("تعديل سعر بوفيه", `${prod.name} -> ${prod.price} ج.م`);
-      saveState();
-      closeSubModal();
-      renderAll();
-      showToast("تم تحديث السعر");
     };
   }
 
   function renderShiftsView(container) {
-    if (!hasPerm("page_shifts")) {
-      container.innerHTML = `<div class="panel"><h3>الشيفت مقفول</h3><p class="setting-desc">ليس لديك صلاحية الوصول للشيفت.</p></div>`;
+    const canClose = hasPerm("can_close_shift");
+    const s = state.activeShift;
+    const hideTotal = !isOwner() && state.settings.shiftConfig.hideShiftTotalFromCashier;
+    const hideInvoices = !isOwner() && state.settings.shiftConfig.hideShiftInvoicesFromCashier;
+
+    if (!s) {
+      container.innerHTML = `
+        <div class="section-header"><h2>إدارة الشيفتات</h2></div>
+        <div class="card" style="text-align:center;padding:24px;">
+          <h3 style="margin-bottom:8px;">لا يوجد شيفت مفتوح حالياً</h3>
+          <p style="color:var(--text-muted);font-size:0.88rem;margin-bottom:14px;">ابدأ شيفت جديد لتسجيل الفواتير والإيرادات</p>
+          <button class="btn btn-primary" onclick="window.startNewShift()">▶ بدء شيفت جديد</button>
+        </div>
+
+        <h3 style="margin:18px 0 10px;">سجل الشيفتات المغلقة</h3>
+        ${renderClosedShiftsHistoryHtml()}
+      `;
       return;
     }
 
-    const active = state.activeShift;
-    const hideTotal = !isOwner() && Boolean(state.settings.shiftConfig.hideShiftTotalFromCashier);
-    const hideInvs = !isOwner() && Boolean(state.settings.shiftConfig.hideShiftInvoicesFromCashier);
-
-    let activeBoxHtml = "";
-    if (!active) {
-      activeBoxHtml = `
-        <div class="panel" style="text-align:center;padding:24px 16px;">
-          <div style="font-size:2.2rem;margin-bottom:6px;">🕒</div>
-          <h3 style="margin-bottom:4px;">لا يوجد شيفت مفتوح</h3>
-          <div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:14px;">افتح شيفت لتتبع إيرادات الجلسات</div>
-          <button class="start-gradient-btn" style="padding:11px 24px;" onclick="window.openNewShift()">▶ بدء الشيفت</button>
-        </div>
-      `;
-    } else {
-      const invoices = active.closedInvoices || new Array();
-      const cashSum = invoices.filter((i) => i.paymentMethod === "cash").reduce((s, i) => s + Number(i.total || 0), 0);
-      const instapaySum = invoices.filter((i) => i.paymentMethod === "instapay").reduce((s, i) => s + Number(i.total || 0), 0);
-      const totalSum = cashSum + instapaySum;
-      const canClose = hasPerm("can_close_shift");
-
-      activeBoxHtml = `
-        <div class="panel" style="border-color:rgba(34,197,94,0.5);">
-          <div class="panel-title">
-            <div>
-              <span style="color:#4ade80;">● شيفت مفتوح</span>
-              <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">
-                المسؤول: <strong>${active.openedByName || "المالك"}</strong> • فُتح ${formatTimeOnly(active.openedAt)}
-              </div>
-            </div>
-            <button class="btn btn-danger ${canClose ? "" : "btn-disabled"}" onclick="window.closeCurrentShift()">🔒 إغلاق الشيفت</button>
-          </div>
-          <div class="summary-line"><span>🧾 عدد الحجوزات</span><strong>${invoices.length}</strong></div>
-          <div class="summary-line"><span>💵 كاش</span><strong>${hideTotal ? "••••" : `${cashSum} ج.م`}</strong></div>
-          <div class="summary-line"><span>📱 إنستاباي</span><strong>${hideTotal ? "••••" : `${instapaySum} ج.م`}</strong></div>
-          <div class="summary-line total"><span>الإجمالي الحالي</span><span style="color:#c4b5fd;">${hideTotal ? "•••• (مخفي)" : `${totalSum} ج.م`}</span></div>
-          ${!hideInvs && invoices.length > 0 ? `
-            <div style="margin-top:10px;border-top:1px solid var(--border-subtle);padding-top:8px;">
-              <div style="font-size:0.8rem;font-weight:800;color:var(--text-muted);margin-bottom:6px;">فواتير الشيفت الحالي:</div>
-              ${invoices.map(inv => `
-                <div class="buffet-item-row" style="font-size:0.8rem;">
-                  <span>${inv.unitName} (${formatTimeOnly(inv.closedAt)})</span>
-                  <strong>${hideTotal ? "••••" : `${inv.total} ج.م`}</strong>
-                </div>
-              `).join("")}
-            </div>
-          ` : ""}
-        </div>
-      `;
-    }
-
-    const filterDate = state.shiftHistoryDateFilter || new Date().toISOString().slice(0, 10);
-    const matchingShifts = (state.closedShiftsHistory || new Array()).filter((sh) => sh.dateIso === filterDate);
-
-    const historyHtml = matchingShifts.length === 0
-      ? `<div style="text-align:center;color:var(--text-muted);padding:16px 0;font-size:0.86rem;">لا يوجد شيفتات لهذا اليوم</div>`
-      : matchingShifts.map((sh) => `
-          <div class="buffet-box" style="margin-bottom:8px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong>${sh.id} • ${sh.openedByName || "المالك"}</strong>
-              <strong style="color:#4ade80;">${hideTotal ? "••••" : `${sh.total} ج.م`}</strong>
-            </div>
-            <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px;">
-              من ${formatTimeOnly(sh.openedAt)} إلى ${formatTimeOnly(sh.closedAt)} • الحجوزات: ${sh.invoicesCount}
-            </div>
-            <div style="font-size:0.78rem;margin-top:4px;">
-              💵 كاش: <strong>${hideTotal ? "••••" : `${sh.cashSum || 0} ج.م`}</strong> &nbsp;|&nbsp; 📱 إنستاباي: <strong>${hideTotal ? "••••" : `${sh.instapaySum || 0} ج.م`}</strong>
-            </div>
-          </div>
-        `).join("");
+    const totalCash = s.closedInvoices.filter((i) => i.paymentMethod === "cash").reduce((a, b) => a + b.total, 0);
+    const totalInsta = s.closedInvoices.filter((i) => i.paymentMethod === "instapay").reduce((a, b) => a + b.total, 0);
+    const grandTotal = totalCash + totalInsta;
 
     container.innerHTML = `
-      ${activeBoxHtml}
-      <div class="panel">
-        <div class="panel-title"><span>سجل جميع الشيفتات</span></div>
-        <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;">
-          <input id="shiftHistoryDateInput" type="date" class="input" value="${filterDate}" />
-          <button class="btn" onclick="window.setShiftDateFilter(new Date().toISOString().slice(0,10))">اليوم</button>
+      <div class="section-header">
+        <div>
+          <h2>الشيفت الحالي النشط</h2>
+          <div style="font-size:0.82rem;color:var(--text-muted);">بواسطة: <strong>${s.openedByName}</strong> • بدأ: ${formatTimeOnly(s.startedAt)}</div>
         </div>
-        ${historyHtml}
+        ${canClose ? `<button class="btn btn-danger" onclick="window.closeCurrentShift()">إغلاق الشيفت</button>` : ""}
       </div>
-    `;
 
-    document.getElementById("shiftHistoryDateInput")?.addEventListener("change", (e) => {
-      state.shiftHistoryDateFilter = e.target.value;
-      renderAll();
-    });
+      ${
+        hideTotal
+          ? `<div class="card" style="margin-bottom:14px;color:var(--text-muted);">إجمالي مبيعات الشيفت مخفي عن الكاشير بواسطة المالك.</div>`
+          : `
+        <div class="stats-strip">
+          <div class="stat-pill"><span>إجمالي الشيفت</span><strong style="color:#4ade80;">${grandTotal} ج.م</strong></div>
+          <div class="stat-pill"><span>كاش</span><strong>${totalCash} ج.م</strong></div>
+          <div class="stat-pill"><span>إنستاباي</span><strong>${totalInsta} ج.م</strong></div>
+          <div class="stat-pill"><span>عدد الفواتير</span><strong>${s.closedInvoices.length}</strong></div>
+        </div>
+      `
+      }
+
+      ${
+        hideInvoices
+          ? `<div class="card" style="color:var(--text-muted);">قائمة فواتير الشيفت مخفية عن الكاشير.</div>`
+          : `
+        <h3 style="margin:12px 0 8px;">فواتير الشيفت (${s.closedInvoices.length})</h3>
+        <div class="units-grid">
+          ${
+            s.closedInvoices.length === 0
+              ? `<div style="color:var(--text-muted);">لا توجد فواتير مغلقة في هذا الشيفت بعد</div>`
+              : s.closedInvoices
+                  .map(
+                    (inv) => `
+              <div class="card">
+                <div style="display:flex;justify-content:space-between;">
+                  <strong>${inv.unitName} (${inv.id})</strong>
+                  <strong style="color:#c4b5fd;">${inv.total} ج.م</strong>
+                </div>
+                <div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px;">
+                  ${formatTimeOnly(inv.closedAt)} • ${inv.paymentMethod === "instapay" ? "إنستاباي" : "كاش"}
+                </div>
+              </div>
+            `
+                  )
+                  .join("")
+          }
+        </div>
+      `
+      }
+    `;
   }
 
-  function openNewShift() {
-    if (state.activeShift) {
-      showToast("يوجد شيفت مفتوح بالفعل ولا يمكن فتح شيفتين معاً");
-      return;
+  function renderClosedShiftsHistoryHtml() {
+    if (!state.closedShiftsHistory || state.closedShiftsHistory.length === 0) {
+      return `<div style="color:var(--text-muted);font-size:0.86rem;">لا يوجد سجل شيفتات سابقة</div>`;
     }
+    return `
+      <div class="units-grid">
+        ${state.closedShiftsHistory
+          .slice(0, 20)
+          .map(
+            (sh) => `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;">
+              <strong>${sh.openedByName}</strong>
+              <strong style="color:#4ade80;">${sh.grandTotal} ج.م</strong>
+            </div>
+            <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px;">
+              ${sh.dateIso} • فواتير: ${sh.invoicesCount} (كاش: ${sh.cashTotal} | إنستاباي: ${sh.instapayTotal})
+            </div>
+          </div>
+        `
+          )
+          .join("")}
+      </div>
+    `;
+  }
+
+  function startNewShift() {
+    if (state.activeShift) return;
     const emp = getCurrentEmployee();
-    const now = Date.now();
     state.activeShift = {
-      id: "SHF-" + now.toString().slice(-5),
-      openedAt: now,
-      openedByEmpId: emp ? emp.id : state.currentEmployeeId,
-      openedByRole: state.currentRole,
-      openedByName: emp ? emp.name : (isOwner() ? "المالك" : "الكاشير"),
-      closedInvoices: new Array(),
-      cancelledSessions: new Array()
+      id: "SHF-" + Date.now(),
+      openedByEmpId: emp ? emp.id : "emp-owner",
+      openedByName: emp ? emp.name : "المالك",
+      startedAt: Date.now(),
+      closedInvoices: [],
+      cancelledSessions: []
     };
-    addAuditLog("بدء شيفت جديد", `بواسطة ${state.activeShift.openedByName}`);
+    addAuditLog("بدء شيفت", state.activeShift.openedByName);
     saveState();
     renderAll();
-    showToast("تم فتح الشيفت بنجاح");
+    showToast("تم بدء الشيفت بنجاح");
   }
 
   function closeCurrentShift() {
     if (!state.activeShift) return;
-    if (!hasPerm("can_close_shift")) {
-      showToast("إغلاق الشيفت مقفول على الكاشير من قِبل المالك");
+    const busy = state.units.some((u) => Boolean(u.session));
+    if (busy) {
+      showToast("يوجد أجهزة مشغولة حالياً — أغلق كل الجلسات قبل إنهاء الشيفت");
       return;
     }
-    if (!isOwner() && state.activeShift.openedByEmpId && state.activeShift.openedByEmpId !== state.currentEmployeeId) {
-      showToast("صاحب الشيفت فقط أو المالك يمكنه إغلاق هذا الشيفت");
-      return;
-    }
-
-    const invoices = state.activeShift.closedInvoices || new Array();
-    const cashSum = invoices.filter((i) => i.paymentMethod === "cash").reduce((s, i) => s + Number(i.total || 0), 0);
-    const instapaySum = invoices.filter((i) => i.paymentMethod === "instapay").reduce((s, i) => s + Number(i.total || 0), 0);
-    const total = cashSum + instapaySum;
-    const closedAt = Date.now();
+    const s = state.activeShift;
+    const cashTotal = s.closedInvoices.filter((i) => i.paymentMethod === "cash").reduce((a, b) => a + b.total, 0);
+    const instapayTotal = s.closedInvoices.filter((i) => i.paymentMethod === "instapay").reduce((a, b) => a + b.total, 0);
 
     state.closedShiftsHistory.unshift({
-      id: state.activeShift.id || ("SHF-" + closedAt.toString().slice(-5)),
-      dateIso: new Date(state.activeShift.openedAt).toISOString().slice(0, 10),
-      openedAt: state.activeShift.openedAt,
-      closedAt,
-      openedByName: state.activeShift.openedByName || "المالك",
-      invoicesCount: invoices.length,
-      cashSum,
-      instapaySum,
-      total,
-      invoices: structuredClone(invoices)
+      id: s.id,
+      openedByName: s.openedByName,
+      startedAt: s.startedAt,
+      closedAt: Date.now(),
+      dateIso: new Date().toISOString().slice(0, 10),
+      invoicesCount: s.closedInvoices.length,
+      cashTotal,
+      instapayTotal,
+      grandTotal: cashTotal + instapayTotal,
+      closedInvoices: s.closedInvoices
     });
 
-    addAuditLog("إغلاق شيفت", `عدد الحجوزات: ${invoices.length} — الإجمالي: ${total} ج.م`);
+    addAuditLog("إغلاق شيفت", `${s.openedByName} — الإجمالي ${cashTotal + instapayTotal} ج.م`);
     state.activeShift = null;
     saveState();
     renderAll();
-    showToast("تم إغلاق الشيفت وحفظه في السجل");
+    showToast("تم إغلاق الشيفت وترحيله للسجل");
   }
-
   function getAllHistoricalInvoices() {
-    const activeInvs = (state.activeShift && state.activeShift.closedInvoices) ? state.activeShift.closedInvoices : new Array();
-    const unshifted = Array.isArray(state.unshiftedInvoices) ? state.unshiftedInvoices : new Array();
-    const pastInvs = (state.closedShiftsHistory || new Array()).flatMap((sh) => sh.invoices || new Array());
-    const map = new Map();
-    [...activeInvs, ...unshifted, ...pastInvs].forEach((inv) => {
-      if (inv && inv.id) map.set(inv.id, inv);
-    });
-    return Array.from(map.values()).sort((a, b) => Number(b.closedAt || 0) - Number(a.closedAt || 0));
+    const activeInvs = state.activeShift ? state.activeShift.closedInvoices || [] : [];
+    const unshifted = state.unshiftedInvoices || [];
+    const closedShiftInvs = (state.closedShiftsHistory || []).flatMap((sh) => sh.closedInvoices || []);
+    return [...activeInvs, ...unshifted, ...closedShiftInvs];
   }
 
   function renderReportsView(container) {
-    if (!hasPerm("page_reports") && !hasPerm("can_view_financials")) {
-      container.innerHTML = `<div class="panel"><h3>التقارير مقفولة</h3><p class="setting-desc">ليس لديك صلاحية عرض التقارير المالية.</p></div>`;
+    if (!hasPerm("can_view_financials") && !isOwner()) {
+      container.innerHTML = `<div class="card">غير مصرح بعرض التقارير المالية</div>`;
       return;
     }
 
-    const allInvoices = getAllHistoricalInvoices();
-    const selDay = state.reportSelectedDate || new Date().toISOString().slice(0, 10);
+    const allInvs = getAllHistoricalInvoices();
+    const selDate = state.reportSelectedDate || new Date().toISOString().slice(0, 10);
+    const filtered = allInvs.filter((inv) => inv.dateIso === selDate);
 
-    let filteredInvoices = new Array();
-    if (state.reportFilterMode === "range" && state.reportRangeStart && state.reportRangeEnd) {
-      const startTs = new Date(state.reportRangeStart).getTime();
-      const endTs = new Date(state.reportRangeEnd).getTime();
-      filteredInvoices = allInvoices.filter((inv) => {
-        const t = Number(inv.closedAt || 0);
-        return t >= startTs && t <= endTs;
-      });
-    } else {
-      filteredInvoices = allInvoices.filter((inv) => {
-        const dIso = inv.dateIso || new Date(inv.closedAt || Date.now()).toISOString().slice(0, 10);
-        return dIso === selDay;
-      });
-    }
-
-    const playSum = filteredInvoices.reduce((s, i) => s + Number(i.timeCost || 0) + Number(i.gameCost || 0), 0);
-    const buffetSum = filteredInvoices.reduce((s, i) => s + Number(i.buffetCost || 0), 0);
-    const totalSum = filteredInvoices.reduce((s, i) => s + Number(i.total || 0), 0);
-
-    const cashInvs = filteredInvoices.filter((i) => i.paymentMethod === "cash");
-    const instaInvs = filteredInvoices.filter((i) => i.paymentMethod === "instapay");
-    const cashSum = cashInvs.reduce((s, i) => s + Number(i.total || 0), 0);
-    const instaSum = instaInvs.reduce((s, i) => s + Number(i.total || 0), 0);
-
-    const sourceMap = {};
-    filteredInvoices.forEach((inv) => {
-      const key = inv.unitName || "غير محدد";
-      if (!sourceMap[key]) sourceMap[key] = { name: key, count: 0, amount: 0 };
-      sourceMap[key].count += 1;
-      sourceMap[key].amount += Number(inv.total || 0);
-    });
-    const sourcesList = Object.values(sourceMap).sort((a, b) => b.amount - a.amount);
-    const maxSourceAmt = sourcesList.length > 0 ? Math.max(1, sourcesList[0].amount) : 1;
-
-    const prodSalesMap = {};
-    let totalSoldPieces = 0;
-    filteredInvoices.forEach((inv) => {
-      (inv.buffetItems || new Array()).forEach((item) => {
-        const key = item.name;
-        if (!prodSalesMap[key]) prodSalesMap[key] = { name: key, qty: 0, revenue: 0 };
-        prodSalesMap[key].qty += Number(item.qty || 0);
-        prodSalesMap[key].revenue += Number(item.price || 0) * Number(item.qty || 0);
-        totalSoldPieces += Number(item.qty || 0);
-      });
-    });
-    const topProducts = Object.values(prodSalesMap).sort((a, b) => b.qty - a.qty);
+    const totalRev = filtered.reduce((a, b) => a + Number(b.total || 0), 0);
+    const cashRev = filtered.filter((i) => i.paymentMethod === "cash").reduce((a, b) => a + Number(b.total || 0), 0);
+    const instaRev = filtered.filter((i) => i.paymentMethod === "instapay").reduce((a, b) => a + Number(b.total || 0), 0);
 
     container.innerHTML = `
-      <div class="mode-switch-bar">
-        <button class="mode-btn ${state.reportFilterMode === "day" ? "active" : ""}" onclick="window.setReportMode('day')">اليوم</button>
-        <button class="mode-btn ${state.reportFilterMode === "range" ? "active" : ""}" onclick="window.setReportMode('range')">نطاق مخصص 📅</button>
+      <div class="section-header">
+        <h2>التقارير المالية</h2>
+        <input type="date" id="reportDateInput" class="input" style="width:auto;" value="${selDate}" />
       </div>
 
-      ${state.reportFilterMode === "day" ? `
-        <div style="margin-bottom:12px;">
-          <input id="reportDayInput" type="date" class="input" value="${selDay}" />
-        </div>
-      ` : `
-        <div class="panel">
-          <div class="grid-2">
-            <div>
-              <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;">من تاريخ ووقت:</label>
-              <input id="reportStartDt" type="datetime-local" class="input" value="${state.reportRangeStart || ""}" />
-            </div>
-            <div>
-              <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;">إلى تاريخ ووقت:</label>
-              <input id="reportEndDt" type="datetime-local" class="input" value="${state.reportRangeEnd || ""}" />
-            </div>
-          </div>
-          <button class="btn btn-primary" style="width:100%;margin-top:10px;" id="applyReportRangeBtn">عرض تقرير النطاق</button>
-        </div>
-      `}
-
-      <div class="grid-2" style="margin-bottom:14px;">
-        <div class="unit-card" style="align-items:center;text-align:center;">
-          <span style="font-size:1.3rem;">🎮</span>
-          <div style="font-size:1.3rem;font-weight:800;color:#60a5fa;">${filteredInvoices.length}</div>
-          <div style="font-size:0.78rem;color:var(--text-muted);">عدد الحجوزات</div>
-        </div>
-        <div class="unit-card" style="align-items:center;text-align:center;">
-          <span style="font-size:1.3rem;">⏱️</span>
-          <div style="font-size:1.3rem;font-weight:800;color:#4ade80;">${playSum} ج.م</div>
-          <div style="font-size:0.78rem;color:var(--text-muted);">إيرادات اللعب</div>
-        </div>
-        <div class="unit-card" style="align-items:center;text-align:center;">
-          <span style="font-size:1.3rem;">🧃</span>
-          <div style="font-size:1.3rem;font-weight:800;color:#fbbf24;">${buffetSum} ج.م</div>
-          <div style="font-size:0.78rem;color:var(--text-muted);">إيرادات البوفيه</div>
-        </div>
-        <div class="unit-card" style="align-items:center;text-align:center;">
-          <span style="font-size:1.3rem;">💰</span>
-          <div style="font-size:1.3rem;font-weight:800;color:#c084fc;">${totalSum} ج.م</div>
-          <div style="font-size:0.78rem;color:var(--text-muted);">إجمالي الفترة</div>
-        </div>
+      <div class="stats-strip">
+        <div class="stat-pill"><span>إجمالي اليوم</span><strong style="color:#4ade80;">${totalRev} ج.م</strong></div>
+        <div class="stat-pill"><span>كاش</span><strong>${cashRev} ج.م</strong></div>
+        <div class="stat-pill"><span>إنستاباي</span><strong>${instaRev} ج.م</strong></div>
+        <div class="stat-pill"><span>الفواتير</span><strong>${filtered.length}</strong></div>
       </div>
 
-      <div class="panel">
-        <div class="panel-title"><span>إيرادات حسب المصدر</span></div>
-        ${sourcesList.length === 0
-          ? `<div style="text-align:center;color:var(--text-muted);font-size:0.85rem;">لا يوجد بيانات</div>`
-          : sourcesList.map((src) => {
-              const pct = Math.round((src.amount / maxSourceAmt) * 100);
-              return `
-                <div style="margin-bottom:10px;">
-                  <div style="display:flex;justify-content:space-between;font-size:0.86rem;">
-                    <span><strong>${src.name}</strong> (${src.count} حجز)</span>
-                    <strong style="color:#60a5fa;">${src.amount} ج.م</strong>
-                  </div>
-                  <div class="source-bar-track"><div class="source-bar-fill" style="width:${pct}%;"></div></div>
-                </div>
-              `;
-            }).join("")}
-      </div>
-
-      <div class="panel">
-        <div class="panel-title"><span>طرق الدفع</span></div>
-        <div class="summary-line">
-          <span>💵 كاش (${cashInvs.length} حجز)</span>
-          <strong>${cashSum} ج.م</strong>
-        </div>
-        <div class="summary-line">
-          <span>📱 إنستاباي (${instaInvs.length} حجز)</span>
-          <strong>${instaSum} ج.م</strong>
-        </div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-title">
-          <span>أكثر منتجات البوفيه مبيعاً</span>
-          <button class="mini-btn" onclick="window.navigateMainTab('buffet')">🛒 بيع بوفيه</button>
-        </div>
-        ${topProducts.length === 0
-          ? `<div style="text-align:center;color:var(--text-muted);font-size:0.85rem;">لا توجد مبيعات بوفيه</div>`
-          : topProducts.map((p, idx) => `
-              <div class="buffet-item-row">
-                <div><strong>#${idx + 1} ${p.name}</strong> (${p.qty} قطعة)</div>
-                <strong style="color:#fbbf24;">${p.revenue} ج.م</strong>
+      <div class="units-grid">
+        ${
+          filtered.length === 0
+            ? `<div style="color:var(--text-muted);">لا توجد فواتير مسجلة في هذا التاريخ</div>`
+            : filtered
+                .map(
+                  (inv) => `
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;">
+                <strong>${inv.unitName} (${inv.id})</strong>
+                <strong style="color:#c4b5fd;">${inv.total} ج.م</strong>
               </div>
-            `).join("")}
-      </div>
-
-      <div class="panel">
-        <div class="panel-title"><span>المنتجات المباعة</span></div>
-        <div class="summary-line"><span>إجمالي الأصناف المباعة</span><strong>${topProducts.length} صنف</strong></div>
-        <div class="summary-line"><span>إجمالي القطع المباعة</span><strong>${totalSoldPieces} قطعة</strong></div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-title"><span>🧾 الفواتير (${filteredInvoices.length})</span></div>
-        ${filteredInvoices.length === 0
-          ? `<div style="text-align:center;color:var(--text-muted);font-size:0.85rem;">لا توجد فواتير في هذه الفترة</div>`
-          : filteredInvoices.map((inv) => `
-              <div class="buffet-box" style="margin-bottom:8px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <strong>${inv.unitName} (${inv.mode === "multi" ? "ملتي" : "سنجل"})</strong>
-                  <strong style="color:#4ade80;">${inv.total} ج.م</strong>
-                </div>
-                <div style="font-size:0.76rem;color:var(--text-muted);margin-top:3px;">
-                  ${inv.id} • ${formatTimeOnly(inv.closedAt)} • ${inv.paymentMethod === "instapay" ? "📱 إنستاباي" : "💵 كاش"}
-                </div>
-                <div style="font-size:0.78rem;margin-top:4px;">
-                  اللعب: <strong>${Number(inv.timeCost || 0) + Number(inv.gameCost || 0)} ج.م</strong> •
-                  البوفيه: <strong>${Number(inv.buffetCost || 0)} ج.م</strong>
-                </div>
+              <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px;">
+                وقت: ${inv.timeCost} ج.م • بوفيه: ${inv.buffetCost} ج.م • ${inv.paymentMethod === "instapay" ? "إنستاباي" : "كاش"}
               </div>
-            `).join("")}
+            </div>
+          `
+                )
+                .join("")
+        }
       </div>
     `;
 
-    document.getElementById("reportDayInput")?.addEventListener("change", (e) => {
+    document.getElementById("reportDateInput").onchange = (e) => {
       state.reportSelectedDate = e.target.value;
       renderAll();
-    });
-
-    document.getElementById("applyReportRangeBtn")?.addEventListener("click", () => {
-      state.reportRangeStart = document.getElementById("reportStartDt").value;
-      state.reportRangeEnd = document.getElementById("reportEndDt").value;
-      renderAll();
-    });
+    };
   }
 
   function renderAuditView(container) {
-    if (!hasPerm("page_audit")) {
-      container.innerHTML = `<div class="panel"><h3>سجل المراقبة مقفول</h3><p class="setting-desc">متاح للمالك أو لمن مُنح الصلاحية.</p></div>`;
-      return;
-    }
-
     container.innerHTML = `
-      <div class="panel">
-        <div class="panel-title"><span>سجل مراقبة العمليات</span></div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>الوقت</th>
-                <th>المستخدم</th>
-                <th>العملية</th>
-                <th>التفاصيل</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${
-                state.auditLogs.length === 0
-                  ? `<tr><td colspan="4" style="text-align:center;color:var(--text-muted);">لا توجد عمليات مسجلة بعد</td></tr>`
-                  : state.auditLogs
-                      .map(
-                        (log) => `
-                        <tr>
-                          <td>${log.time}</td>
-                          <td>${log.role}</td>
-                          <td><strong>${log.action}</strong></td>
-                          <td>${log.details}</td>
-                        </tr>
-                      `
-                      )
-                      .join("")
-              }
-            </tbody>
-          </table>
-        </div>
+      <div class="section-header">
+        <h2>سجل الحركات والمراقبة</h2>
+        ${isOwner() ? `<button class="btn btn-danger" onclick="window.clearAuditLogs()">مسح السجل</button>` : ""}
+      </div>
+      <div class="units-grid">
+        ${
+          state.auditLogs.length === 0
+            ? `<div style="color:var(--text-muted);">لا توجد حركات مسجلة</div>`
+            : state.auditLogs
+                .slice(0, 80)
+                .map(
+                  (l) => `
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;font-size:0.84rem;">
+                <strong>${l.action}</strong>
+                <span style="color:var(--text-muted);">${l.time}</span>
+              </div>
+              <div style="font-size:0.8rem;color:#c4b5fd;margin-top:3px;">${l.details}</div>
+              <div style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">بواسطة: ${l.role}</div>
+            </div>
+          `
+                )
+                .join("")
+        }
       </div>
     `;
   }
 
-  function renewClientSubscription() {
-    if (!isOwner()) return;
-    const now = Date.now();
-    state.subscription.expiresAt =
-      state.subscription.billingCycle === "calendar_month"
-        ? getEndOfCurrentMonthTimestamp(now)
-        : addThirtyDaysTimestamp(now);
-    addAuditLog("تجديد اشتراك العميل", `حتى ${new Date(state.subscription.expiresAt).toLocaleDateString("ar-EG")}`);
+  function clearAuditLogs() {
+    state.auditLogs = [];
     saveState();
     renderAll();
-    showToast("تم تجديد الاشتراك بنجاح");
   }
   function renderSettingsView(container) {
     if (!isOwner() && !hasPerm("page_settings")) {
-      container.innerHTML = `<div class="panel"><h3>الإعدادات مخصصة للمالك</h3><p class="setting-desc">لا يستطيع الكاشير تعديل الصلاحيات أو الإعدادات.</p></div>`;
+      container.innerHTML = `<div class="card">غير مصرح بالدخول للإعدادات</div>`;
       return;
     }
 
     const tabs = [
-      { id: "profile", label: "👤 الملف الشخصي" },
-      { id: "employees", label: "👥 الموظفون" },
-      { id: "permissions", label: "🔑 الصلاحيات" },
-      { id: "shift_security", label: "🕒 الشيفتات" },
-      { id: "billing", label: "💰 الحسابات" },
-      { id: "branches_sub", label: "🏢 الفروع والاشتراك" },
-      { id: "appearance", label: "🎨 الألوان والخلفية" },
-      { id: "qr", label: "📱 الطلب بالكود" },
-      { id: "invoice", label: "🧾 الفاتورة" },
-      { id: "venue", label: "📍 المكان" }
+      { id: "profile", label: "المكان والفروع" },
+      { id: "billing", label: "الحساب والوقت" },
+      { id: "employees", label: "الموظفين والصلاحيات" },
+      { id: "appearance", label: "المظهر" }
     ];
 
-    const pagePerms = [
-      ["page_home", "🏠 لوحة الكاشير (الرئيسية)"],
-      ["page_devices", "🎮 الأجهزة"],
-      ["page_tables", "🏓 الترابيزات"],
-      ["page_rooms", "🛋️ الغرف"],
-      ["page_cafe", "☕ كافيه"],
-      ["page_buffet", "🛒 البوفيه"],
-      ["page_reports", "📊 التقارير"],
-      ["page_shifts", "🕒 الشيفت"],
-      ["page_audit", "📋 سجل المراقبة"],
-      ["page_settings", "⚙️ الإعدادات"]
-    ];
-
-    const actionPerms = [
-      ["can_start_session", "▶️ بدء حجز"],
-      ["can_end_session", "⏹️ إنهاء / تأكيد الدفع"],
-      ["can_add_buffet", "➕ إضافة منتجات للبوفيه"],
-      ["can_modify_buffet", "✏️ مسح / تعديل البوفيه"],
-      ["can_cancel_session", "🗑️ إلغاء حجز"],
-      ["can_manage_devices", "🔧 إدارة الأجهزة"],
-      ["can_manage_stock", "📦 إدارة المخزون"],
-      ["can_manage_rooms", "🚪 إدارة الغرف"],
-      ["can_close_shift", "🔒 إغلاق الشيفت"],
-      ["can_view_financials", "👁️ عرض التقارير المالية"],
-      ["can_transfer_session", "🔄 نقل الحجز"],
-      ["can_change_time", "⏱️ تغيير / تمديد الوقت"],
-      ["can_switch_mode", "👥 تبديل سنجل/ملتي"]
-    ];
-
+    const st = state.activeSettingsTab || "profile";
     let bodyHtml = "";
 
-    if (state.activeSettingsTab === "profile") {
-      const prof = state.profile || {};
+    if (st === "profile") {
       bodyHtml = `
-        <div class="panel">
-          <div class="panel-title"><span>👤 الملف الشخصي</span></div>
-          <div style="display:flex;flex-direction:column;gap:12px;">
-            <div>
-              <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;color:var(--text-muted);">الاسم</label>
-              <input id="profOwnerName" class="input" value="${prof.ownerName || ""}" />
-            </div>
-            <div>
-              <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;color:var(--text-muted);">البريد الإلكتروني</label>
-              <input id="profEmail" type="email" class="input" value="${prof.email || ""}" />
-            </div>
-            <div>
-              <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;color:var(--text-muted);">الدور</label>
-              <input class="input" value="${isOwner() ? "مالك" : "كاشير"}" disabled style="opacity:0.75;" />
-            </div>
-            <div>
-              <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;color:var(--text-muted);">النشاط التجاري</label>
-              <input id="profBusinessName" class="input" value="${prof.businessName || ""}" />
-            </div>
-            <button class="start-gradient-btn" style="width:100%;padding:12px;margin-top:4px;" id="saveProfileBtn">حفظ التغييرات</button>
-          </div>
+        <div class="card" style="margin-bottom:12px;">
+          <h3 style="margin-bottom:10px;">بيانات المكان</h3>
+          <label style="display:block;font-size:0.82rem;margin-bottom:4px;">اسم المكان / المحل</label>
+          <input id="setBizName" class="input" value="${state.profile.businessName}" style="margin-bottom:10px;" />
+          <label style="display:block;font-size:0.82rem;margin-bottom:4px;">اسم المالك</label>
+          <input id="setOwnerName" class="input" value="${state.profile.ownerName}" style="margin-bottom:10px;" />
+          <button class="btn btn-primary" id="saveProfileBtn">حفظ البيانات</button>
         </div>
-      `;
-    } else if (state.activeSettingsTab === "employees") {
-      const emps = state.employees || new Array();
-      bodyHtml = `
-        <div class="panel">
-          <div class="panel-title">
-            <span>👥 الموظفون</span>
-            <button class="btn btn-primary" onclick="window.openEmployeeEditorModal(null)">+ موظف جديد</button>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:8px;">
-            ${emps.map(e => `
-              <div class="setting-row" style="margin-bottom:0;">
-                <div>
-                  <div class="setting-title">${e.name}</div>
-                  <div class="setting-desc">
-                    الدور: <strong>${e.role === "owner" ? "👑 مالك" : "🛡️ كاشير"}</strong> • الرقم السري: <strong>${e.pin}</strong>
-                  </div>
-                </div>
-                <div style="display:flex;gap:6px;">
-                  <button class="mini-btn" onclick="window.openEmployeeEditorModal('${e.id}')">✏️ تعديل</button>
-                  ${e.id !== "emp-owner" ? `<button class="mini-btn" style="color:#fca5a5;" onclick="window.deleteEmployeeItem('${e.id}')">🗑️</button>` : ""}
-                </div>
-              </div>
-            `).join("")}
-          </div>
-        </div>
-      `;
-    } else if (state.activeSettingsTab === "permissions") {
-      bodyHtml = `
-        <div class="panel">
-          <div class="panel-title">
-            <div>
-              <span>🔑 صلاحيات الكاشير الافتراضية</span>
-              <div style="font-size:0.78rem;color:var(--text-muted);font-weight:500;">اختر ما يمكن للكاشير فعله</div>
-            </div>
-          </div>
 
-          <div style="font-size:0.84rem;font-weight:800;color:var(--text-muted);margin-bottom:8px;">الصفحات</div>
-          <div class="grid-2" style="margin-bottom:14px;">
-            ${pagePerms.map(([key, label]) => `
-              <div class="setting-row" style="margin-bottom:0;padding:10px;">
-                <span style="font-size:0.82rem;font-weight:700;">${label}</span>
-                <label class="switch">
-                  <input type="checkbox" class="perm-toggle" data-perm-key="${key}" ${state.settings.permissions[key] ? "checked" : ""} />
-                  <span class="slider"></span>
-                </label>
-              </div>
-            `).join("")}
-          </div>
-
-          <div style="font-size:0.84rem;font-weight:800;color:var(--text-muted);margin-bottom:8px;">الإجراءات</div>
-          <div class="grid-2" style="margin-bottom:14px;">
-            ${actionPerms.map(([key, label]) => `
-              <div class="setting-row" style="margin-bottom:0;padding:10px;">
-                <span style="font-size:0.82rem;font-weight:700;">${label}</span>
-                <label class="switch">
-                  <input type="checkbox" class="perm-toggle" data-perm-key="${key}" ${state.settings.permissions[key] ? "checked" : ""} />
-                  <span class="slider"></span>
-                </label>
-              </div>
-            `).join("")}
-          </div>
-
-          <button class="start-gradient-btn" style="width:100%;padding:12px;" id="savePermissionsBtn">حفظ الصلاحيات</button>
-        </div>
-      `;
-    } else if (state.activeSettingsTab === "shift_security") {
-      const sc = state.settings.shiftConfig || {};
-      bodyHtml = `
-        <div class="panel">
-          <div class="panel-title"><span>🕒 إدارة الشيفتات</span></div>
-
-          <div class="setting-row">
-            <div>
-              <div class="setting-title">تفعيل نظام الشيفتات</div>
-              <div class="setting-desc">
-                عند التفعيل، يجب بدء شيفت قبل فتح أي حجز. يظهر زر الشيفت في الشريط الجانبي.
-                <div style="color:#fbbf24;margin-top:3px;font-weight:700;">ملاحظة: لن يتمكن من فتح حجز بدون شيفت مفتوح.</div>
-              </div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="cfgRequireShift" ${sc.requireShiftEnabled ? "checked" : ""} />
-              <span class="slider"></span>
-            </label>
-          </div>
-
-          <div class="setting-row">
-            <div>
-              <div class="setting-title">إخفاء إجمالي الشيفت عن الكاشير</div>
-              <div class="setting-desc">عند التفعيل، لا يرى الكاشير المبلغ الإجمالي عند عرض شيفتاته — يظل ظاهراً للمالك والمدير فقط.</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="cfgHideShiftTotal" ${sc.hideShiftTotalFromCashier ? "checked" : ""} />
-              <span class="slider"></span>
-            </label>
-          </div>
-
-          <div class="setting-row">
-            <div>
-              <div class="setting-title">إخفاء الفواتير عن الكاشير</div>
-              <div class="setting-desc">عند التفعيل، لا يرى الكاشير قائمة فواتير شيفته التفصيلية — يظل ظاهراً للمالك والمدير فقط.</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="cfgHideShiftInvoices" ${sc.hideShiftInvoicesFromCashier ? "checked" : ""} />
-              <span class="slider"></span>
-            </label>
-          </div>
-
-          <button class="start-gradient-btn" style="width:100%;padding:12px;margin-top:8px;" id="saveShiftSecurityBtn">💾 حفظ الإعدادات</button>
-        </div>
-      `;
-    } else if (state.activeSettingsTab === "billing") {
-      const b = state.settings.billing;
-      bodyHtml = `
-        <div class="panel">
-          <div class="panel-title"><span>💰 التحكم في حساب الإجمالي</span></div>
-          <div class="setting-row">
-            <div>
-              <div class="setting-title">تقريب حساب الحجز لأقرب 5 جنيه</div>
-              <div class="setting-desc">يُطبق على الوقت فقط دون البوفيه.</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="cfgRoundFive" ${b.roundToFive ? "checked" : ""} />
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div class="setting-row">
-            <div>
-              <div class="setting-title">⏳ حساب الوقت الإضافي في الوقت المحدد</div>
-              <div class="setting-desc">عند الإيقاف، يتوقف الحساب عند انتهاء الوقت المحدد، والتمديد يُحسب في الحالتين.</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="cfgOvertimeFixed" ${b.allowOvertimeOnFixed ? "checked" : ""} />
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div class="setting-row">
-            <div>
-              <div class="setting-title">🏷️ السماح بالخصم</div>
-              <div class="setting-desc">يسمح بإدخال خصم بالجنيه داخل الفاتورة عند تفعيله.</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="cfgAllowDiscount" ${b.allowDiscount ? "checked" : ""} />
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div class="setting-row">
-            <div>
-              <div class="setting-title">💵 الدفع المسبق</div>
-              <div class="setting-desc">يسمح بتحصيل قيمة الحجز مقدماً عند بدء الجلسة.</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="cfgPrepaidEnabled" ${b.prepaidEnabled ? "checked" : ""} />
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div class="setting-row">
-            <div>
-              <div class="setting-title">🎯 التسعير بسعر الجيم</div>
-              <div class="setting-desc">تفعيل إضافة وحساب سعر الجيم داخل الفاتورة.</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="cfgGamePricing" ${b.gamePricingEnabled ? "checked" : ""} />
-              <span class="slider"></span>
-            </label>
-          </div>
-          <button class="start-gradient-btn" style="width:100%;padding:12px;margin-top:8px;" id="saveBillingBtn">💾 حفظ الإعدادات</button>
-        </div>
-      `;
-    } else if (state.activeSettingsTab === "branches_sub") {
-      const sub = state.subscription;
-      const expDateText = new Date(sub.expiresAt || Date.now()).toLocaleDateString("ar-EG");
-
-      bodyHtml = `
-        <div class="panel">
-          <div class="panel-title"><span>إدارة الفروع (حتى 4 فروع)</span></div>
-          <label style="display:block;font-weight:700;margin-bottom:6px;">نوع النسخة</label>
-          <select id="cfgEditionMode" class="select" style="margin-bottom:12px;">
-            <option value="owner_system" ${state.editionMode === "owner_system" ? "selected" : ""}>نسختي الخاصة (لا تُقفل أبداً)</option>
-            <option value="client_license" ${state.editionMode === "client_license" ? "selected" : ""}>نسخة عميل (تخضع للفروع المفعّلة والاشتراك)</option>
-          </select>
-
+        <div class="card">
+          <h3 style="margin-bottom:10px;">أسماء الفروع</h3>
           ${state.branches
-            .slice(0, 4)
             .map(
-              (br, idx) => `
-              <div class="setting-row">
-                <div style="flex:1;">
-                  <input class="input branch-name-input" data-branch-id="${br.id}" value="${br.name}" style="margin-bottom:4px;" />
-                  <div class="setting-desc">تفعيل هذا الفرع للعميل</div>
-                </div>
-                <label class="switch">
-                  <input type="checkbox" class="branch-unlock-toggle" data-branch-id="${br.id}"
-                    ${idx === 0 || br.unlockedForClient ? "checked" : ""} />
-                  <span class="slider"></span>
-                </label>
-              </div>
-            `
+              (b, idx) => `
+            <div style="display:flex;gap:8px;margin-bottom:8px;align-items:center;">
+              <span style="min-width:60px;font-size:0.82rem;">فرع ${idx + 1}:</span>
+              <input class="input branch-name-inp" data-br-id="${b.id}" value="${b.name}" />
+            </div>
+          `
             )
             .join("")}
-
-          <div class="panel-title" style="margin-top:14px;"><span>اشتراك العميل</span></div>
-          <div class="setting-row">
-            <div>
-              <div class="setting-title">تفعيل القفل عند انتهاء اشتراك العميل</div>
-              <div class="setting-desc">ينتهي بتاريخ: <strong>${expDateText}</strong></div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="cfgSubEnabled" ${sub.enabledForClient ? "checked" : ""} />
-              <span class="slider"></span>
-            </label>
-          </div>
-
-          <div class="grid-2" style="margin-top:10px;">
-            <div>
-              <label style="display:block;font-weight:700;margin-bottom:6px;">نظام المدة</label>
-              <select id="cfgSubCycle" class="select">
-                <option value="30_days" ${sub.billingCycle === "30_days" ? "selected" : ""}>30 يوماً</option>
-                <option value="calendar_month" ${sub.billingCycle === "calendar_month" ? "selected" : ""}>حسب أيام الشهر بالضبط</option>
-              </select>
-            </div>
-            <div style="display:flex;align-items:flex-end;">
-              <button type="button" class="btn btn-success" style="width:100%;" id="btnRenewSubNow">تجديد الاشتراك</button>
-            </div>
-          </div>
-
-          <button class="btn btn-primary" style="width:100%;margin-top:12px;" id="saveBranchesSubBtn">حفظ الفروع والاشتراك</button>
+          <button class="btn btn-primary" id="saveBranchesBtn" style="margin-top:6px;">حفظ أسماء الفروع</button>
         </div>
       `;
-    } else if (state.activeSettingsTab === "appearance") {
-      const appCfg = state.appearance;
-      const wpStrength = Number(appCfg.wallpaperStrength ?? 50);
-
+    } else if (st === "billing") {
+      const b = state.settings.billing;
+      const sh = state.settings.shiftConfig;
       bodyHtml = `
-        <div class="panel">
-          <div class="panel-title"><span>تغيير لون التطبيق بالكامل</span></div>
-          <div class="theme-swatches-grid">
+        <div class="card">
+          <h3 style="margin-bottom:10px;">إعدادات الحساب والشيفت</h3>
+          <div class="setting-row">
+            <div><div class="setting-title">تقريب الحساب لأقرب 5 جنيه</div></div>
+            <label class="switch"><input type="checkbox" id="chkRoundFive" ${b.roundToFive ? "checked" : ""} /><span class="slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-title">تفعيل التسعير بالجيم (Game)</div></div>
+            <label class="switch"><input type="checkbox" id="chkGamePrice" ${b.gamePricingEnabled ? "checked" : ""} /><span class="slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-title">السماح بالخصم في الفاتورة</div></div>
+            <label class="switch"><input type="checkbox" id="chkAllowDisc" ${b.allowDiscount ? "checked" : ""} /><span class="slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-title">تفعيل الدفع المقدم (حاسب مقدماً)</div></div>
+            <label class="switch"><input type="checkbox" id="chkPrepaid" ${b.prepaidEnabled ? "checked" : ""} /><span class="slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-title">إلزام فتح شيفت قبل العمل</div></div>
+            <label class="switch"><input type="checkbox" id="chkReqShift" ${sh.requireShiftEnabled ? "checked" : ""} /><span class="slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-title">إخفاء إجمالي الشيفت عن الكاشير</div></div>
+            <label class="switch"><input type="checkbox" id="chkHideShiftTot" ${sh.hideShiftTotalFromCashier ? "checked" : ""} /><span class="slider"></span></label>
+          </div>
+        </div>
+      `;
+    } else if (st === "employees") {
+      bodyHtml = `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <h3>الموظفين وأرقام الدخول (PIN)</h3>
+            <button class="btn btn-primary" onclick="window.openAddEmployeeModal()">+ موظف</button>
+          </div>
+          ${state.employees
+            .map(
+              (emp) => `
+            <div class="buffet-item-row">
+              <div>
+                <strong>${emp.name}</strong>
+                <div style="font-size:0.78rem;color:var(--text-muted);">${emp.role === "owner" ? "المالك" : "كاشير"} • PIN: ${emp.pin}</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="btn" onclick="window.openEditEmpPinModal('${emp.id}')">تغيير PIN</button>
+                ${emp.role !== "owner" ? `<button class="btn btn-danger" onclick="window.deleteEmployee('${emp.id}')">حذف</button>` : ""}
+              </div>
+            </div>
+          `
+            )
+            .join("")}
+        </div>
+      `;
+    } else if (st === "appearance") {
+      bodyHtml = `
+        <div class="card">
+          <h3 style="margin-bottom:10px;">اختر لون النظام</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;">
             ${THEME_PRESETS.map(
               (t) => `
-              <div class="theme-swatch-card ${appCfg.primaryColor === t.primary ? "active" : ""}"
+              <button class="btn ${state.appearance.themeId === t.id ? "btn-primary" : ""}"
                 onclick="window.selectThemePreset('${t.id}')">
-                <span class="swatch-dot" style="background:${t.primary};"></span>
-                <span>${t.name}</span>
-              </div>
+                <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${t.primary};margin-left:6px;"></span>
+                ${t.name}
+              </button>
             `
             ).join("")}
           </div>
-
-          <div class="grid-2" style="margin-top:12px;">
-            <div>
-              <label style="display:block;font-weight:700;margin-bottom:6px;">لون مخصص للتطبيق بالكامل</label>
-              <input id="cfgCustomPrimaryColor" type="color" class="input" style="height:42px;padding:4px;" value="${appCfg.primaryColor || "#7c3aed"}" />
-            </div>
-            <div style="display:flex;align-items:flex-end;">
-              <button type="button" class="btn" style="width:100%;" id="btnResetThemeColor">اللون الافتراضي</button>
-            </div>
-          </div>
-
-          <div class="panel-title" style="margin-top:16px;"><span>خلفية نسختك والكاشير</span></div>
-          <div class="setting-row">
-            <div>
-              <div class="setting-title">تفعيل صورة الخلفية لنسختك فقط</div>
-              <div class="setting-desc">تظهر عندك وعند الكاشير التابع لنظامك ولا تنتقل للعملاء.</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="cfgWallpaperEnabled" ${appCfg.ownerOnlyWallpaperEnabled ? "checked" : ""} />
-              <span class="slider"></span>
-            </label>
-          </div>
-
-          <div class="buffet-box" style="margin-top:8px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-              <strong>درجة وضوح الخلفية وشفافية الواجهة</strong>
-              <strong style="color:#c4b5fd;" id="wpStrengthLabel">${wpStrength}%</strong>
-            </div>
-            <input id="cfgWallpaperStrength" type="range" min="10" max="100" step="5" value="${wpStrength}" style="width:100%;" />
-            <div style="display:flex;justify-content:space-between;font-size:0.74rem;color:var(--text-muted);margin-top:3px;">
-              <span>واجهة أوضح</span>
-              <span>خلفية أقوى</span>
-            </div>
-          </div>
-
-          <input id="cfgWallpaperFile" type="file" accept="image/*" class="input" style="margin-top:8px;" />
-          <div class="grid-2" style="margin-top:12px;">
-            <button class="btn btn-primary" id="saveAppearanceBtn">حفظ الألوان والخلفية</button>
-            <button type="button" class="btn btn-danger" id="btnRemoveWallpaper">حذف الخلفية</button>
-          </div>
-        </div>
-      `;
-    } else if (state.activeSettingsTab === "qr") {
-      bodyHtml = `
-        <div class="panel">
-          <div class="panel-title"><span>الطلب بالكود (QR)</span></div>
-          <div class="setting-row">
-            <div>
-              <div class="setting-title">تفعيل الطلب بالكود</div>
-              <div class="setting-desc">يظهر زر QR في كروت الأجهزة ليطلب العميل من مكانه.</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="cfgQrEnabled" ${state.settings.qr.enabled ? "checked" : ""} />
-              <span class="slider"></span>
-            </label>
-          </div>
-          <button class="btn btn-primary" style="width:100%;margin-top:8px;" id="saveQrBtn">حفظ التغييرات</button>
-        </div>
-      `;
-    } else if (state.activeSettingsTab === "invoice") {
-      const inv = state.settings.invoice;
-      bodyHtml = `
-        <div class="panel">
-          <div class="panel-title"><span>تخصيص الفاتورة</span></div>
-          <div class="setting-row">
-            <div>
-              <div class="setting-title">تخصيص بيانات الفاتورة</div>
-              <div class="setting-desc">تغيير اسم المحل وعبارة الترحيب في الفاتورة.</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="cfgInvCustom" ${inv.customEnabled ? "checked" : ""} />
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div class="grid-2" style="margin-top:10px;">
-            <div>
-              <label style="display:block;font-weight:700;margin-bottom:6px;">اسم المحل</label>
-              <input id="cfgShopName" class="input" value="${inv.shopName || ""}" />
-            </div>
-            <div>
-              <label style="display:block;font-weight:700;margin-bottom:6px;">نص الفاتورة</label>
-              <input id="cfgInvNote" class="input" value="${inv.invoiceFooterNote || ""}" />
-            </div>
-          </div>
-          <button class="btn btn-primary" style="width:100%;margin-top:12px;" id="saveInvoiceBtn">حفظ التغييرات</button>
-        </div>
-      `;
-    } else if (state.activeSettingsTab === "venue") {
-      const v = state.settings.venue;
-      const allFeatures = [
-        "شاشات كبيرة / 4K",
-        "مكيف بالكامل",
-        "مأكولات ومشروبات",
-        "واي فاي / كروت نت",
-        "أجهزة PS5 / PS4",
-        "غرف VIP خاصة"
-      ];
-      const activeFeatures = Array.isArray(v.features) ? v.features : new Array();
-      const photos = Array.isArray(v.photos) ? v.photos : new Array();
-
-      bodyHtml = `
-        <div class="panel">
-          <div class="panel-title"><span>📍 بيانات المكان والإمكانيات والصور</span></div>
-
-          <div class="grid-2">
-            <div>
-              <label style="display:block;font-weight:700;margin-bottom:6px;">اسم المكان</label>
-              <input id="cfgVenueName" class="input" value="${v.venueName || ""}" />
-            </div>
-            <div>
-              <label style="display:block;font-weight:700;margin-bottom:6px;">العنوان</label>
-              <input id="cfgVenueAddr" class="input" value="${v.address || ""}" />
-            </div>
-          </div>
-
-          <div style="margin-top:10px;">
-            <label style="display:block;font-weight:700;margin-bottom:6px;">رابط الموقع / الخريطة</label>
-            <input id="cfgVenueUrl" class="input" placeholder="https://..." value="${v.storeOrMapUrl || ""}" />
-          </div>
-
-          <div style="margin-top:14px;">
-            <label style="display:block;font-weight:800;margin-bottom:8px;">إمكانيات ومميزات المكان:</label>
-            <div class="grid-2">
-              ${allFeatures.map(f => `
-                <div class="setting-row" style="margin-bottom:0;padding:10px;">
-                  <span style="font-size:0.82rem;font-weight:700;">${f}</span>
-                  <label class="switch">
-                    <input type="checkbox" class="venue-feat-chk" value="${f}" ${activeFeatures.includes(f) ? "checked" : ""} />
-                    <span class="slider"></span>
-                  </label>
-                </div>
-              `).join("")}
-            </div>
-          </div>
-
-          <div style="margin-top:12px;">
-            <label style="display:block;font-weight:700;margin-bottom:6px;">ملاحظات ومميزات إضافية للمكان:</label>
-            <input id="cfgVenueExtraNotes" class="input" placeholder="اكتب أي تفاصيل أو مواصفات إضافية..." value="${v.extraNotes || ""}" />
-          </div>
-
-          <div class="panel-title" style="margin-top:16px;"><span>📸 صور المكان (${photos.length})</span></div>
-          <input id="cfgVenuePhotoInput" type="file" accept="image/*" multiple class="input" style="margin-bottom:10px;" />
-
-          ${photos.length > 0 ? `
-            <div class="grid-2" style="margin-bottom:12px;">
-              ${photos.map((src, idx) => `
-                <div style="position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--border-subtle);">
-                  <img src="${src}" style="width:100%;height:110px;object-fit:cover;display:block;" />
-                  <button type="button" class="btn btn-danger" style="position:absolute;top:6px;left:6px;padding:3px 8px;font-size:0.72rem;"
-                    onclick="window.removeVenuePhoto(${idx})">حذف</button>
-                </div>
-              `).join("")}
-            </div>
-          ` : `<div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:10px;">لم يتم إضافة صور للمكان بعد</div>`}
-
-          <button class="start-gradient-btn" style="width:100%;padding:12px;" id="saveVenueBtn">💾 حفظ بيانات وصور المكان</button>
         </div>
       `;
     }
 
     container.innerHTML = `
-      <div class="settings-tabs" id="settingsTabsBar">
+      <div class="section-header"><h2>الإعدادات</h2></div>
+      <div class="filter-bar">
         ${tabs
           .map(
-            (t) => `<button class="filter-chip ${state.activeSettingsTab === t.id ? "active" : ""}" data-stab="${t.id}"
-              onclick="window.setSettingsTab('${t.id}')">${t.label}</button>`
+            (t) => `
+          <button class="filter-chip ${st === t.id ? "active" : ""}"
+            onclick="window.setSettingsTab('${t.id}')">${t.label}</button>
+        `
           )
           .join("")}
       </div>
       ${bodyHtml}
     `;
 
-    const activeTabBtn = document.querySelector(`#settingsTabsBar .filter-chip[data-stab="${state.activeSettingsTab}"]`);
-    if (activeTabBtn && activeTabBtn.scrollIntoView) {
-      activeTabBtn.scrollIntoView({ behavior: "auto", inline: "center", block: "nearest" });
-    }
-
-    document.getElementById("saveProfileBtn")?.addEventListener("click", () => {
-      state.profile.ownerName = document.getElementById("profOwnerName").value.trim() || "Ozil PS — Owner";
-      state.profile.email = document.getElementById("profEmail").value.trim();
-      const biz = document.getElementById("profBusinessName").value.trim();
-      if (biz) {
-        state.profile.businessName = biz;
-        if (state.branches && state.branches[0]) state.branches[0].name = biz;
-      }
-      const ownerEmp = state.employees.find((e) => e.id === "emp-owner");
-      if (ownerEmp) ownerEmp.name = state.profile.ownerName;
-      addAuditLog("تحديث الملف الشخصي", state.profile.ownerName);
-      saveState();
-      renderAll();
-      showToast("تم حفظ بيانات الملف الشخصي");
-    });
-
-    document.getElementById("savePermissionsBtn")?.addEventListener("click", () => {
-      document.querySelectorAll(".perm-toggle").forEach((el) => {
-        state.settings.permissions[el.dataset.permKey] = el.checked;
-      });
-      (state.employees || new Array()).forEach((emp) => {
-        if (emp.role === "cashier") {
-          emp.permissions = { ...state.settings.permissions };
-        }
-      });
-      addAuditLog("تحديث صلاحيات الكاشير", "تم حفظ الصلاحيات بواسطة المالك");
-      saveState();
-      renderAll();
-      showToast("تم حفظ صلاحيات الكاشير");
-    });
-
-    document.getElementById("saveShiftSecurityBtn")?.addEventListener("click", () => {
-      state.settings.shiftConfig.requireShiftEnabled = document.getElementById("cfgRequireShift").checked;
-      state.settings.shiftConfig.hideShiftTotalFromCashier = document.getElementById("cfgHideShiftTotal").checked;
-      state.settings.shiftConfig.hideShiftInvoicesFromCashier = document.getElementById("cfgHideShiftInvoices").checked;
-      addAuditLog("تحديث إدارة الشيفتات", state.settings.shiftConfig.requireShiftEnabled ? "الشيفت إلزامي" : "الشيفت اختياري");
-      saveState();
-      renderAll();
-      showToast("تم حفظ إعدادات الشيفتات");
-    });
-
-    document.getElementById("saveBranchesSubBtn")?.addEventListener("click", () => {
-      const mode = document.getElementById("cfgEditionMode").value;
-      state.editionMode = mode;
-
-      document.querySelectorAll(".branch-name-input").forEach((inp) => {
-        const br = state.branches.find((b) => b.id === inp.dataset.branchId);
-        if (br && inp.value.trim()) br.name = inp.value.trim();
-      });
-
-      document.querySelectorAll(".branch-unlock-toggle").forEach((chk, idx) => {
-        const br = state.branches.find((b) => b.id === chk.dataset.branchId);
-        if (br) br.unlockedForClient = idx === 0 ? true : chk.checked;
-      });
-
-      const enabledSub = document.getElementById("cfgSubEnabled").checked;
-      const cycle = document.getElementById("cfgSubCycle").value;
-      const prevCycle = state.subscription.billingCycle;
-      state.subscription.enabledForClient = enabledSub;
-      state.subscription.billingCycle = cycle;
-
-      if (enabledSub && prevCycle !== cycle) {
-        state.subscription.expiresAt =
-          cycle === "calendar_month"
-            ? getEndOfCurrentMonthTimestamp(Date.now())
-            : addThirtyDaysTimestamp(Date.now());
-      }
-
-      const allowed = getAvailableBranchesForCurrentMode();
-      if (!allowed.some((b) => b.id === state.activeBranchId)) {
-        state.activeBranchId = allowed[0].id;
-      }
-
-      addAuditLog("تحديث الفروع والاشتراك", mode === "owner_system" ? "نسخة المالك" : "نسخة عميل");
-      saveState();
-      renderAll();
-      showToast("تم حفظ الفروع والاشتراك");
-    });
-
-    document.getElementById("btnRenewSubNow")?.addEventListener("click", () => {
-      state.subscription.billingCycle = document.getElementById("cfgSubCycle").value;
-      renewClientSubscription();
-    });
-
-    document.getElementById("btnResetThemeColor")?.addEventListener("click", () => {
-      selectThemePreset("royal-purple");
-    });
-
-    const strengthSlider = document.getElementById("cfgWallpaperStrength");
-    if (strengthSlider) {
-      strengthSlider.oninput = (e) => {
-        const val = Number(e.target.value || 50);
-        state.appearance.wallpaperStrength = val;
-        const lbl = document.getElementById("wpStrengthLabel");
-        if (lbl) lbl.textContent = `${val}%`;
-        applyThemeAndWallpaper();
+    bindSettingsEvents();
+  }
+  function bindSettingsEvents() {
+    const saveProf = document.getElementById("saveProfileBtn");
+    if (saveProf) {
+      saveProf.onclick = () => {
+        state.profile.businessName = (document.getElementById("setBizName").value || "").trim() || state.profile.businessName;
+        state.profile.ownerName = (document.getElementById("setOwnerName").value || "").trim() || state.profile.ownerName;
+        saveState();
+        renderAll();
+        showToast("تم حفظ بيانات المكان");
       };
     }
 
-    document.getElementById("btnRemoveWallpaper")?.addEventListener("click", () => {
-      state.appearance.ownerOnlyWallpaperDataUrl = "";
-      state.appearance.ownerOnlyWallpaperEnabled = false;
-      saveState();
-      renderAll();
-      showToast("تمت إزالة الخلفية");
-    });
-
-    document.getElementById("saveAppearanceBtn")?.addEventListener("click", () => {
-      const pickedColor = document.getElementById("cfgCustomPrimaryColor").value;
-      if (pickedColor) {
-        const derived = derivePaletteFromHex(pickedColor);
-        state.appearance.primaryColor = pickedColor;
-        state.appearance.primaryHoverColor = pickedColor;
-        state.appearance.bgMain = derived.bgMain;
-        state.appearance.bgSurface = derived.bgSurface;
-        state.appearance.bgCard = derived.bgCard;
-        state.appearance.bgInput = derived.bgInput;
-      }
-      state.appearance.ownerOnlyWallpaperEnabled = document.getElementById("cfgWallpaperEnabled").checked;
-      if (strengthSlider) state.appearance.wallpaperStrength = Number(strengthSlider.value || 50);
-
-      const fileInput = document.getElementById("cfgWallpaperFile");
-      const file = fileInput && fileInput.files && fileInput.files[0];
-
-      const finalizeSave = () => {
-        addAuditLog("تحديث الألوان والخلفية", "تم حفظ المظهر الجديد");
-        saveState();
-        renderAll();
-        showToast("تم حفظ الألوان والخلفية وتطبيقها فوراً");
-      };
-
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const img = new Image();
-          img.onload = () => {
-            const canvas = document.createElement("canvas");
-            const maxDim = 960;
-            let w = img.width;
-            let h = img.height;
-            if (w > maxDim || h > maxDim) {
-              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-              else { w = Math.round((w * maxDim) / h); h = maxDim; }
-            }
-            canvas.width = w;
-            canvas.height = h;
-            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-            state.appearance.ownerOnlyWallpaperDataUrl = canvas.toDataURL("image/jpeg", 0.72);
-            state.appearance.ownerOnlyWallpaperEnabled = true;
-            finalizeSave();
-          };
-          img.src = String(reader.result || "");
-        };
-        reader.readAsDataURL(file);
-      } else {
-        finalizeSave();
-      }
-    });
-
-    document.getElementById("saveBillingBtn")?.addEventListener("click", () => {
-      state.settings.billing.roundToFive = document.getElementById("cfgRoundFive").checked;
-      state.settings.billing.allowOvertimeOnFixed = document.getElementById("cfgOvertimeFixed").checked;
-      state.settings.billing.allowDiscount = document.getElementById("cfgAllowDiscount").checked;
-      state.settings.billing.prepaidEnabled = document.getElementById("cfgPrepaidEnabled").checked;
-      state.settings.billing.gamePricingEnabled = document.getElementById("cfgGamePricing").checked;
-      addAuditLog("تحديث إعدادات الحسابات", "تم حفظ إعدادات الحسابات");
-      saveState();
-      renderAll();
-      showToast("تم حفظ إعدادات الحسابات");
-    });
-
-    document.getElementById("saveQrBtn")?.addEventListener("click", () => {
-      state.settings.qr.enabled = document.getElementById("cfgQrEnabled").checked;
-      addAuditLog("تحديث إعداد QR", state.settings.qr.enabled ? "تم التفعيل" : "تم الإيقاف");
-      saveState();
-      renderAll();
-      showToast("تم حفظ إعداد QR");
-    });
-
-    document.getElementById("saveInvoiceBtn")?.addEventListener("click", () => {
-      state.settings.invoice.customEnabled = document.getElementById("cfgInvCustom").checked;
-      state.settings.invoice.shopName = document.getElementById("cfgShopName").value.trim() || "Ozil PS 2";
-      state.settings.invoice.invoiceFooterNote = document.getElementById("cfgInvNote").value.trim();
-      addAuditLog("تحديث تخصيص الفاتورة", state.settings.invoice.shopName);
-      saveState();
-      renderAll();
-      showToast("تم حفظ بيانات الفاتورة");
-    });
-
-    document.getElementById("saveVenueBtn")?.addEventListener("click", () => {
-      state.settings.venue.venueName = document.getElementById("cfgVenueName").value.trim();
-      state.settings.venue.address = document.getElementById("cfgVenueAddr").value.trim();
-      state.settings.venue.storeOrMapUrl = document.getElementById("cfgVenueUrl").value.trim();
-      state.settings.venue.extraNotes = document.getElementById("cfgVenueExtraNotes").value.trim();
-
-      const checkedFeats = new Array();
-      document.querySelectorAll(".venue-feat-chk:checked").forEach((c) => checkedFeats.push(c.value));
-      state.settings.venue.features = checkedFeats;
-
-      const photoInput = document.getElementById("cfgVenuePhotoInput");
-      const files = photoInput && photoInput.files ? Array.from(photoInput.files) : new Array();
-
-      const finishVenueSave = () => {
-        addAuditLog("تحديث بيانات المكان", state.settings.venue.venueName || "تم الحفظ");
-        saveState();
-        renderAll();
-        showToast("تم حفظ بيانات وصور المكان");
-      };
-
-      if (files.length === 0) {
-        finishVenueSave();
-        return;
-      }
-
-      let processed = 0;
-      files.slice(0, 4).forEach((f) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const img = new Image();
-          img.onload = () => {
-            const canvas = document.createElement("canvas");
-            const maxDim = 720;
-            let w = img.width;
-            let h = img.height;
-            if (w > maxDim || h > maxDim) {
-              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-              else { w = Math.round((w * maxDim) / h); h = maxDim; }
-            }
-            canvas.width = w;
-            canvas.height = h;
-            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-            if (!Array.isArray(state.settings.venue.photos)) state.settings.venue.photos = new Array();
-            state.settings.venue.photos.push(canvas.toDataURL("image/jpeg", 0.68));
-            processed++;
-            if (processed >= Math.min(files.length, 4)) finishVenueSave();
-          };
-          img.src = String(reader.result || "");
-        };
-        reader.readAsDataURL(f);
-      });
-    });
-  }
-
-  function removeVenuePhoto(idx) {
-    if (!Array.isArray(state.settings.venue.photos)) return;
-    state.settings.venue.photos.splice(idx, 1);
-    saveState();
-    renderAll();
-    showToast("تم حذف الصورة");
-  }
-
-  function openEmployeeEditorModal(empId) {
-    const existing = empId ? (state.employees || new Array()).find((e) => e.id === empId) : null;
-    openSubModal(`
-      <div class="modal-header">
-        <h3>${existing ? `تعديل موظف — ${existing.name}` : "إضافة موظف جديد"}</h3>
-        <button class="icon-btn" onclick="window.closeSubModal()">✕</button>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <div>
-          <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;">اسم الموظف</label>
-          <input id="empEditName" class="input" placeholder="مثال: أحمد / عمر" value="${existing ? existing.name : ""}" />
-        </div>
-        <div>
-          <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;">الدور</label>
-          <select id="empEditRole" class="select">
-            <option value="cashier" ${(!existing || existing.role === "cashier") ? "selected" : ""}>🛡️ كاشير</option>
-            <option value="owner" ${(existing && existing.role === "owner") ? "selected" : ""}>👑 مالك</option>
-          </select>
-        </div>
-        <div>
-          <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;">الرقم السري للدخول (PIN)</label>
-          <input id="empEditPin" class="input" placeholder="مثال: 1122" value="${existing ? existing.pin : ""}" />
-        </div>
-        <button class="btn btn-primary" id="saveEmpEditorBtn">حفظ الموظف</button>
-      </div>
-    `);
-
-    document.getElementById("saveEmpEditorBtn").onclick = () => {
-      const name = document.getElementById("empEditName").value.trim();
-      const pin = document.getElementById("empEditPin").value.trim();
-      const role = document.getElementById("empEditRole").value;
-      if (!name || !pin) {
-        showToast("يرجى كتابة الاسم والرقم السري");
-        return;
-      }
-      if (existing) {
-        existing.name = name;
-        existing.pin = pin;
-        existing.role = role;
-        addAuditLog("تعديل موظف", name);
-      } else {
-        state.employees.push({
-          id: "emp-" + Date.now(),
-          name,
-          role,
-          pin,
-          permissions: { ...state.settings.permissions }
+    const saveBr = document.getElementById("saveBranchesBtn");
+    if (saveBr) {
+      saveBr.onclick = () => {
+        document.querySelectorAll(".branch-name-inp").forEach((inp) => {
+          const br = state.branches.find((b) => b.id === inp.dataset.brId);
+          if (br && inp.value.trim()) br.name = inp.value.trim();
         });
-        addAuditLog("إضافة موظف جديد", name);
+        saveState();
+        renderAll();
+        showToast("تم حفظ أسماء الفروع");
+      };
+    }
+
+    const bindChk = (id, obj, key) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.onchange = (e) => {
+          obj[key] = e.target.checked;
+          saveState();
+          renderAll();
+        };
       }
-      saveState();
-      closeSubModal();
-      renderAll();
-      showToast("تم حفظ بيانات الموظف");
     };
+
+    bindChk("chkRoundFive", state.settings.billing, "roundToFive");
+    bindChk("chkGamePrice", state.settings.billing, "gamePricingEnabled");
+    bindChk("chkAllowDisc", state.settings.billing, "allowDiscount");
+    bindChk("chkPrepaid", state.settings.billing, "prepaidEnabled");
+    bindChk("chkReqShift", state.settings.shiftConfig, "requireShiftEnabled");
+    bindChk("chkHideShiftTot", state.settings.shiftConfig, "hideShiftTotalFromCashier");
   }
 
-  function deleteEmployeeItem(empId) {
-    if (empId === "emp-owner") return;
-    const idx = (state.employees || new Array()).findIndex((e) => e.id === empId);
-    if (idx === -1) return;
-    const removed = state.employees[idx];
-    state.employees.splice(idx, 1);
-    addAuditLog("حذف موظف", removed.name);
-    saveState();
+  function setSettingsTab(tabId) {
+    state.activeSettingsTab = tabId;
     renderAll();
-    showToast(`تم حذف ${removed.name}`);
   }
 
-  function selectThemePreset(presetId) {
-    const preset = THEME_PRESETS.find((t) => t.id === presetId) || THEME_PRESETS[0];
+  function selectThemePreset(themeId) {
+    const preset = THEME_PRESETS.find((t) => t.id === themeId);
+    if (!preset) return;
     state.appearance.themeId = preset.id;
     state.appearance.primaryColor = preset.primary;
     state.appearance.primaryHoverColor = preset.hover;
@@ -3526,345 +2503,113 @@
     state.appearance.bgInput = preset.bgInput;
     saveState();
     renderAll();
-    showToast(`تم تغيير لون التطبيق إلى: ${preset.name}`);
   }
 
-  function renderAlertsAndHeader() {
-    applyThemeAndWallpaper();
-
-    const busyUnits = state.units.filter((u) => Boolean(u.session));
-    document.getElementById("activeUnitsCount").textContent = String(busyUnits.length);
-
-    const activeBr = state.branches.find((b) => b.id === state.activeBranchId) || state.branches[0];
-    const brName = activeBr ? activeBr.name : "Ozil PS 2";
-    document.getElementById("activeBranchNameLabel").textContent = brName;
-
-    const pageTitles = {
-      home: "الرئيسية",
-      manage_devices: "الأجهزة",
-      manage_tables: "الترابيزات",
-      manage_rooms: "الغرف",
-      manage_cafe: "كافيه",
-      buffet: "البوفيه والمخزون",
-      shifts: "الشيفت",
-      reports: "التقارير",
-      audit: "سجل المراقبة",
-      settings: "الإعدادات"
-    };
-    const topTitleEl = document.getElementById("topPageBranchTitle");
-    if (topTitleEl) {
-      topTitleEl.textContent = `${pageTitles[state.activeMainTab] || "الرئيسية"} — ${brName}`;
-    }
-
-    const floatingBtn = document.getElementById("floatingInvoiceBtn");
-    if (floatingBtn) {
-      if (busyUnits.length > 0) {
-        floatingBtn.classList.remove("hidden");
-        document.getElementById("floatingActiveCount").textContent = String(busyUnits.length);
-        floatingBtn.onclick = () => openSessionModal(busyUnits[0].id);
-      } else {
-        floatingBtn.classList.add("hidden");
-      }
-    }
-
-    const emp = getCurrentEmployee();
-    const roleBadge = document.getElementById("activeRoleBadge");
-    if (roleBadge) {
-      roleBadge.textContent = emp ? `${emp.name} (${isOwner() ? "مالك" : "كاشير"})` : (isOwner() ? "المالك" : "كاشير");
-    }
-
-    const qrBtn = document.getElementById("btnQrInboxDrawer");
-    const pendingQr = state.qrOrders.filter((o) => o.status === "pending").length;
-    if (qrBtn) {
-      if (state.settings.qr.enabled) {
-        qrBtn.classList.remove("hidden");
-              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-              else { w = Math.round((w * maxDim) / h); h = maxDim; }
-            }
-            canvas.width = w;
-            canvas.height = h;
-            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-            state.appearance.ownerOnlyWallpaperDataUrl = canvas.toDataURL("image/jpeg", 0.72);
-            state.appearance.ownerOnlyWallpaperEnabled = true;
-            finalizeSave();
-          };
-          img.src = String(reader.result || "");
-        };
-        reader.readAsDataURL(file);
-      } else {
-        finalizeSave();
-      }
-    });
-
-    document.getElementById("saveBillingBtn")?.addEventListener("click", () => {
-      state.settings.billing.roundToFive = document.getElementById("cfgRoundFive").checked;
-      state.settings.billing.allowOvertimeOnFixed = document.getElementById("cfgOvertimeFixed").checked;
-      state.settings.billing.allowDiscount = document.getElementById("cfgAllowDiscount").checked;
-      state.settings.billing.prepaidEnabled = document.getElementById("cfgPrepaidEnabled").checked;
-      state.settings.billing.gamePricingEnabled = document.getElementById("cfgGamePricing").checked;
-      addAuditLog("تحديث إعدادات الحسابات", "تم حفظ إعدادات الحسابات");
-      saveState();
-      renderAll();
-      showToast("تم حفظ إعدادات الحسابات");
-    });
-
-    document.getElementById("saveQrBtn")?.addEventListener("click", () => {
-      state.settings.qr.enabled = document.getElementById("cfgQrEnabled").checked;
-      addAuditLog("تحديث إعداد QR", state.settings.qr.enabled ? "تم التفعيل" : "تم الإيقاف");
-      saveState();
-      renderAll();
-      showToast("تم حفظ إعداد QR");
-    });
-
-    document.getElementById("saveInvoiceBtn")?.addEventListener("click", () => {
-      state.settings.invoice.customEnabled = document.getElementById("cfgInvCustom").checked;
-      state.settings.invoice.shopName = document.getElementById("cfgShopName").value.trim() || "Ozil PS 2";
-      state.settings.invoice.invoiceFooterNote = document.getElementById("cfgInvNote").value.trim();
-      addAuditLog("تحديث تخصيص الفاتورة", state.settings.invoice.shopName);
-      saveState();
-      renderAll();
-      showToast("تم حفظ بيانات الفاتورة");
-    });
-
-    document.getElementById("saveVenueBtn")?.addEventListener("click", () => {
-      state.settings.venue.venueName = document.getElementById("cfgVenueName").value.trim();
-      state.settings.venue.address = document.getElementById("cfgVenueAddr").value.trim();
-      state.settings.venue.storeOrMapUrl = document.getElementById("cfgVenueUrl").value.trim();
-      state.settings.venue.extraNotes = document.getElementById("cfgVenueExtraNotes").value.trim();
-
-      const checkedFeats = new Array();
-      document.querySelectorAll(".venue-feat-chk:checked").forEach((c) => checkedFeats.push(c.value));
-      state.settings.venue.features = checkedFeats;
-
-      const photoInput = document.getElementById("cfgVenuePhotoInput");
-      const files = photoInput && photoInput.files ? Array.from(photoInput.files) : new Array();
-
-      const finishVenueSave = () => {
-        addAuditLog("تحديث بيانات المكان", state.settings.venue.venueName || "تم الحفظ");
-        saveState();
-        renderAll();
-        showToast("تم حفظ بيانات وصور المكان");
-      };
-
-      if (files.length === 0) {
-        finishVenueSave();
-        return;
-      }
-
-      let processed = 0;
-      files.slice(0, 4).forEach((f) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const img = new Image();
-          img.onload = () => {
-            const canvas = document.createElement("canvas");
-            const maxDim = 720;
-            let w = img.width;
-            let h = img.height;
-            if (w > maxDim || h > maxDim) {
-              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-              else { w = Math.round((w * maxDim) / h); h = maxDim; }
-            }
-            canvas.width = w;
-            canvas.height = h;
-            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-            if (!Array.isArray(state.settings.venue.photos)) state.settings.venue.photos = new Array();
-            state.settings.venue.photos.push(canvas.toDataURL("image/jpeg", 0.68));
-            processed++;
-            if (processed >= Math.min(files.length, 4)) finishVenueSave();
-          };
-          img.src = String(reader.result || "");
-        };
-        reader.readAsDataURL(f);
-      });
-    });
-  }
-
-  function removeVenuePhoto(idx) {
-    if (!Array.isArray(state.settings.venue.photos)) return;
-    state.settings.venue.photos.splice(idx, 1);
-    saveState();
-    renderAll();
-    showToast("تم حذف الصورة");
-  }
-
-  function openEmployeeEditorModal(empId) {
-    const existing = empId ? (state.employees || new Array()).find((e) => e.id === empId) : null;
+  function openAddEmployeeModal() {
     openSubModal(`
       <div class="modal-header">
-        <h3>${existing ? `تعديل موظف — ${existing.name}` : "إضافة موظف جديد"}</h3>
+        <h3>إضافة كاشير جديد</h3>
         <button class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <div>
-          <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;">اسم الموظف</label>
-          <input id="empEditName" class="input" placeholder="مثال: أحمد / عمر" value="${existing ? existing.name : ""}" />
-        </div>
-        <div>
-          <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;">الدور</label>
-          <select id="empEditRole" class="select">
-            <option value="cashier" ${(!existing || existing.role === "cashier") ? "selected" : ""}>🛡️ كاشير</option>
-            <option value="owner" ${(existing && existing.role === "owner") ? "selected" : ""}>👑 مالك</option>
-          </select>
-        </div>
-        <div>
-          <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;">الرقم السري للدخول (PIN)</label>
-          <input id="empEditPin" class="input" placeholder="مثال: 1122" value="${existing ? existing.pin : ""}" />
-        </div>
-        <button class="btn btn-primary" id="saveEmpEditorBtn">حفظ الموظف</button>
-      </div>
+      <label style="display:block;font-weight:700;margin-bottom:5px;">اسم الموظف</label>
+      <input id="newEmpName" class="input" placeholder="مثال: أحمد كاشير" style="margin-bottom:10px;" />
+      <label style="display:block;font-weight:700;margin-bottom:5px;">الرقم السري (PIN)</label>
+      <input id="newEmpPin" type="text" inputmode="numeric" class="input" value="1111" style="margin-bottom:12px;" />
+      <button class="btn btn-primary" style="width:100%;" id="saveNewEmpBtn">إضافة</button>
     `);
 
-    document.getElementById("saveEmpEditorBtn").onclick = () => {
-      const name = document.getElementById("empEditName").value.trim();
-      const pin = document.getElementById("empEditPin").value.trim();
-      const role = document.getElementById("empEditRole").value;
-      if (!name || !pin) {
-        showToast("يرجى كتابة الاسم والرقم السري");
-        return;
-      }
-      if (existing) {
-        existing.name = name;
-        existing.pin = pin;
-        existing.role = role;
-        addAuditLog("تعديل موظف", name);
-      } else {
-        state.employees.push({
-          id: "emp-" + Date.now(),
-          name,
-          role,
-          pin,
-          permissions: { ...state.settings.permissions }
-        });
-        addAuditLog("إضافة موظف جديد", name);
-      }
+    document.getElementById("saveNewEmpBtn").onclick = () => {
+      const name = (document.getElementById("newEmpName").value || "").trim();
+      const pin = (document.getElementById("newEmpPin").value || "").trim() || "0000";
+      if (!name) return showToast("اكتب اسم الموظف");
+      state.employees.push({
+        id: "emp-" + Date.now(),
+        name,
+        role: "cashier",
+        pin,
+        permissions: { ...DEFAULT_PERMISSIONS }
+      });
+      addAuditLog("إضافة موظف", name);
       saveState();
       closeSubModal();
       renderAll();
-      showToast("تم حفظ بيانات الموظف");
     };
   }
 
-  function deleteEmployeeItem(empId) {
-    if (empId === "emp-owner") return;
-    const idx = (state.employees || new Array()).findIndex((e) => e.id === empId);
-    if (idx === -1) return;
-    const removed = state.employees[idx];
-    state.employees.splice(idx, 1);
-    addAuditLog("حذف موظف", removed.name);
-    saveState();
-    renderAll();
-    showToast(`تم حذف ${removed.name}`);
-  }
-
-  function selectThemePreset(presetId) {
-    const preset = THEME_PRESETS.find((t) => t.id === presetId) || THEME_PRESETS[0];
-    state.appearance.themeId = preset.id;
-    state.appearance.primaryColor = preset.primary;
-    state.appearance.primaryHoverColor = preset.hover;
-    state.appearance.bgMain = preset.bgMain;
-    state.appearance.bgSurface = preset.bgSurface;
-    state.appearance.bgCard = preset.bgCard;
-    state.appearance.bgInput = preset.bgInput;
-    saveState();
-    renderAll();
-    showToast(`تم تغيير لون التطبيق إلى: ${preset.name}`);
-  }
-
-  function renderAlertsAndHeader() {
-    applyThemeAndWallpaper();
-
-    const busyUnits = state.units.filter((u) => Boolean(u.session));
-    document.getElementById("activeUnitsCount").textContent = String(busyUnits.length);
-
-    const activeBr = state.branches.find((b) => b.id === state.activeBranchId) || state.branches[0];
-    const brName = activeBr ? activeBr.name : "Ozil PS 2";
-    document.getElementById("activeBranchNameLabel").textContent = brName;
-
-    const pageTitles = {
-      home: "الرئيسية",
-      manage_devices: "الأجهزة",
-      manage_tables: "الترابيزات",
-      manage_rooms: "الغرف",
-      manage_cafe: "كافيه",
-      buffet: "البوفيه والمخزون",
-      shifts: "الشيفت",
-      reports: "التقارير",
-      audit: "سجل المراقبة",
-      settings: "الإعدادات"
+  function openEditEmpPinModal(empId) {
+    const emp = state.employees.find((e) => e.id === empId);
+    if (!emp) return;
+    openSubModal(`
+      <div class="modal-header">
+        <h3>تغيير PIN — ${emp.name}</h3>
+        <button class="icon-btn" onclick="window.closeSubModal()">✕</button>
+      </div>
+      <input id="editEmpPinInput" type="text" inputmode="numeric" class="input" value="${emp.pin}" style="margin-bottom:12px;" />
+      <button class="btn btn-primary" style="width:100%;" id="saveEditEmpPinBtn">حفظ الرقم السري</button>
+    `);
+    document.getElementById("saveEditEmpPinBtn").onclick = () => {
+      const pin = (document.getElementById("editEmpPinInput").value || "").trim();
+      if (!pin) return;
+      emp.pin = pin;
+      saveState();
+      closeSubModal();
+      renderAll();
+      showToast("تم تحديث الرقم السري");
     };
-    const topTitleEl = document.getElementById("topPageBranchTitle");
-    if (topTitleEl) {
-      topTitleEl.textContent = `${pageTitles[state.activeMainTab] || "الرئيسية"} — ${brName}`;
-    }
+  }
 
-    const floatingBtn = document.getElementById("floatingInvoiceBtn");
-    if (floatingBtn) {
-      if (busyUnits.length > 0) {
-        floatingBtn.classList.remove("hidden");
-        document.getElementById("floatingActiveCount").textContent = String(busyUnits.length);
-        floatingBtn.onclick = () => openSessionModal(busyUnits[0].id);
-      } else {
-        floatingBtn.classList.add("hidden");
-      }
-    }
+  function deleteEmployee(empId) {
+    state.employees = state.employees.filter((e) => e.id !== empId);
+    saveState();
+    renderAll();
+  }
 
-    const emp = getCurrentEmployee();
-    const roleBadge = document.getElementById("activeRoleBadge");
-    if (roleBadge) {
-      roleBadge.textContent = emp ? `${emp.name} (${isOwner() ? "مالك" : "كاشير"})` : (isOwner() ? "المالك" : "كاشير");
-    }
+  function renderMainContent() {
+    const container = document.getElementById("mainContent");
+    if (!container) return;
 
-    const qrBtn = document.getElementById("btnQrInboxDrawer");
-    const pendingQr = state.qrOrders.filter((o) => o.status === "pending").length;
-    if (qrBtn) {
-      if (state.settings.qr.enabled) {
-        qrBtn.classList.remove("hidden");
-        document.getElementById("pendingQrCount").textContent = String(pendingQr);
-      } else {
-        qrBtn.classList.add("hidden");
-      }
+    switch (state.activeMainTab) {
+      case "home":
+        renderHomeView(container);
+        break;
+      case "devices":
+        renderUnitsManageView(container, "بلايستيشن", "إدارة أجهزة البلايستيشن");
+        break;
+      case "tables":
+        renderUnitsManageView(container, "بينج بونج", "إدارة الترابيزات");
+        break;
+      case "rooms":
+        renderUnitsManageView(container, "غرف", "إدارة الغرف");
+        break;
+      case "cafe":
+        renderUnitsManageView(container, "كافيه", "طاولات الكافيه");
+        break;
+      case "buffet":
+        renderBuffetView(container);
+        break;
+      case "shifts":
+        renderShiftsView(container);
+        break;
+      case "reports":
+        renderReportsView(container);
+        break;
+      case "audit":
+        renderAuditView(container);
+        break;
+      case "settings":
+        renderSettingsView(container);
+        break;
+      default:
+        renderHomeView(container);
     }
-
-    const expiredUnits = busyUnits.filter((u) => computeSessionBreakdown(u).isExpired);
-    const alertArea = document.getElementById("alertBannerArea");
-    if (expiredUnits.length > 0) {
-      alertArea.innerHTML = expiredUnits
-        .map(
-          (u) => `
-          <div class="alert-banner">
-            <span>⏳ انتهى الوقت المحدد على <strong>${u.name}</strong></span>
-            <div style="display:flex;gap:6px;">
-              <button class="btn btn-warn" onclick="window.openExtendTimeDialog('${u.id}')">+ تمديد</button>
-              <button class="btn btn-primary" onclick="window.openSessionModal('${u.id}')">الفاتورة</button>
-            </div>
-          </div>
-        `
-        )
-        .join("");
-    } else {
-      alertArea.innerHTML = "";
-    }
-
-    document.querySelectorAll(".drawer-item").forEach((item) => {
-      const sameView = item.dataset.view === state.activeMainTab;
-      item.classList.toggle("active", sameView);
-    });
   }
 
   function renderAll() {
+    applyThemeAndWallpaper();
+    renderTopAndDrawerProfile();
+    renderDrawerMenu();
     renderAlertsAndHeader();
-    if (!state.isLoggedIn) {
-      openLoginModal(true, false);
-    }
-    const main = document.getElementById("mainContent");
-    if (state.activeMainTab === "home") renderHomeView(main);
-    else if (state.activeMainTab.startsWith("manage_")) renderManageUnitsView(main, state.activeMainTab);
-    else if (state.activeMainTab === "buffet") renderBuffetView(main);
-    else if (state.activeMainTab === "shifts") renderShiftsView(main);
-    else if (state.activeMainTab === "reports") renderReportsView(main);
-    else if (state.activeMainTab === "audit") renderAuditView(main);
-    else if (state.activeMainTab === "settings") renderSettingsView(main);
+    renderMainContent();
   }
 
   setInterval(() => {
@@ -3872,103 +2617,78 @@
     state.units.forEach((u) => {
       if (!u.session) return;
       const bd = computeSessionBreakdown(u, now);
-      const clockEl = document.querySelector(`.live-card-clock[data-unit-id="${u.id}"]`);
-      const totalEl = document.querySelector(`.live-card-total[data-unit-id="${u.id}"]`);
-      if (clockEl) clockEl.textContent = formatClock(bd.elapsedSec);
-      if (totalEl) totalEl.textContent = `${u.session.isPrepaid ? bd.remainingDue : bd.total} ج.م`;
+      const clk = document.querySelector(`[data-unit-clock="${u.id}"]`);
+      const tot = document.querySelector(`[data-unit-total="${u.id}"]`);
+      if (clk) clk.textContent = formatClock(bd.elapsedSec);
+      if (tot) tot.textContent = `${bd.total} ج.م`;
 
       if (state.activeSessionUnitId === u.id) {
-        const modalClock = document.getElementById("liveModalClock");
-        const modalTotal = document.getElementById("liveModalTotalBadge");
-        const modalRem = document.getElementById("liveModalRemainingBadge");
-        if (modalClock) modalClock.textContent = formatClock(bd.elapsedSec);
-        if (modalTotal) modalTotal.textContent = `${bd.total} ج.م`;
-        if (modalRem) modalRem.textContent = `${bd.remainingDue} ج.م`;
+        const mClk = document.getElementById("liveModalClock");
+        const mTot = document.getElementById("liveModalTotalBadge");
+        const mRem = document.getElementById("liveModalRemainingBadge");
+        if (mClk) mClk.textContent = formatClock(bd.elapsedSec);
+        if (mTot) mTot.textContent = `${bd.total} ج.م`;
+        if (mRem) mRem.textContent = `${bd.remainingDue} ج.م`;
       }
     });
   }, 1000);
 
-  document.getElementById("btnMenuDrawer")?.addEventListener("click", openDrawer);
-  document.getElementById("btnCloseDrawer")?.addEventListener("click", closeDrawer);
+  Object.assign(window, {
+    openDrawer,
+    closeDrawer,
+    switchMainTab,
+    setUnitFilter,
+    openStartSessionModal,
+    closeStartSessionModal,
+    setStartDraftField,
+    confirmStartSessionFromModal,
+    openSessionModal,
+    closeSessionModal,
+    switchSessionMode,
+    addGameToSession,
+    openExtendTimeDialog,
+    openTransferDialog,
+    openChangeTimeDialog,
+    openAddBuffetModal,
+    addBuffetItemToSession,
+    changeSessionBuffetQty,
+    removeSessionBuffetItem,
+    setPaymentMethod,
+    confirmPaymentAndClose,
+    cancelSession,
+    openCurrentInvoiceModal,
+    closeSubModal,
+    openLoginModal,
+    handleLogout,
+    openAddUnitModal,
+    openEditUnitModal,
+    toggleUnitMaintenance,
+    deleteUnit,
+    setBuffetCatFilter,
+    adjustBuffetStock,
+    deleteBuffetProduct,
+    openAddBuffetProductModal,
+    startNewShift,
+    closeCurrentShift,
+    clearAuditLogs,
+    setSettingsTab,
+    selectThemePreset,
+    openAddEmployeeModal,
+    openEditEmpPinModal,
+    deleteEmployee
+  });
+
+  document.getElementById("menuBtn")?.addEventListener("click", openDrawer);
+  document.getElementById("closeDrawerBtn")?.addEventListener("click", closeDrawer);
   document.getElementById("drawerBackdrop")?.addEventListener("click", closeDrawer);
-
-  document.querySelectorAll(".drawer-item").forEach((item) => {
-    item.addEventListener("click", () => {
-      state.activeMainTab = item.dataset.view;
-      if (item.dataset.filter) state.activeUnitFilter = item.dataset.filter;
-      saveLocalAuth();
-      closeDrawer();
-      renderAll();
-    });
-  });
-
-  document.getElementById("btnSwitchBranchModal")?.addEventListener("click", () => {
+  document.getElementById("headerLogoutBtn")?.addEventListener("click", handleLogout);
+  document.getElementById("drawerLogoutBtn")?.addEventListener("click", () => {
     closeDrawer();
-    openLoginModal(false, true);
+    handleLogout();
   });
-
-  document.getElementById("btnLogoutSystem")?.addEventListener("click", logoutSystem);
-
-  document.getElementById("btnRefreshApp")?.addEventListener("click", () => {
-    pullFromFirebase(true);
-    showToast("تم التحديث والمزامنة");
-  });
-
-  document.getElementById("btnQrInboxDrawer")?.addEventListener("click", () => {
-    closeDrawer();
-    openQrModal(null);
-  });
-
-  window.openSubModal = (html) => {
-    document.getElementById("subModalBox").innerHTML = html;
-    document.getElementById("subModal").classList.remove("hidden");
-  };
-  window.closeSubModal = () => document.getElementById("subModal").classList.add("hidden");
-  window.closeLoginModal = closeLoginModal;
-  window.navigateMainTab = (tab) => { state.activeMainTab = tab; renderAll(); };
-  window.setUnitFilter = (cat) => { state.activeUnitFilter = cat; renderAll(); };
-  window.setBuffetViewFilter = (cat) => { state.buffetCategoryFilter = cat; renderAll(); };
-  window.setSettingsTab = (tabId) => { state.activeSettingsTab = tabId; renderAll(); };
-  window.setShiftDateFilter = (d) => { state.shiftHistoryDateFilter = d; renderAll(); };
-  window.setReportMode = (m) => { state.reportFilterMode = m; renderAll(); };
-  window.selectThemePreset = selectThemePreset;
-  window.renewClientSubscription = renewClientSubscription;
-  window.openStartSessionModal = openStartSessionModal;
-  window.closeStartSessionModal = closeStartSessionModal;
-  window.setStartDraftField = setStartDraftField;
-  window.confirmStartSessionFromModal = confirmStartSessionFromModal;
-  window.startSession = startSession;
-  window.openSessionModal = openSessionModal;
-  window.closeSessionModal = closeSessionModal;
-  window.switchSessionMode = switchSessionMode;
-  window.addGameToSession = addGameToSession;
-  window.openExtendTimeDialog = openExtendTimeDialog;
-  window.openTransferDialog = openTransferDialog;
-  window.openChangeTimeDialog = openChangeTimeDialog;
-  window.openAddBuffetModal = openAddBuffetModal;
-  window.closeAddBuffetModal = closeAddBuffetModal;
-  window.setBuffetFilter = setBuffetFilter;
-  window.pickBuffetProduct = pickBuffetProduct;
-  window.changeSessionBuffetQty = changeSessionBuffetQty;
-  window.removeSessionBuffetItem = removeSessionBuffetItem;
-  window.openCurrentInvoiceModal = openCurrentInvoiceModal;
-  window.closeCurrentInvoiceModal = closeCurrentInvoiceModal;
-  window.setPaymentMethod = setPaymentMethod;
-  window.confirmPaymentAndClose = confirmPaymentAndClose;
-  window.cancelSession = cancelSession;
-  window.openQrModal = openQrModal;
-  window.closeQrModal = closeQrModal;
-  window.approveQrOrder = approveQrOrder;
-  window.rejectQrOrder = rejectQrOrder;
-  window.openUnitEditorModal = openUnitEditorModal;
-  window.toggleUnitMaintenance = toggleUnitMaintenance;
-  window.deleteUnitItem = deleteUnitItem;
-  window.openStockAdjustModal = openStockAdjustModal;
-  window.openNewShift = openNewShift;
-  window.closeCurrentShift = closeCurrentShift;
-  window.openEmployeeEditorModal = openEmployeeEditorModal;
-  window.deleteEmployeeItem = deleteEmployeeItem;
-  window.removeVenuePhoto = removeVenuePhoto;
 
   renderAll();
+  if (!state.isLoggedIn) {
+    openLoginModal();
+  }
 })();
