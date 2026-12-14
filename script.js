@@ -2,6 +2,8 @@ const DB_ROOT = 'https://cnopel-default-rtdb.firebaseio.com';
 const PASS_STORAGE_KEY = 'cnopel_saved_pass_v1';
 const BG_STORAGE_KEY = 'cnopel_custom_bg_v1';
 const SESSION_STORAGE_KEY = 'cnopel_active_session_v1';
+const CACHE_DB_PREFIX = 'cnopel_offline_db_';
+const PENDING_SYNC_PREFIX = 'cnopel_pending_sync_';
 
 const DEF_DB = {
   owner: 'Ozil PS — Owner',
@@ -66,9 +68,55 @@ let selTimeMode = 'open';
 let invTarget = null;
 let invPayMethod = 'cash';
 let repCustomRange = null;
+let isSyncingNow = false;
 
 function clone(obj) {
   return JSON.parse(JSON.stringify(obj));
+}
+
+function getCacheKey(b = branch) {
+  return `${CACHE_DB_PREFIX}${b}`;
+}
+
+function getPendingKey(b = branch) {
+  return `${PENDING_SYNC_PREFIX}${b}`;
+}
+
+function cacheLocalDB(b = branch) {
+  try {
+    localStorage.setItem(getCacheKey(b), JSON.stringify(db));
+  } catch (e) {}
+}
+
+function setPendingSync(flag, b = branch) {
+  try {
+    if (flag) localStorage.setItem(getPendingKey(b), '1');
+    else localStorage.removeItem(getPendingKey(b));
+  } catch (e) {}
+  updateNetStatusUI();
+}
+
+function hasPendingSync(b = branch) {
+  try {
+    return localStorage.getItem(getPendingKey(b)) === '1';
+  } catch (e) {
+    return false;
+  }
+}
+
+function updateNetStatusUI() {
+  const dot = document.querySelector('.online-dot');
+  if (!dot) return;
+  if (!navigator.onLine) {
+    dot.textContent = '○ أوفلاين';
+    dot.style.color = '#f59e0b';
+  } else if (hasPendingSync()) {
+    dot.textContent = '↻ مزامنة';
+    dot.style.color = '#38bdf8';
+  } else {
+    dot.textContent = '● متصل';
+    dot.style.color = '';
+  }
 }
 
 function showToast(msg, isErr = false) {
@@ -381,41 +429,95 @@ function normalizeStation(st, idx = 0) {
   });
 }
 
+function hydrateDB(rawData) {
+  db = Object.assign(clone(DEF_DB), rawData || {});
+  db.settings = Object.assign(clone(DEF_DB.settings), (rawData && rawData.settings) || {});
+  if (Array.isArray(db.stations) && db.stations.length > 0) {
+    db.stations = db.stations.map((s, i) => normalizeStation(s, i));
+  } else {
+    db.stations = clone(DEF_DB.stations);
+  }
+  if (!Array.isArray(db.cafeTables)) db.cafeTables = clone(DEF_DB.cafeTables);
+  if (!Array.isArray(db.products)) db.products = clone(DEF_DB.products);
+  if (!Array.isArray(db.expenses)) db.expenses = [];
+  if (!Array.isArray(db.invoices)) db.invoices = [];
+  if (!Array.isArray(db.bookings)) db.bookings = [];
+  if (!Array.isArray(db.shifts)) db.shifts = [];
+  if (!Array.isArray(db.emps) || db.emps.length === 0) db.emps = clone(DEF_DB.emps);
+}
+
 async function loadBranch(b) {
   branch = b || 'b1';
+  updateNetStatusUI();
+  let localFallback = null;
+  try {
+    const rawLocal = localStorage.getItem(getCacheKey(branch));
+    if (rawLocal) localFallback = JSON.parse(rawLocal);
+  } catch (e) {}
+
   try {
     const res = await fetch(`${DB_ROOT}/${branch}.json`);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
-    db = Object.assign(clone(DEF_DB), data || {});
-    db.settings = Object.assign(clone(DEF_DB.settings), (data && data.settings) || {});
-    if (Array.isArray(db.stations) && db.stations.length > 0) {
-      db.stations = db.stations.map((s, i) => normalizeStation(s, i));
+    if (hasPendingSync(branch) && localFallback) {
+      hydrateDB(localFallback);
+      await saveDB(branch);
     } else {
-      db.stations = clone(DEF_DB.stations);
+      hydrateDB(data);
+      cacheLocalDB(branch);
+      setPendingSync(false, branch);
     }
-    if (!Array.isArray(db.cafeTables)) db.cafeTables = clone(DEF_DB.cafeTables);
-    if (!Array.isArray(db.products)) db.products = clone(DEF_DB.products);
-    if (!Array.isArray(db.expenses)) db.expenses = [];
-    if (!Array.isArray(db.invoices)) db.invoices = [];
-    if (!Array.isArray(db.bookings)) db.bookings = [];
-    if (!Array.isArray(db.shifts)) db.shifts = [];
-    if (!Array.isArray(db.emps) || db.emps.length === 0) db.emps = clone(DEF_DB.emps);
   } catch (e) {
-    db = clone(DEF_DB);
+    hydrateDB(localFallback);
+    updateNetStatusUI();
   }
+
   populateLoginUsers();
   if (currentUser) applyUserSidebarInfo();
   renderAll();
 }
 
-async function saveDB() {
+async function saveDB(targetBranch = branch) {
+  cacheLocalDB(targetBranch);
+  if (!navigator.onLine) {
+    setPendingSync(true, targetBranch);
+    return false;
+  }
+  if (isSyncingNow) {
+    setPendingSync(true, targetBranch);
+    return false;
+  }
+  isSyncingNow = true;
   try {
-    await fetch(`${DB_ROOT}/${branch}.json`, {
+    const res = await fetch(`${DB_ROOT}/${targetBranch}.json`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(db)
     });
-  } catch (e) {}
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    setPendingSync(false, targetBranch);
+    return true;
+  } catch (e) {
+    setPendingSync(true, targetBranch);
+    return false;
+  } finally {
+    isSyncingNow = false;
+  }
+}
+
+async function flushPendingSync() {
+  if (!navigator.onLine) {
+    updateNetStatusUI();
+    return;
+  }
+  if (hasPendingSync()) {
+    const ok = await saveDB(branch);
+    if (ok) {
+      showToast('تمت مزامنة البيانات مع السحابة تلقائياً ✓');
+    }
+  } else {
+    updateNetStatusUI();
+  }
 }
 
 function fmtDur(ms) {
@@ -428,7 +530,7 @@ function fmtDur(ms) {
 
 function getElapsedMs(st) {
   if (!st.session || !st.session.startAt) return 0;
-  let now = st.session.pausedAt ? st.session.pausedAt : Date.now();
+  const now = st.session.pausedAt ? st.session.pausedAt : Date.now();
   if (st.session.timeMode === 'fixed' && st.session.limitMins && !db.settings.overtime) {
     const maxMs = Number(st.session.limitMins) * 60000;
     const raw = now - st.session.startAt - (st.session.pausedMs || 0);
@@ -743,7 +845,7 @@ function renderManage() {
   document.getElementById('mngList').innerHTML = list.map(s => `
     <div class="card row">
       <div>
-        <div class="row gap">
+        <div class="row gap" style="justify-content:flex-start;">
           <strong>${s.name}</strong>
           ${s.model ? `<span class="tag">${s.model}</span>` : ''}
         </div>
@@ -1180,7 +1282,7 @@ function editEmp(id) {
 }
 
 function delEmp(id) {
-  db.emps = db.emps.filter(e => e.id !== id && e.role !== 'مالك' ? e.id !== id : true);
+  db.emps = db.emps.filter(e => e.id !== id || e.role === 'مالك');
   renderEmps();
   populateLoginUsers();
   saveDB();
@@ -1286,6 +1388,7 @@ function renderAll() {
   renderBookings();
   renderShifts();
   renderSettings();
+  updateNetStatusUI();
 }
 
 setInterval(() => {
@@ -1297,6 +1400,21 @@ setInterval(() => {
   }
 }, 1000);
 
+setInterval(() => {
+  if (navigator.onLine && hasPendingSync()) {
+    flushPendingSync();
+  }
+}, 10000);
+
+window.addEventListener('online', () => {
+  flushPendingSync();
+});
+
+window.addEventListener('offline', () => {
+  updateNetStatusUI();
+  showToast('انقطع الإنترنت — سيتم حفظ العمليات ومزامنتها تلقائياً', true);
+});
+
 window.addEventListener('DOMContentLoaded', () => {
   const savedBg = localStorage.getItem(BG_STORAGE_KEY);
   if (savedBg) applyCustomBg(savedBg);
@@ -1306,6 +1424,7 @@ window.addEventListener('DOMContentLoaded', () => {
   if (recChk) recChk.addEventListener('change', () => {
     document.getElementById('recCustom').classList.toggle('hidden', !recChk.checked);
   });
+  updateNetStatusUI();
   restoreSessionState();
   loadBranch(branch);
 });
