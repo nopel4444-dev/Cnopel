@@ -62,6 +62,33 @@
     can_switch_mode: true
   };
 
+  function roundMoney(val) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return 0;
+    return Math.round((num + Number.EPSILON) * 100) / 100;
+  }
+
+  function formatMoney(val) {
+    const rounded = roundMoney(val);
+    if (Number.isInteger(rounded)) return String(rounded);
+    return String(Number(rounded.toFixed(2)));
+  }
+
+  function normalizePsModel(model, category) {
+    if (category !== "بلايستيشن") return "";
+    const cleaned = String(model || "").trim().toUpperCase();
+    if (cleaned === "PS 5" || cleaned === "PS5" || cleaned === "5") return "PS 5";
+    return "PS 4";
+  }
+
+  function getUnitDisplayBadge(unit) {
+    if (!unit) return "";
+    if (unit.category === "بلايستيشن") {
+      return normalizePsModel(unit.psModel, unit.category);
+    }
+    return unit.category;
+  }
+
   function getEndOfCurrentMonthTimestamp(fromTs = Date.now()) {
     const d = new Date(fromTs);
     return new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999).getTime();
@@ -191,15 +218,15 @@
     },
 
     units: [
-      { id: "ps-1", name: "جهاز 1", category: "بلايستيشن", singleRate: 10, multiRate: 20, gameRate: 15, maintenance: false, session: null },
-      { id: "ps-2", name: "جهاز 2", category: "بلايستيشن", singleRate: 10, multiRate: 20, gameRate: 15, maintenance: false, session: null },
-      { id: "ps-3", name: "جهاز 3", category: "بلايستيشن", singleRate: 12, multiRate: 24, gameRate: 15, maintenance: false, session: null },
-      { id: "pp-1", name: "بينج بونج", category: "بينج بونج", singleRate: 25, multiRate: 25, gameRate: 25, maintenance: false, session: null },
-      { id: "pp-2", name: "اندومي ومشاريب بدون اجهزة", category: "بينج بونج", singleRate: 0, multiRate: 0, gameRate: 0, maintenance: false, session: null },
-      { id: "pp-3", name: "كارت النت", category: "بينج بونج", singleRate: 10, multiRate: 10, gameRate: 10, maintenance: false, session: null },
-      { id: "bl-1", name: "بلياردو 1", category: "بلياردو", singleRate: 30, multiRate: 30, gameRate: 20, maintenance: false, session: null },
-      { id: "rm-1", name: "غرفة VIP 1", category: "غرف", singleRate: 40, multiRate: 60, gameRate: 30, maintenance: false, session: null },
-      { id: "cf-1", name: "طاولة كافيه 1", category: "كافيه", singleRate: 0, multiRate: 0, gameRate: 0, maintenance: false, session: null }
+      { id: "ps-1", name: "جهاز 1", category: "بلايستيشن", psModel: "PS 4", singleRate: 10, multiRate: 20, gameRate: 15, maintenance: false, session: null },
+      { id: "ps-2", name: "جهاز 2", category: "بلايستيشن", psModel: "PS 4", singleRate: 10, multiRate: 20, gameRate: 15, maintenance: false, session: null },
+      { id: "ps-3", name: "جهاز 3", category: "بلايستيشن", psModel: "PS 5", singleRate: 12, multiRate: 24, gameRate: 15, maintenance: false, session: null },
+      { id: "pp-1", name: "بينج بونج", category: "بينج بونج", psModel: "", singleRate: 25, multiRate: 25, gameRate: 25, maintenance: false, session: null },
+      { id: "pp-2", name: "اندومي ومشاريب بدون اجهزة", category: "بينج بونج", psModel: "", singleRate: 0, multiRate: 0, gameRate: 0, maintenance: false, session: null },
+      { id: "pp-3", name: "كارت النت", category: "بينج بونج", psModel: "", singleRate: 10, multiRate: 10, gameRate: 10, maintenance: false, session: null },
+      { id: "bl-1", name: "بلياردو 1", category: "بلياردو", psModel: "", singleRate: 30, multiRate: 30, gameRate: 20, maintenance: false, session: null },
+      { id: "rm-1", name: "غرفة VIP 1", category: "غرف", psModel: "", singleRate: 40, multiRate: 60, gameRate: 30, maintenance: false, session: null },
+      { id: "cf-1", name: "طاولة كافيه 1", category: "كافيه", psModel: "", singleRate: 0, multiRate: 0, gameRate: 0, maintenance: false, session: null }
     ],
 
     buffetCatalog: [
@@ -218,7 +245,8 @@
     activeShift: null,
     unshiftedInvoices: [],
     closedShiftsHistory: [],
-    auditLogs: []
+    auditLogs: [],
+    pendingCloudPush: false
   };
 
   let state = loadState();
@@ -226,6 +254,9 @@
   let isPushingCloud = false;
   let lastLocalMutationTs = 0;
   let pendingPushTimer = null;
+  let activeBuffetPickUnitId = null;
+  let activeBuffetPickProdId = null;
+  let activeBuffetPickQty = 1;
   const warnedTenSecSessions = new Set();
   const expiredNotifiedSessions = new Set();
   let sharedAudioCtx = null;
@@ -271,7 +302,7 @@
   }
 
   function mergeLoadedState(parsed) {
-    return {
+    const merged = {
       ...structuredClone(DEFAULT_STATE),
       ...parsed,
       activeShift: parsed.activeShift !== undefined ? parsed.activeShift : null,
@@ -301,6 +332,15 @@
         }
       }
     };
+
+    if (Array.isArray(merged.units)) {
+      merged.units = merged.units.map((u) => ({
+        ...u,
+        psModel: u.category === "بلايستيشن" ? normalizePsModel(u.psModel, u.category) : ""
+      }));
+    }
+    merged.pendingCloudPush = Boolean(parsed.pendingCloudPush);
+    return merged;
   }
 
   function loadState() {
@@ -333,22 +373,23 @@
   }
 
   function getSharedCloudPayload() {
+    const { pendingCloudPush, ...restState } = state;
     return {
       updatedAt: Date.now(),
-      editionMode: state.editionMode,
-      profile: state.profile,
-      employees: state.employees,
-      branches: state.branches,
-      subscription: state.subscription,
-      appearance: state.appearance,
-      settings: state.settings,
-      units: state.units,
-      buffetCatalog: state.buffetCatalog,
-      qrOrders: state.qrOrders,
-      activeShift: state.activeShift,
-      unshiftedInvoices: state.unshiftedInvoices,
-      closedShiftsHistory: state.closedShiftsHistory,
-      auditLogs: state.auditLogs
+      editionMode: restState.editionMode,
+      profile: restState.profile,
+      employees: restState.employees,
+      branches: restState.branches,
+      subscription: restState.subscription,
+      appearance: restState.appearance,
+      settings: restState.settings,
+      units: restState.units,
+      buffetCatalog: restState.buffetCatalog,
+      qrOrders: restState.qrOrders,
+      activeShift: restState.activeShift,
+      unshiftedInvoices: restState.unshiftedInvoices,
+      closedShiftsHistory: restState.closedShiftsHistory,
+      auditLogs: restState.auditLogs
     };
   }
 
@@ -359,13 +400,18 @@
     if (!navigator.onLine || status === "offline") {
       dot.style.background = "#f59e0b";
       dot.style.boxShadow = "0 0 8px #f59e0b";
-      txt.textContent = "أوفلاين";
+      txt.textContent = state.pendingCloudPush ? "أوفلاين (معلّق)" : "أوفلاين";
       txt.style.color = "#fbbf24";
     } else if (status === "syncing") {
       dot.style.background = "#38bdf8";
       dot.style.boxShadow = "0 0 8px #38bdf8";
       txt.textContent = "مزامنة";
       txt.style.color = "#38bdf8";
+    } else if (state.pendingCloudPush) {
+      dot.style.background = "#f59e0b";
+      dot.style.boxShadow = "0 0 8px #f59e0b";
+      txt.textContent = "بانتظار الرفع";
+      txt.style.color = "#fbbf24";
     } else {
       dot.style.background = "#22c55e";
       dot.style.boxShadow = "0 0 8px #22c55e";
@@ -375,24 +421,32 @@
   }
 
   async function pushToFirebase() {
+    state.pendingCloudPush = true;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {}
+
     if (!navigator.onLine) {
       updateNetworkIndicator("offline");
-      return;
+      return false;
     }
     if (isPushingCloud) {
       if (pendingPushTimer) clearTimeout(pendingPushTimer);
       pendingPushTimer = setTimeout(() => pushToFirebase(), 350);
-      return;
+      return false;
     }
     isPushingCloud = true;
     lastLocalMutationTs = Date.now();
     updateNetworkIndicator("syncing");
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
     try {
       const branchKey = state.activeBranchId || "br-1";
       const payload = getSharedCloudPayload();
       lastCloudHash = JSON.stringify({
+        editionMode: payload.editionMode,
+        branches: payload.branches,
+        subscription: payload.subscription,
         units: payload.units,
         buffetCatalog: payload.buffetCatalog,
         qrOrders: payload.qrOrders,
@@ -411,21 +465,44 @@
         signal: controller.signal
       });
       if (!res.ok) throw new Error("Sync failed");
+      state.pendingCloudPush = false;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {}
       updateNetworkIndicator("online");
+      return true;
     } catch {
+      state.pendingCloudPush = true;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {}
       updateNetworkIndicator("offline");
+      return false;
     } finally {
       clearTimeout(timeoutId);
       isPushingCloud = false;
+      updateNetworkIndicator();
     }
   }
 
   async function pullFromFirebase(forceRender = false) {
-    if (!navigator.onLine || isPushingCloud) return;
+    if (!navigator.onLine) {
+      updateNetworkIndicator("offline");
+      return;
+    }
+    if (state.pendingCloudPush && !forceRender) {
+      await pushToFirebase();
+      return;
+    }
+    if (isPushingCloud) return;
     if (!forceRender && Date.now() - lastLocalMutationTs < 4000) return;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
     try {
       const branchKey = state.activeBranchId || "br-1";
-      const res = await fetch(`${DB_ROOT}/cnopel_sync_${branchKey}.json?t=${Date.now()}`);
+      const res = await fetch(`${DB_ROOT}/cnopel_sync_${branchKey}.json?t=${Date.now()}`, {
+        signal: controller.signal
+      });
       if (!res.ok) return;
       const cloud = await res.json();
       updateNetworkIndicator("online");
@@ -435,6 +512,9 @@
       }
       if (!forceRender && Date.now() - lastLocalMutationTs < 4000) return;
       const incomingHash = JSON.stringify({
+        editionMode: cloud.editionMode,
+        branches: cloud.branches,
+        subscription: cloud.subscription,
         units: cloud.units,
         buffetCatalog: cloud.buffetCatalog,
         qrOrders: cloud.qrOrders,
@@ -460,6 +540,7 @@
 
         state = mergeLoadedState({
           ...cloud,
+          pendingCloudPush: false,
           isLoggedIn: keepLoggedIn,
           currentRole: keepRole,
           currentEmployeeId: keepEmpId,
@@ -480,15 +561,19 @@
       }
     } catch {
       updateNetworkIndicator("offline");
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
   function saveState() {
     lastLocalMutationTs = Date.now();
+    state.pendingCloudPush = true;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {}
     saveLocalAuth();
+    updateNetworkIndicator();
     if (pendingPushTimer) clearTimeout(pendingPushTimer);
     pendingPushTimer = setTimeout(() => {
       pendingPushTimer = null;
@@ -498,11 +583,23 @@
 
   window.addEventListener("online", () => {
     updateNetworkIndicator("syncing");
-    pushToFirebase().then(() => pullFromFirebase(true));
+    pushToFirebase().then((pushed) => {
+      if (pushed) showToast("تم رفع البيانات وتحديث الحالة");
+      pullFromFirebase(true);
+    });
   });
-  window.addEventListener("offline", () => updateNetworkIndicator("offline"));
+  window.addEventListener("offline", () => {
+    updateNetworkIndicator("offline");
+    showToast("انقطع الاتصال — العمل مستمر محلياً وسيتم الرفع عند عودة النت");
+  });
 
-  setInterval(() => pullFromFirebase(false), 2000);
+  setInterval(() => {
+    if (navigator.onLine && state.pendingCloudPush && !isPushingCloud) {
+      pushToFirebase();
+    } else {
+      pullFromFirebase(false);
+    }
+  }, 2000);
   setTimeout(() => pullFromFirebase(true), 200);
 
   function getCurrentEmployee() {
@@ -645,18 +742,19 @@
   }
 
   function roundTimeAmount(amount) {
-    if (amount <= 0) return 0;
-    if (!state.settings.billing.roundToFive) return Number(amount.toFixed(2));
-    return Math.ceil(amount / 5) * 5;
+    const cleanAmt = roundMoney(amount);
+    if (cleanAmt <= 0) return 0;
+    if (!state.settings.billing.roundToFive) return cleanAmt;
+    return roundMoney(Math.ceil(cleanAmt / 5) * 5);
   }
 
   function getRateForMode(unit, mode) {
-    return mode === "multi" ? Number(unit.multiRate || 0) : Number(unit.singleRate || 0);
+    return mode === "multi" ? roundMoney(unit.multiRate || 0) : roundMoney(unit.singleRate || 0);
   }
 
   function calculateEstimatedTimeCost(unit, mode, minutes) {
     if (mode === "game" && state.settings.billing.gamePricingEnabled) {
-      return Number(unit.gameRate || 0);
+      return roundMoney(unit.gameRate || 0);
     }
     const rate = getRateForMode(unit, mode);
     if (rate <= 0 || minutes <= 0) return 0;
@@ -708,23 +806,25 @@
       const durSec = Math.max(0, (segEnd - segStart) / 1000);
       const ratePerHour = getRateForMode(unit, seg.mode);
       if (ratePerHour > 0) {
-        rawTimeCost += (durSec / 3600) * ratePerHour;
+        rawTimeCost = roundMoney(rawTimeCost + (durSec / 3600) * ratePerHour);
       }
     }
 
     const timeCost = roundTimeAmount(rawTimeCost);
     const gameCount = Number(s.gameCount || 0);
     const gameCost = state.settings.billing.gamePricingEnabled
-      ? gameCount * Number(s.gameRateSnapshot ?? unit.gameRate ?? 0)
+      ? roundMoney(gameCount * roundMoney(s.gameRateSnapshot ?? unit.gameRate ?? 0))
       : 0;
 
-    const buffetCost = (s.buffetItems || []).reduce((sum, item) => sum + item.price * item.qty, 0);
-    const discount = state.settings.billing.allowDiscount ? Number(s.discount || 0) : 0;
-    const prepaidAmount = s.isPrepaid ? Number(s.prepaidAmount || 0) : 0;
+    const buffetCost = roundMoney(
+      (s.buffetItems || []).reduce((sum, item) => roundMoney(sum + roundMoney(roundMoney(item.price) * Number(item.qty || 0))), 0)
+    );
+    const discount = state.settings.billing.allowDiscount ? roundMoney(s.discount || 0) : 0;
+    const prepaidAmount = s.isPrepaid ? roundMoney(s.prepaidAmount || 0) : 0;
 
-    const subtotal = timeCost + gameCost + buffetCost;
-    const total = Math.max(0, subtotal - discount);
-    const remainingDue = Math.max(0, total - prepaidAmount);
+    const subtotal = roundMoney(timeCost + gameCost + buffetCost);
+    const total = roundMoney(Math.max(0, subtotal - discount));
+    const remainingDue = roundMoney(Math.max(0, total - prepaidAmount));
 
     return {
       elapsedSec: rawElapsedSec,
@@ -800,7 +900,7 @@
 
     const estCost = d.timeType === "fixed"
       ? calculateEstimatedTimeCost(unit, d.mode, d.fixedMinutes)
-      : (d.mode === "game" ? Number(unit.gameRate || 0) : 0);
+      : (d.mode === "game" ? roundMoney(unit.gameRate || 0) : 0);
 
     const presets = [
       { label: "ربع ساعة", mins: 15 },
@@ -817,7 +917,7 @@
         <div>
           <h3>🎮 ابدأ الحجز</h3>
           <div style="font-size:0.84rem;color:var(--text-muted);margin-top:2px;">
-            <strong>${unit.name}</strong> (${unit.category})
+            <strong>${unit.name}</strong> (${getUnitDisplayBadge(unit)})
           </div>
         </div>
         <button class="icon-btn" onclick="window.closeStartSessionModal()">✕</button>
@@ -829,14 +929,16 @@
           aria-label="سنجل"
           onclick="window.setStartDraftField('mode', 'single')">
           <div style="font-size:1.3rem;">👥</div>
-          <div style="font-size:0.76rem;color:#60a5fa;margin-top:2px;">${unit.singleRate} ج.م/س</div>
+          <div style="font-weight:800;margin-top:2px;font-size:0.88rem;">سنجل</div>
+          <div style="font-size:0.76rem;color:#60a5fa;margin-top:2px;">${formatMoney(unit.singleRate)} ج.م/س</div>
         </button>
 
         <button type="button" class="start-choice-card ${d.mode === "multi" ? "active" : ""}"
           aria-label="ملتي"
           onclick="window.setStartDraftField('mode', 'multi')">
           <div style="font-size:1.3rem;">👥👥</div>
-          <div style="font-size:0.76rem;color:#60a5fa;margin-top:2px;">${unit.multiRate} ج.م/س</div>
+          <div style="font-weight:800;margin-top:2px;font-size:0.88rem;">ملتي</div>
+          <div style="font-size:0.76rem;color:#60a5fa;margin-top:2px;">${formatMoney(unit.multiRate)} ج.م/س</div>
         </button>
 
         ${showGameOpt ? `
@@ -844,7 +946,7 @@
             onclick="window.setStartDraftField('mode', 'game')">
             <div style="font-size:1.3rem;">🎯</div>
             <div style="font-weight:800;margin-top:3px;">جيم</div>
-            <div style="font-size:0.76rem;color:#fbbf24;margin-top:2px;">${unit.gameRate} ج.م/جيم</div>
+            <div style="font-size:0.76rem;color:#fbbf24;margin-top:2px;">${formatMoney(unit.gameRate)} ج.م/جيم</div>
           </button>
         ` : ""}
       </div>
@@ -876,7 +978,7 @@
           <input id="startCustomMinsInput" type="number" min="1" step="1" class="input"
             value="${d.fixedMinutes}" placeholder="أو اكتب عدد الدقائق هنا..." />
           <div class="est-cost-pill" id="startEstCostLabel">
-            التكلفة المحسوبة: <strong>${estCost} ج.م</strong> (${d.fixedMinutes} دقيقة)
+            التكلفة المحسوبة: <strong>${formatMoney(estCost)} ج.م</strong> (${d.fixedMinutes} دقيقة)
           </div>
         </div>
       ` : ""}
@@ -916,7 +1018,7 @@
         pendingStartDraft.fixedMinutes = val;
         const newEst = calculateEstimatedTimeCost(unit, pendingStartDraft.mode, val);
         const lbl = document.getElementById("startEstCostLabel");
-        if (lbl) lbl.innerHTML = `التكلفة المحسوبة: <strong>${newEst} ج.م</strong> (${val} دقيقة)`;
+        if (lbl) lbl.innerHTML = `التكلفة المحسوبة: <strong>${formatMoney(newEst)} ج.م</strong> (${val} دقيقة)`;
       };
     }
 
@@ -941,9 +1043,9 @@
     if (!unit) return;
 
     const estPrepaid = d.isPrepaid
-      ? (d.timeType === "fixed"
+      ? roundMoney(d.timeType === "fixed"
           ? calculateEstimatedTimeCost(unit, d.mode, d.fixedMinutes)
-          : (d.mode === "game" ? Number(unit.gameRate || 0) : Number(getRateForMode(unit, d.mode) || 0)))
+          : (d.mode === "game" ? roundMoney(unit.gameRate || 0) : roundMoney(getRateForMode(unit, d.mode) || 0)))
       : 0;
 
     closeStartSessionModal();
@@ -989,11 +1091,11 @@
       timeType,
       fixedMinutes,
       gameCount: initialGames,
-      gameRateSnapshot: Number(unit.gameRate || 0),
+      gameRateSnapshot: roundMoney(unit.gameRate || 0),
       buffetItems: [],
       discount: 0,
       isPrepaid: Boolean(options.isPrepaid),
-      prepaidAmount: Number(options.prepaidAmount || 0),
+      prepaidAmount: roundMoney(options.prepaidAmount || 0),
       prepaidPayMethod: options.prepaidPayMethod || "cash",
       segments: [{ mode: initialMode, at: now }]
     };
@@ -1133,11 +1235,11 @@
         <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
       <p style="margin-bottom:10px;font-size:0.88rem;">
-        نقل الجلسة من <strong>${sourceUnit.name}</strong> (المدة: ${formatClock(bd.displayElapsedSec)} — الإجمالي: <strong>${bd.total} ج.م</strong>).
+        نقل الجلسة من <strong>${sourceUnit.name}</strong> (المدة: ${formatClock(bd.displayElapsedSec)} — الإجمالي: <strong>${formatMoney(bd.total)} ج.م</strong>).
       </p>
       <label style="display:block;font-weight:700;margin-bottom:6px;">اختر الجهاز / الترابيزة الجديدة:</label>
       <select id="transferTargetSelect" class="select" style="margin-bottom:14px;">
-        ${freeUnits.map((u) => `<option value="${u.id}">${u.name} (${u.category})</option>`).join("")}
+        ${freeUnits.map((u) => `<option value="${u.id}">${u.name} (${getUnitDisplayBadge(u)})</option>`).join("")}
       </select>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button type="button" class="btn" onclick="window.closeSubModal()">إلغاء</button>
@@ -1242,7 +1344,7 @@
     };
   }
 
-  function addBuffetItemToSession(unitId, catalogId) {
+  function addBuffetItemToSession(unitId, catalogId, qtyToAdd = 1) {
     if (!canOperateActiveShift()) return false;
     if (!hasPerm("can_add_buffet")) {
       showToast("غير مسموح للكاشير بإضافة بوفيه");
@@ -1255,8 +1357,9 @@
       return false;
     }
 
-    if (Number(prod.stock) <= 0) {
-      showToast(`الصنف "${prod.name}" نفذ ولا يمكن طلبه`);
+    const qty = Math.max(1, Math.floor(Number(qtyToAdd) || 1));
+    if (Number(prod.stock) < qty) {
+      showToast(`الكمية المتاحة من "${prod.name}" هي ${prod.stock} فقط`);
       return false;
     }
 
@@ -1264,24 +1367,24 @@
       unit.session.buffetItems = [];
     }
 
-    prod.stock = Math.max(0, Number(prod.stock) - 1);
+    prod.stock = Math.max(0, Number(prod.stock) - qty);
     const existing = unit.session.buffetItems.find((i) => i.id === prod.id);
     if (existing) {
-      existing.qty += 1;
+      existing.qty += qty;
     } else {
       unit.session.buffetItems.push({
         id: prod.id,
         name: prod.name,
-        price: Number(prod.price),
-        qty: 1
+        price: roundMoney(prod.price),
+        qty
       });
     }
 
-    addAuditLog("إضافة بوفيه", `${prod.name} إلى ${unit.name}`, true);
+    addAuditLog("إضافة بوفيه", `${prod.name} × ${qty} إلى ${unit.name}`, true);
     saveState();
     renderAll();
     if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
-    showToast(`تمت إضافة ${prod.name} إلى ${unit.name}`);
+    showToast(`تمت إضافة ${qty} × ${prod.name} إلى ${unit.name}`);
     return true;
   }
 
@@ -1339,6 +1442,114 @@
     renderAll();
     if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
   }
+    function getLastClosedInvoice() {
+    const all = getAllHistoricalInvoices();
+    return all.length > 0 ? all[0] : null;
+  }
+
+  function ensureLastClosedInvoiceModal() {
+    let modal = document.getElementById("lastClosedInvoiceModal");
+    if (modal) return modal;
+
+    modal = document.createElement("div");
+    modal.id = "lastClosedInvoiceModal";
+    modal.className = "modal-backdrop hidden";
+    modal.innerHTML = `<div class="modal-card" id="lastClosedInvoiceBox"></div>`;
+    document.body.appendChild(modal);
+
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeLastClosedInvoiceModal();
+    });
+    return modal;
+  }
+
+  function closeLastClosedInvoiceModal() {
+    const modal = document.getElementById("lastClosedInvoiceModal");
+    if (modal) modal.classList.add("hidden");
+  }
+
+  function openLastClosedInvoiceModal(specificInvoice = null) {
+    const inv = specificInvoice || getLastClosedInvoice();
+    if (!inv) {
+      showToast("لا توجد فاتورة مغلقة لعرضها بعد");
+      return;
+    }
+
+    const modal = ensureLastClosedInvoiceModal();
+    const box = document.getElementById("lastClosedInvoiceBox");
+    if (!box) return;
+
+    const invCfg = state.settings.invoice || {};
+    const playCost = roundMoney(roundMoney(inv.timeCost || 0) + roundMoney(inv.gameCost || 0));
+    const buffetCost = roundMoney(inv.buffetCost || 0);
+    const discount = roundMoney(inv.discount || 0);
+    const total = roundMoney(inv.total || 0);
+    const elapsedText = formatMinutesHuman(
+      Number.isFinite(Number(inv.billableSec)) ? Number(inv.billableSec) : Number(inv.elapsedSec || 0)
+    );
+
+    const buffetLinesHtml = Array.isArray(inv.buffetItems) && inv.buffetItems.length > 0
+      ? inv.buffetItems.map((it) => `
+          <div class="summary-line" style="font-size:0.84rem;color:var(--text-muted);">
+            <span>${it.qty}× ${it.name}</span>
+            <span>${formatMoney(roundMoney(roundMoney(it.price) * Number(it.qty || 0)))} ج.م</span>
+          </div>
+        `).join("")
+      : "";
+
+    box.innerHTML = `
+      <div class="modal-header">
+        <div>
+          <h3>🧾 الفاتورة</h3>
+          <div style="font-size:0.78rem;color:var(--text-muted);">
+            ${invCfg.customEnabled && invCfg.shopName ? `${invCfg.shopName} • ` : ""}${inv.id || ""}
+          </div>
+        </div>
+        <button type="button" class="icon-btn" onclick="window.closeLastClosedInvoiceModal()">✕</button>
+      </div>
+
+      <div style="margin-bottom:10px;">
+        <button type="button" class="mini-btn" onclick="window.closeLastClosedInvoiceModal()">✕ إغلاق</button>
+      </div>
+
+      <div style="text-align:center;margin:6px 0 14px;">
+        <div style="width:46px;height:46px;margin:0 auto 8px;border-radius:12px;background:rgba(34,197,94,0.2);border:1px solid rgba(34,197,94,0.5);display:flex;align-items:center;justify-content:center;font-size:1.4rem;">✅</div>
+        <div style="font-size:1.1rem;font-weight:800;">تم إغلاق الحجز</div>
+        <div style="font-size:0.85rem;color:var(--text-muted);margin-top:2px;">${inv.unitName || ""}</div>
+      </div>
+
+      <div class="invoice-summary-box">
+        <div class="summary-line"><span>وقت اللعب</span><strong>${elapsedText}</strong></div>
+        <div class="summary-line"><span>تكلفة اللعب</span><strong>${formatMoney(playCost)} ج.م</strong></div>
+        ${buffetLinesHtml}
+        <div class="summary-line"><span>☕ البوفيه</span><strong>${formatMoney(buffetCost)} ج.م</strong></div>
+        ${discount > 0 ? `<div class="summary-line"><span>الخصم</span><strong>- ${formatMoney(discount)} ج.م</strong></div>` : ""}
+        <div class="summary-line"><span>طريقة الدفع</span><strong>${inv.paymentMethod === "instapay" ? "📱 إنستاباي" : "💵 كاش"}</strong></div>
+        <div class="summary-line total"><span>الإجمالي</span><span>${formatMoney(total)} ج.م</span></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;">
+        <button type="button" class="btn" onclick="window.print()">🖨️ طباعة</button>
+        <button type="button" class="btn" onclick="window.print()">📄 PDF</button>
+        <button type="button" class="btn btn-primary" id="btnNewBookingFromLastInv">🎮 حجز جديد</button>
+      </div>
+    `;
+
+    const newBookingBtn = document.getElementById("btnNewBookingFromLastInv");
+    if (newBookingBtn) {
+      newBookingBtn.onclick = () => {
+        closeLastClosedInvoiceModal();
+        if (inv.unitId) {
+          const targetUnit = state.units.find((u) => u.id === inv.unitId);
+          if (targetUnit && !targetUnit.session && !targetUnit.maintenance) {
+            openStartSessionModal(targetUnit.id);
+          }
+        }
+      };
+    }
+
+    modal.classList.remove("hidden");
+  }
 
   function confirmPaymentAndClose(unitId) {
     if (!canOperateActiveShift()) return;
@@ -1364,19 +1575,22 @@
       unitId: unit.id,
       unitName: unit.name,
       category: unit.category,
+      psModel: unit.psModel || "",
       mode: unit.session.mode,
       startedAt: unit.session.startedAt,
       closedAt,
+      billableSec: bd.billableSec,
+      elapsedSec: bd.elapsedSec,
       dateIso: new Date(closedAt).toISOString().slice(0, 10),
-      timeCost: bd.timeCost,
+      timeCost: roundMoney(bd.timeCost),
       gameCount: bd.gameCount,
-      gameCost: bd.gameCost,
-      buffetCost: bd.buffetCost,
+      gameCost: roundMoney(bd.gameCost),
+      buffetCost: roundMoney(bd.buffetCost),
       buffetItems: structuredClone(unit.session.buffetItems || []),
-      discount: bd.discount,
-      prepaidAmount: bd.prepaidAmount,
-      total: bd.total,
-      remainingDue: bd.remainingDue,
+      discount: roundMoney(bd.discount),
+      prepaidAmount: roundMoney(bd.prepaidAmount),
+      total: roundMoney(bd.total),
+      remainingDue: roundMoney(bd.remainingDue),
       paymentMethod: state.selectedPaymentMethod
     };
 
@@ -1390,7 +1604,7 @@
 
     addAuditLog(
       "تأكيد الدفع وإغلاق",
-      `${unit.name} — الإجمالي ${inv.total} ج.م (${inv.paymentMethod === "instapay" ? "إنستاباي" : "كاش"})`,
+      `${unit.name} — الإجمالي ${formatMoney(inv.total)} ج.م (${inv.paymentMethod === "instapay" ? "إنستاباي" : "كاش"})`,
       true
     );
     unit.session = null;
@@ -1398,7 +1612,7 @@
     closeSessionModal();
     saveState();
     renderAll();
-    showToast(`تم تحصيل ${inv.remainingDue} ج.م وإغلاق ${unit.name}`);
+    showToast(`تم تحصيل ${formatMoney(inv.remainingDue)} ج.م وإغلاق ${unit.name}`);
   }
 
   function cancelSession(unitId) {
@@ -1427,11 +1641,11 @@
         id: "CNL-" + Date.now().toString().slice(-6),
         unitName: unit.name,
         cancelledAt: Date.now(),
-        estimatedAmount: bd.total
+        estimatedAmount: roundMoney(bd.total)
       });
     }
 
-    addAuditLog("إلغاء جلسة", `${unit.name} (قيمة مقدرة ${bd.total} ج.م)`, true);
+    addAuditLog("إلغاء جلسة", `${unit.name} (قيمة مقدرة ${formatMoney(bd.total)} ج.م)`, true);
     unit.session = null;
     state.activeSessionUnitId = null;
     closeSessionModal();
@@ -1454,12 +1668,12 @@
         ? `<div style="color:var(--text-muted);font-size:0.86rem;padding:6px 0;">لا يوجد بوفيه بعد</div>`
         : s.buffetItems
             .map((item) => {
-              const lineTotal = item.price * item.qty;
+              const lineTotal = roundMoney(roundMoney(item.price) * Number(item.qty || 0));
               return `
                 <div class="buffet-item-row">
                   <div>
                     <strong>${item.name}</strong>
-                    <div style="font-size:0.78rem;color:var(--text-muted);">${item.qty} × ${item.price} ج.م = ${lineTotal} ج.م</div>
+                    <div style="font-size:0.78rem;color:var(--text-muted);">${item.qty} × ${formatMoney(item.price)} ج.م = ${formatMoney(lineTotal)} ج.م</div>
                   </div>
                   <div style="display:flex;gap:5px;">
                     <button type="button" class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', 1)">+</button>
@@ -1481,7 +1695,7 @@
           <div>
             <strong>سعر الجيم</strong>
             <div style="font-size:0.8rem;color:var(--text-muted);">
-              عدد الألعاب: <strong>${bd.gameCount}</strong> — الإجمالي: <strong>${bd.gameCost} ج.م</strong>
+              عدد الألعاب: <strong>${bd.gameCount}</strong> — الإجمالي: <strong>${formatMoney(bd.gameCost)} ج.م</strong>
             </div>
           </div>
           <div style="display:flex;gap:6px;">
@@ -1503,7 +1717,7 @@
             <strong>الخصم (ج.م)</strong>
             <div style="font-size:0.78rem;color:var(--text-muted);">يُخصم من الإجمالي النهائي</div>
           </div>
-          <input id="sessionDiscountInput" type="number" min="0" class="input" style="width:100px;text-align:center;" value="${bd.discount}" />
+          <input id="sessionDiscountInput" type="number" min="0" step="0.5" class="input" style="width:100px;text-align:center;" value="${formatMoney(bd.discount)}" />
         </div>
       `
       : "";
@@ -1513,7 +1727,7 @@
         <div class="setting-row" style="margin-bottom:10px;">
           <div>
             <div class="setting-title">💵 حاسب مقدماً</div>
-            <div style="font-size:0.78rem;color:var(--text-muted);">${s.isPrepaid ? `مدفوع مقدماً: ${bd.prepaidAmount} ج.م` : "فعّله إذا دفع العميل الحساب مقدماً"}</div>
+            <div style="font-size:0.78rem;color:var(--text-muted);">${s.isPrepaid ? `مدفوع مقدماً: ${formatMoney(bd.prepaidAmount)} ج.م` : "فعّله إذا دفع العميل الحساب مقدماً"}</div>
           </div>
           <label class="switch">
             <input type="checkbox" id="modalPrepaidToggle" ${s.isPrepaid ? "checked" : ""} />
@@ -1537,20 +1751,20 @@
         </div>
         <div style="text-align:left;">
           <div id="liveModalClock" style="font-size:1.25rem;font-weight:800;font-variant-numeric:tabular-nums;">${formatClock(bd.displayElapsedSec)}</div>
-          <span class="unit-cat-pill" style="font-size:0.9rem;">${s.mode === "multi" ? "👥👥" : "👥"}</span>
+          <span class="unit-cat-pill" style="font-size:0.9rem;">${s.mode === "multi" ? "👥👥 ملتي" : "👥 سنجل"}</span>
           <button type="button" class="icon-btn" style="margin-right:6px;" onclick="window.closeSessionModal()">✕</button>
         </div>
       </div>
 
       <div class="mode-switch-bar">
         <button type="button" class="mode-btn ${s.mode === "single" ? "active" : ""} ${hasPerm("can_switch_mode") ? "" : "btn-disabled"}"
-          style="font-size:1.2rem;padding:10px;"
+          style="font-size:1.05rem;padding:10px;"
           aria-label="سنجل"
-          onclick="window.switchSessionMode('${unit.id}', 'single')">👥</button>
+          onclick="window.switchSessionMode('${unit.id}', 'single')">👥 سنجل</button>
         <button type="button" class="mode-btn ${s.mode === "multi" ? "active" : ""} ${hasPerm("can_switch_mode") ? "" : "btn-disabled"}"
-          style="font-size:1.2rem;padding:10px;"
+          style="font-size:1.05rem;padding:10px;"
           aria-label="ملتي"
-          onclick="window.switchSessionMode('${unit.id}', 'multi')">👥👥</button>
+          onclick="window.switchSessionMode('${unit.id}', 'multi')">👥👥 ملتي</button>
       </div>
 
       <div class="action-strip-3" style="${bd.isFixed ? "" : "grid-template-columns:1fr 1fr;"}">
@@ -1576,16 +1790,16 @@
       <div class="invoice-summary-box">
         <div class="summary-line" style="cursor:pointer;" onclick="window.openCurrentInvoiceModal('${unit.id}')">
           <strong>عرض الفاتورة الحالية</strong>
-          <strong style="color:#c4b5fd;" id="liveModalTotalBadge">${bd.total} ج.م</strong>
+          <strong style="color:#c4b5fd;" id="liveModalTotalBadge">${formatMoney(bd.total)} ج.م</strong>
         </div>
         ${s.isPrepaid ? `
           <div class="summary-line" style="color:#86efac;font-size:0.86rem;">
             <span>مدفوع مقدماً:</span>
-            <strong>- ${bd.prepaidAmount} ج.م</strong>
+            <strong>- ${formatMoney(bd.prepaidAmount)} ج.م</strong>
           </div>
           <div class="summary-line" style="font-weight:800;">
             <span>المتبقي للتحصيل الآن:</span>
-            <strong id="liveModalRemainingBadge">${bd.remainingDue} ج.م</strong>
+            <strong id="liveModalRemainingBadge">${formatMoney(bd.remainingDue)} ج.م</strong>
           </div>
         ` : ""}
         <div class="pay-method-grid" style="margin-top:9px;margin-bottom:0;">
@@ -1606,7 +1820,7 @@
     const discInp = document.getElementById("sessionDiscountInput");
     if (discInp) {
       discInp.onchange = (e) => {
-        s.discount = Math.max(0, Number(e.target.value || 0));
+        s.discount = Math.max(0, roundMoney(e.target.value || 0));
         saveState();
         renderAll();
         openSessionModal(unit.id);
@@ -1618,7 +1832,7 @@
       prepTgl.onchange = (e) => {
         s.isPrepaid = e.target.checked;
         if (s.isPrepaid && !s.prepaidAmount) {
-          s.prepaidAmount = bd.timeCost + bd.gameCost;
+          s.prepaidAmount = roundMoney(bd.timeCost + bd.gameCost);
         }
         saveState();
         renderAll();
@@ -1657,7 +1871,7 @@
               <div class="buffet-item-row">
                 <div><strong>${item.name}</strong> × ${item.qty}</div>
                 <div style="display:flex;align-items:center;gap:6px;">
-                  <strong>${item.price * item.qty} ج.م</strong>
+                  <strong>${formatMoney(roundMoney(roundMoney(item.price) * Number(item.qty || 0)))} ج.م</strong>
                   <button type="button" class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', 1);window.openCurrentInvoiceModal('${unit.id}')">+</button>
                   <button type="button" class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', -1);window.openCurrentInvoiceModal('${unit.id}')">-</button>
                 </div>
@@ -1682,11 +1896,11 @@
         <div style="font-weight:800;color:#c4b5fd;margin-bottom:6px;">تفاصيل اللعب</div>
         <div class="summary-line">
           <span>${unit.name} — ${s.mode === "multi" ? "👥👥" : "👥"} (${formatMinutesHuman(bd.billableSec)})</span>
-          <strong>${bd.timeCost} ج.م</strong>
+          <strong>${formatMoney(bd.timeCost)} ج.م</strong>
         </div>
         ${
           bd.gameCount > 0
-            ? `<div class="summary-line"><span>ألعاب (${bd.gameCount} جيم)</span><strong>${bd.gameCost} ج.م</strong></div>`
+            ? `<div class="summary-line"><span>ألعاب (${bd.gameCount} جيم)</span><strong>${formatMoney(bd.gameCost)} ج.م</strong></div>`
             : ""
         }
       </div>
@@ -1697,11 +1911,11 @@
       </div>
 
       <div class="invoice-summary-box">
-        <div class="summary-line"><span>اللعب</span><strong>${bd.timeCost + bd.gameCost} ج.م</strong></div>
-        <div class="summary-line"><span>البوفيه</span><strong>${bd.buffetCost} ج.م</strong></div>
-        ${bd.discount > 0 ? `<div class="summary-line" style="color:#fca5a5;"><span>الخصم</span><strong>- ${bd.discount} ج.م</strong></div>` : ""}
-        ${s.isPrepaid ? `<div class="summary-line" style="color:#86efac;"><span>مدفوع مقدماً</span><strong>- ${bd.prepaidAmount} ج.م</strong></div>` : ""}
-        <div class="summary-line total"><span>المطلوب تحصيله</span><span>${bd.remainingDue} ج.م</span></div>
+        <div class="summary-line"><span>اللعب</span><strong>${formatMoney(roundMoney(bd.timeCost + bd.gameCost))} ج.م</strong></div>
+        <div class="summary-line"><span>البوفيه</span><strong>${formatMoney(bd.buffetCost)} ج.م</strong></div>
+        ${bd.discount > 0 ? `<div class="summary-line" style="color:#fca5a5;"><span>الخصم</span><strong>- ${formatMoney(bd.discount)} ج.م</strong></div>` : ""}
+        ${s.isPrepaid ? `<div class="summary-line" style="color:#86efac;"><span>مدفوع مقدماً</span><strong>- ${formatMoney(bd.prepaidAmount)} ج.م</strong></div>` : ""}
+        <div class="summary-line total"><span>المطلوب تحصيله</span><span>${formatMoney(bd.remainingDue)} ج.م</strong></div>
         <div class="summary-line">
           <span>طريقة الدفع</span>
           <strong>${state.selectedPaymentMethod === "instapay" ? "إنستاباي" : "كاش"}</strong>
@@ -1728,6 +1942,74 @@
     const grid = document.getElementById("addBuffetCatalogGrid");
     if (!grid) return;
 
+    if (activeBuffetPickUnitId === unitId && activeBuffetPickProdId) {
+      const prod = state.buffetCatalog.find((p) => p.id === activeBuffetPickProdId);
+      if (prod && Number(prod.stock) > 0) {
+        const maxQty = Math.max(1, Number(prod.stock) || 1);
+        activeBuffetPickQty = Math.min(maxQty, Math.max(1, Number(activeBuffetPickQty) || 1));
+        const lineTotal = roundMoney(roundMoney(prod.price) * activeBuffetPickQty);
+
+        grid.style.display = "block";
+        grid.innerHTML = `
+          <div class="buffet-box" style="padding:18px;text-align:center;margin:8px 0;">
+            <div style="font-size:1.15rem;font-weight:800;margin-bottom:4px;">${prod.name}</div>
+            <div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:14px;">${formatMoney(prod.price)} ج.م × الكمية</div>
+
+            <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:14px;">
+              <button type="button" class="btn" id="pickQtyPlusBtn" style="width:44px;height:44px;font-size:1.25rem;font-weight:800;">+</button>
+              <div style="min-width:96px;padding:10px 16px;border-radius:12px;background:var(--bg-input);border:1px solid var(--border-strong);font-size:1.1rem;font-weight:800;">
+                ${activeBuffetPickQty}
+              </div>
+              <button type="button" class="btn" id="pickQtyMinusBtn" style="width:44px;height:44px;font-size:1.25rem;font-weight:800;">-</button>
+            </div>
+
+            <div style="font-size:0.96rem;font-weight:800;color:#60a5fa;margin-bottom:16px;">
+              الإجمالي: ${formatMoney(lineTotal)} ج.م
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <button type="button" class="btn btn-primary" id="confirmPickBuffetQtyBtn">✅ إضافة ${activeBuffetPickQty}</button>
+              <button type="button" class="btn" id="cancelPickBuffetQtyBtn">إلغاء</button>
+            </div>
+          </div>
+        `;
+
+        document.getElementById("pickQtyPlusBtn").onclick = () => {
+          if (activeBuffetPickQty < maxQty) {
+            activeBuffetPickQty += 1;
+            renderBuffetCatalogGrid(unitId);
+          } else {
+            showToast(`الحد الأقصى المتاح في المخزون هو ${maxQty}`);
+          }
+        };
+
+        document.getElementById("pickQtyMinusBtn").onclick = () => {
+          if (activeBuffetPickQty > 1) {
+            activeBuffetPickQty -= 1;
+            renderBuffetCatalogGrid(unitId);
+          }
+        };
+
+        document.getElementById("confirmPickBuffetQtyBtn").onclick = () => {
+          const ok = addBuffetItemToSession(unitId, prod.id, activeBuffetPickQty);
+          if (ok) {
+            activeBuffetPickProdId = null;
+            activeBuffetPickQty = 1;
+            renderBuffetCatalogGrid(unitId);
+          }
+        };
+
+        document.getElementById("cancelPickBuffetQtyBtn").onclick = () => {
+          activeBuffetPickProdId = null;
+          activeBuffetPickQty = 1;
+          renderBuffetCatalogGrid(unitId);
+        };
+        return;
+      }
+      activeBuffetPickProdId = null;
+    }
+
+    grid.style.display = "";
     const unit = state.units.find((u) => u.id === unitId);
     const sessionItems = (unit && unit.session && Array.isArray(unit.session.buffetItems)) ? unit.session.buffetItems : [];
 
@@ -1751,7 +2033,7 @@
         return `
           <div class="catalog-card ${isOut ? "sold-out" : ""}" data-pick-prod-id="${item.id}" role="button" tabindex="0">
             <div style="font-weight:800;">${item.name}</div>
-            <div style="color:#c4b5fd;font-weight:700;margin-top:4px;">${item.price} ج.م</div>
+            <div style="color:#c4b5fd;font-weight:700;margin-top:4px;">${formatMoney(item.price)} ج.م</div>
             ${
               isOut
                 ? `<span class="sold-out-badge">نفذ</span>`
@@ -1784,6 +2066,10 @@
       return;
     }
 
+    activeBuffetPickUnitId = unitId;
+    activeBuffetPickProdId = null;
+    activeBuffetPickQty = 1;
+
     const cats = ["الكل", "مشروبات", "وجبات", "أخرى"];
     const counts = {
       الكل: state.buffetCatalog.length,
@@ -1797,7 +2083,7 @@
       <div class="modal-header">
         <div>
           <h3>أضف بوفيه — ${unit.name}</h3>
-          <div style="font-size:0.78rem;color:var(--text-muted);">اضغط على الصنف لإضافته مباشرة إلى الفاتورة</div>
+          <div style="font-size:0.78rem;color:var(--text-muted);">اضغط على الصنف لتحديد الكمية وإضافته إلى الفاتورة</div>
         </div>
         <button type="button" class="icon-btn" onclick="window.closeAddBuffetModal()">✕</button>
       </div>
@@ -1822,6 +2108,8 @@
 
     box.querySelectorAll("[data-bcat]").forEach((btn) => {
       btn.onclick = () => {
+        activeBuffetPickProdId = null;
+        activeBuffetPickQty = 1;
         state.buffetCategoryFilter = btn.dataset.bcat || "الكل";
         box.querySelectorAll("[data-bcat]").forEach((b) => {
           b.classList.toggle("active", b.dataset.bcat === state.buffetCategoryFilter);
@@ -1832,6 +2120,8 @@
 
     const searchInput = document.getElementById("buffetSearchInput");
     searchInput.oninput = (e) => {
+      activeBuffetPickProdId = null;
+      activeBuffetPickQty = 1;
       state.buffetSearchQuery = e.target.value;
       renderBuffetCatalogGrid(unitId);
     };
@@ -1841,6 +2131,9 @@
   }
 
   function closeAddBuffetModal() {
+    activeBuffetPickUnitId = null;
+    activeBuffetPickProdId = null;
+    activeBuffetPickQty = 1;
     document.getElementById("addBuffetModal").classList.add("hidden");
   }
 
@@ -1850,10 +2143,15 @@
   }
 
   function pickBuffetProduct(unitId, prodId) {
-    const added = addBuffetItemToSession(unitId, prodId);
-    if (added) {
-      renderBuffetCatalogGrid(unitId);
+    const prod = state.buffetCatalog.find((p) => p.id === prodId);
+    if (!prod || Number(prod.stock) <= 0) {
+      showToast(`الصنف "${prod ? prod.name : ""}" نفذ ولا يمكن طلبه`);
+      return;
     }
+    activeBuffetPickUnitId = unitId;
+    activeBuffetPickProdId = prodId;
+    activeBuffetPickQty = 1;
+    renderBuffetCatalogGrid(unitId);
   }
 
   function openQrModal(unitId = null) {
@@ -1878,7 +2176,7 @@
 
         <label style="display:block;font-weight:700;margin-bottom:6px;">اختر صنفاً ليطلبه العميل:</label>
         <select id="qrProdSelect" class="select" style="margin-bottom:10px;">
-          ${availableProducts.map((p) => `<option value="${p.id}">${p.name} — ${p.price} ج.م (متاح ${p.stock})</option>`).join("")}
+          ${availableProducts.map((p) => `<option value="${p.id}">${p.name} — ${formatMoney(p.price)} ج.م (متاح ${p.stock})</option>`).join("")}
         </select>
 
         <label style="display:block;font-weight:700;margin-bottom:6px;">الكمية</label>
@@ -1901,7 +2199,7 @@
           unitName: unit.name,
           prodId: prod.id,
           prodName: prod.name,
-          price: Number(prod.price),
+          price: roundMoney(prod.price),
           qty,
           status: "pending"
         });
@@ -1925,7 +2223,7 @@
                   (o) => `
                   <div class="buffet-item-row">
                     <div>
-                      <strong>${o.unitName}</strong>: ${o.prodName} × ${o.qty} (${o.price * o.qty} ج.م)
+                      <strong>${o.unitName}</strong>: ${o.prodName} × ${o.qty} (${formatMoney(roundMoney(roundMoney(o.price) * Number(o.qty || 0)))} ج.م)
                     </div>
                     <div style="display:flex;gap:6px;">
                       <button type="button" class="btn btn-success" onclick="window.approveQrOrder('${o.id}')">موافقة</button>
@@ -1962,9 +2260,7 @@
       startSession(unit.id, { mode: "single", timeType: "open" });
     }
 
-    for (let i = 0; i < order.qty; i++) {
-      addBuffetItemToSession(order.unitId, order.prodId);
-    }
+    addBuffetItemToSession(order.unitId, order.prodId, order.qty);
 
     order.status = "approved";
     addAuditLog("موافقة طلب QR", `${order.unitName} — ${order.prodName} × ${order.qty}`, true);
@@ -2104,11 +2400,12 @@
       .map((u) => {
         const isBusy = Boolean(u.session);
         const bd = computeSessionBreakdown(u);
+        const badgeText = getUnitDisplayBadge(u);
 
         return `
           <div class="unit-card ${isBusy ? "busy" : ""} ${bd.isExpired ? "expired-alert" : ""} ${u.maintenance ? "maintenance-card" : ""}">
             <div class="unit-top">
-              <span class="unit-cat-pill">${u.category}</span>
+              <span class="unit-cat-pill">${badgeText}</span>
               <div style="display:flex;align-items:center;gap:5px;">
                 ${isBusy && bd.isFixed ? `<span class="hourglass-badge live-card-hourglass" data-unit-id="${u.id}" title="الوقت المتبقي">⏳ ${bd.remainingMinutesCeil} د</span>` : ""}
                 <span class="status-dot-indicator ${isBusy ? "busy" : ""}"></span>
@@ -2209,18 +2506,19 @@
       <div class="units-grid">
         ${list.map((u) => {
           const isBusy = Boolean(u.session);
+          const badgeText = getUnitDisplayBadge(u);
           return `
             <div class="manage-unit-card">
               <div class="unit-top">
-                <span class="unit-cat-pill">${u.category}</span>
+                <span class="unit-cat-pill">${badgeText}</span>
                 <span style="font-size:0.75rem;font-weight:800;color:${u.maintenance ? "#fbbf24" : (isBusy ? "#4ade80" : "#94a3b8")};">
                   ${u.maintenance ? "🔧 صيانة" : (isBusy ? "🟢 مشغول" : "متاح")}
                 </span>
               </div>
               <div class="unit-name">${u.name}</div>
               <div style="font-size:0.78rem;color:var(--text-muted);">
-                👥 <strong style="color:#60a5fa;">${u.singleRate} ج.م/س</strong> •
-                👥👥 <strong style="color:#60a5fa;">${u.multiRate} ج.م/س</strong>
+                👥 <strong style="color:#60a5fa;">${formatMoney(u.singleRate)} ج.م/س</strong> •
+                👥👥 <strong style="color:#60a5fa;">${formatMoney(u.multiRate)} ج.م/س</strong>
               </div>
               ${canEdit ? `
                 <div class="manage-actions-bar">
@@ -2239,6 +2537,8 @@
   function openUnitEditorModal(unitId, defaultCategory) {
     const existing = unitId ? state.units.find((u) => u.id === unitId) : null;
     const allCats = ["بلايستيشن", "بينج بونج", "بلياردو", "غرف", "كافيه"];
+    const selectedCat = existing ? existing.category : defaultCategory;
+    const selectedPsModel = existing ? normalizePsModel(existing.psModel, existing.category) || "PS 4" : "PS 4";
 
     openSubModal(`
       <div class="modal-header">
@@ -2253,22 +2553,37 @@
         <div>
           <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;">القسم</label>
           <select id="editUnitCat" class="select">
-            ${allCats.map(c => `<option value="${c}" ${(existing ? existing.category : defaultCategory) === c ? "selected" : ""}>${c}</option>`).join("")}
+            ${allCats.map(c => `<option value="${c}" ${selectedCat === c ? "selected" : ""}>${c}</option>`).join("")}
+          </select>
+        </div>
+        <div id="editUnitPsModelRow" class="${selectedCat === "بلايستيشن" ? "" : "hidden"}">
+          <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;">موديل PS (اختر 4 أو 5)</label>
+          <select id="editUnitPsModel" class="select">
+            <option value="PS 4" ${selectedPsModel === "PS 4" ? "selected" : ""}>PS 4</option>
+            <option value="PS 5" ${selectedPsModel === "PS 5" ? "selected" : ""}>PS 5</option>
           </select>
         </div>
         <div class="grid-2">
           <div>
             <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.82rem;">سعر الساعة 👥 (0 مسموح)</label>
-            <input id="editUnitSingle" type="number" min="0" class="input" value="${existing ? existing.singleRate : 10}" />
+            <input id="editUnitSingle" type="number" min="0" step="0.5" class="input" value="${existing ? existing.singleRate : 10}" />
           </div>
           <div>
             <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.82rem;">سعر الساعة 👥👥 (0 مسموح)</label>
-            <input id="editUnitMulti" type="number" min="0" class="input" value="${existing ? existing.multiRate : 20}" />
+            <input id="editUnitMulti" type="number" min="0" step="0.5" class="input" value="${existing ? existing.multiRate : 20}" />
           </div>
         </div>
         <button type="button" class="btn btn-primary" id="saveUnitEditorBtn">حفظ التعديلات</button>
       </div>
     `);
+
+    const catSelect = document.getElementById("editUnitCat");
+    if (catSelect) {
+      catSelect.onchange = () => {
+        const psRow = document.getElementById("editUnitPsModelRow");
+        if (psRow) psRow.classList.toggle("hidden", catSelect.value !== "بلايستيشن");
+      };
+    }
 
     document.getElementById("saveUnitEditorBtn").onclick = () => {
       const name = document.getElementById("editUnitName").value.trim();
@@ -2277,27 +2592,32 @@
         return;
       }
       const category = document.getElementById("editUnitCat").value;
-      const singleRate = Math.max(0, Number(document.getElementById("editUnitSingle").value || 0));
-      const multiRate = Math.max(0, Number(document.getElementById("editUnitMulti").value || 0));
+      const psModel = category === "بلايستيشن"
+        ? normalizePsModel(document.getElementById("editUnitPsModel")?.value || "PS 4", category)
+        : "";
+      const singleRate = Math.max(0, roundMoney(document.getElementById("editUnitSingle").value || 0));
+      const multiRate = Math.max(0, roundMoney(document.getElementById("editUnitMulti").value || 0));
 
       if (existing) {
         existing.name = name;
         existing.category = category;
+        existing.psModel = psModel;
         existing.singleRate = singleRate;
         existing.multiRate = multiRate;
-        addAuditLog("تعديل جهاز/مكان", `${name} (👥 ${singleRate} / 👥👥 ${multiRate})`, true);
+        addAuditLog("تعديل جهاز/مكان", `${name}${psModel ? ` (${psModel})` : ""} (👥 ${formatMoney(singleRate)} / 👥👥 ${formatMoney(multiRate)})`, true);
       } else {
         state.units.push({
           id: "u-" + Date.now(),
           name,
           category,
+          psModel,
           singleRate,
           multiRate,
           gameRate: 0,
           maintenance: false,
           session: null
         });
-        addAuditLog("إضافة جهاز/مكان", `${name} (${category})`, true);
+        addAuditLog("إضافة جهاز/مكان", `${name} (${psModel || category})`, true);
       }
 
       saveState();
@@ -2334,6 +2654,21 @@
     saveState();
     renderAll();
     showToast(`تم حذف ${unit.name}`);
+  }
+
+  function deleteBuffetCatalogItem(prodId) {
+    if (!hasPerm("can_manage_stock")) {
+      showToast("غير مسموح بحذف منتجات البوفيه");
+      return;
+    }
+    const idx = state.buffetCatalog.findIndex((p) => p.id === prodId);
+    if (idx === -1) return;
+    const removed = state.buffetCatalog[idx];
+    state.buffetCatalog.splice(idx, 1);
+    addAuditLog("حذف منتج بوفيه", removed.name, true);
+    saveState();
+    renderAll();
+    showToast(`تم حذف "${removed.name}"`);
   }
 
   function renderBuffetView(container) {
@@ -2382,10 +2717,13 @@
               <div class="buffet-prod-card">
                 <div class="unit-top">
                   <span class="unit-cat-pill">${p.category}</span>
-                  ${isOut ? `<span class="sold-out-badge">نفذ</span>` : ""}
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    ${isOut ? `<span class="sold-out-badge">نفذ</span>` : ""}
+                    ${canStock ? `<button type="button" class="mini-btn" style="color:#fca5a5;border-color:rgba(239,68,68,0.45);" onclick="window.deleteBuffetCatalogItem('${p.id}')" title="حذف المنتج">🗑️</button>` : ""}
+                  </div>
                 </div>
                 <div class="unit-name">${p.name}</div>
-                <div style="font-size:1.05rem;font-weight:800;color:#fff;">${p.price} ج.م</div>
+                <div style="font-size:1.05rem;font-weight:800;color:#fff;">${formatMoney(p.price)} ج.م</div>
                 <div style="font-size:0.8rem;color:${isOut ? "#fca5a5" : "#4ade80"};font-weight:700;">
                   ${p.stock} قطعة
                 </div>
@@ -2418,7 +2756,7 @@
               <option value="وجبات">وجبات</option>
               <option value="أخرى">أخرى</option>
             </select>
-            <input id="newProdPrice" type="number" min="0" class="input" placeholder="السعر (ج.م)" />
+            <input id="newProdPrice" type="number" min="0" step="0.5" class="input" placeholder="السعر (ج.م)" />
             <input id="newProdStock" type="number" min="0" class="input" placeholder="الكمية في المخزون" />
             <button type="button" class="btn btn-primary" id="saveNewProdBtn">حفظ الصنف</button>
           </div>
@@ -2427,12 +2765,12 @@
         document.getElementById("saveNewProdBtn").onclick = () => {
           const name = document.getElementById("newProdName").value.trim();
           const category = document.getElementById("newProdCat").value;
-          const price = Math.max(0, Number(document.getElementById("newProdPrice").value || 0));
+          const price = Math.max(0, roundMoney(document.getElementById("newProdPrice").value || 0));
           const stock = Math.max(0, Number(document.getElementById("newProdStock").value || 0));
           if (!name) return;
 
           state.buffetCatalog.push({ id: "b-" + Date.now(), name, category, price, stock });
-          addAuditLog("إضافة صنف بوفيه", `${name} — ${price} ج.م (مخزون ${stock})`, true);
+          addAuditLog("إضافة صنف بوفيه", `${name} — ${formatMoney(price)} ج.م (مخزون ${stock})`, true);
           saveState();
           closeSubModal();
           renderAll();
@@ -2440,8 +2778,7 @@
       };
     }
   }
-
-  function openStockAdjustModal(prodId) {
+    function openStockAdjustModal(prodId) {
     if (!hasPerm("can_manage_stock")) return;
     const prod = state.buffetCatalog.find((p) => p.id === prodId);
     if (!prod) return;
@@ -2466,7 +2803,7 @@
         <div style="border-top:1px solid var(--border-subtle);padding-top:10px;">
           <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.82rem;">تعديل السعر (ج.م):</label>
           <div style="display:flex;gap:8px;">
-            <input id="editProdPriceInput" type="number" min="0" class="input" value="${prod.price}" />
+            <input id="editProdPriceInput" type="number" min="0" step="0.5" class="input" value="${formatMoney(prod.price)}" />
             <button type="button" class="btn btn-primary" id="btnSaveProdPrice">حفظ السعر</button>
           </div>
         </div>
@@ -2496,8 +2833,8 @@
     };
 
     document.getElementById("btnSaveProdPrice").onclick = () => {
-      prod.price = Math.max(0, Number(document.getElementById("editProdPriceInput").value || 0));
-      addAuditLog("تعديل سعر بوفيه", `${prod.name} -> ${prod.price} ج.م`, true);
+      prod.price = Math.max(0, roundMoney(document.getElementById("editProdPriceInput").value || 0));
+      addAuditLog("تعديل سعر بوفيه", `${prod.name} -> ${formatMoney(prod.price)} ج.م`, true);
       saveState();
       closeSubModal();
       renderAll();
@@ -2528,9 +2865,9 @@
       `;
     } else {
       const invoices = active.closedInvoices || [];
-      const cashSum = invoices.filter((i) => i.paymentMethod === "cash").reduce((s, i) => s + Number(i.total || 0), 0);
-      const instapaySum = invoices.filter((i) => i.paymentMethod === "instapay").reduce((s, i) => s + Number(i.total || 0), 0);
-      const totalSum = cashSum + instapaySum;
+      const cashSum = roundMoney(invoices.filter((i) => i.paymentMethod === "cash").reduce((s, i) => roundMoney(s + roundMoney(i.total || 0)), 0));
+      const instapaySum = roundMoney(invoices.filter((i) => i.paymentMethod === "instapay").reduce((s, i) => roundMoney(s + roundMoney(i.total || 0)), 0));
+      const totalSum = roundMoney(cashSum + instapaySum);
       const isShiftOwner = !active.openedByEmpId || active.openedByEmpId === state.currentEmployeeId;
       const canClose = reqShift ? isShiftOwner : hasPerm("can_close_shift");
 
@@ -2546,16 +2883,16 @@
             <button type="button" class="btn btn-danger ${canClose ? "" : "btn-disabled"}" onclick="window.closeCurrentShift()">🔒 إغلاق الشيفت</button>
           </div>
           <div class="summary-line"><span>🧾 عدد الحجوزات</span><strong>${invoices.length}</strong></div>
-          <div class="summary-line"><span>💵 كاش</span><strong>${hideTotal ? "••••" : `${cashSum} ج.م`}</strong></div>
-          <div class="summary-line"><span>📱 إنستاباي</span><strong>${hideTotal ? "••••" : `${instapaySum} ج.م`}</strong></div>
-          <div class="summary-line total"><span>الإجمالي الحالي</span><span style="color:#c4b5fd;">${hideTotal ? "•••• (مخفي)" : `${totalSum} ج.م`}</span></div>
+          <div class="summary-line"><span>💵 كاش</span><strong>${hideTotal ? "••••" : `${formatMoney(cashSum)} ج.م`}</strong></div>
+          <div class="summary-line"><span>📱 إنستاباي</span><strong>${hideTotal ? "••••" : `${formatMoney(instapaySum)} ج.م`}</strong></div>
+          <div class="summary-line total"><span>الإجمالي الحالي</span><span style="color:#c4b5fd;">${hideTotal ? "•••• (مخفي)" : `${formatMoney(totalSum)} ج.م`}</span></div>
           ${!hideInvs && invoices.length > 0 ? `
             <div style="margin-top:10px;border-top:1px solid var(--border-subtle);padding-top:8px;">
               <div style="font-size:0.8rem;font-weight:800;color:var(--text-muted);margin-bottom:6px;">فواتير الشيفت الحالي:</div>
               ${invoices.map(inv => `
                 <div class="buffet-item-row" style="font-size:0.8rem;">
                   <span>${inv.unitName} (${formatTimeOnly(inv.closedAt)})</span>
-                  <strong>${hideTotal ? "••••" : `${inv.total} ج.م`}</strong>
+                  <strong>${hideTotal ? "••••" : `${formatMoney(inv.total)} ج.م`}</strong>
                 </div>
               `).join("")}
             </div>
@@ -2573,13 +2910,13 @@
           <div class="buffet-box" style="margin-bottom:8px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <strong>${sh.id} • ${sh.openedByName || "المالك"}</strong>
-              <strong style="color:#4ade80;">${hideTotal ? "••••" : `${sh.total} ج.م`}</strong>
+              <strong style="color:#4ade80;">${hideTotal ? "••••" : `${formatMoney(sh.total)} ج.م`}</strong>
             </div>
             <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px;">
               من ${formatTimeOnly(sh.openedAt)} إلى ${formatTimeOnly(sh.closedAt)} • الحجوزات: ${sh.invoicesCount}
             </div>
             <div style="font-size:0.78rem;margin-top:4px;">
-              💵 كاش: <strong>${hideTotal ? "••••" : `${sh.cashSum || 0} ج.م`}</strong> &nbsp;|&nbsp; 📱 إنستاباي: <strong>${hideTotal ? "••••" : `${sh.instapaySum || 0} ج.م`}</strong>
+              💵 كاش: <strong>${hideTotal ? "••••" : `${formatMoney(sh.cashSum || 0)} ج.م`}</strong> &nbsp;|&nbsp; 📱 إنستاباي: <strong>${hideTotal ? "••••" : `${formatMoney(sh.instapaySum || 0)} ج.م`}</strong>
             </div>
           </div>
         `).join("");
@@ -2642,9 +2979,9 @@
     try {
       const shiftSnapshot = state.activeShift;
       const invoices = Array.isArray(shiftSnapshot.closedInvoices) ? shiftSnapshot.closedInvoices : [];
-      const cashSum = invoices.filter((i) => i.paymentMethod === "cash").reduce((s, i) => s + Number(i.total || 0), 0);
-      const instapaySum = invoices.filter((i) => i.paymentMethod === "instapay").reduce((s, i) => s + Number(i.total || 0), 0);
-      const total = cashSum + instapaySum;
+      const cashSum = roundMoney(invoices.filter((i) => i.paymentMethod === "cash").reduce((s, i) => roundMoney(s + roundMoney(i.total || 0)), 0));
+      const instapaySum = roundMoney(invoices.filter((i) => i.paymentMethod === "instapay").reduce((s, i) => roundMoney(s + roundMoney(i.total || 0)), 0));
+      const total = roundMoney(cashSum + instapaySum);
       const closedAt = Date.now();
 
       state.closedShiftsHistory.unshift({
@@ -2660,11 +2997,11 @@
         invoices: invoices.map((inv) => ({ ...inv }))
       });
 
-      appendAuditEntry("إغلاق شيفت", `عدد الحجوزات: ${invoices.length} — الإجمالي: ${total} ج.م`);
+      appendAuditEntry("إغلاق شيفت", `عدد الحجوزات: ${invoices.length} — الإجمالي: ${formatMoney(total)} ج.م`);
       state.activeShift = null;
+      saveState();
       renderAll();
       showToast("تم إغلاق الشيفت وحفظه في السجل");
-      saveState();
     } finally {
       isClosingShift = false;
     }
@@ -2705,21 +3042,21 @@
       });
     }
 
-    const playSum = filteredInvoices.reduce((s, i) => s + Number(i.timeCost || 0) + Number(i.gameCost || 0), 0);
-    const buffetSum = filteredInvoices.reduce((s, i) => s + Number(i.buffetCost || 0), 0);
-    const totalSum = filteredInvoices.reduce((s, i) => s + Number(i.total || 0), 0);
+    const playSum = roundMoney(filteredInvoices.reduce((s, i) => roundMoney(s + roundMoney(roundMoney(i.timeCost || 0) + roundMoney(i.gameCost || 0))), 0));
+    const buffetSum = roundMoney(filteredInvoices.reduce((s, i) => roundMoney(s + roundMoney(i.buffetCost || 0)), 0));
+    const totalSum = roundMoney(filteredInvoices.reduce((s, i) => roundMoney(s + roundMoney(i.total || 0)), 0));
 
     const cashInvs = filteredInvoices.filter((i) => i.paymentMethod === "cash");
     const instaInvs = filteredInvoices.filter((i) => i.paymentMethod === "instapay");
-    const cashSum = cashInvs.reduce((s, i) => s + Number(i.total || 0), 0);
-    const instaSum = instaInvs.reduce((s, i) => s + Number(i.total || 0), 0);
+    const cashSum = roundMoney(cashInvs.reduce((s, i) => roundMoney(s + roundMoney(i.total || 0)), 0));
+    const instaSum = roundMoney(instaInvs.reduce((s, i) => roundMoney(s + roundMoney(i.total || 0)), 0));
 
     const sourceMap = {};
     filteredInvoices.forEach((inv) => {
       const key = inv.unitName || "غير محدد";
       if (!sourceMap[key]) sourceMap[key] = { name: key, count: 0, amount: 0 };
       sourceMap[key].count += 1;
-      sourceMap[key].amount += Number(inv.total || 0);
+      sourceMap[key].amount = roundMoney(sourceMap[key].amount + roundMoney(inv.total || 0));
     });
     const sourcesList = Object.values(sourceMap).sort((a, b) => b.amount - a.amount);
     const maxSourceAmt = sourcesList.length > 0 ? Math.max(1, sourcesList[0].amount) : 1;
@@ -2731,7 +3068,7 @@
         const key = item.name;
         if (!prodSalesMap[key]) prodSalesMap[key] = { name: key, qty: 0, revenue: 0 };
         prodSalesMap[key].qty += Number(item.qty || 0);
-        prodSalesMap[key].revenue += Number(item.price || 0) * Number(item.qty || 0);
+        prodSalesMap[key].revenue = roundMoney(prodSalesMap[key].revenue + roundMoney(roundMoney(item.price || 0) * Number(item.qty || 0)));
         totalSoldPieces += Number(item.qty || 0);
       });
     });
@@ -2766,22 +3103,22 @@
       <div class="grid-2" style="margin-bottom:14px;">
         <div class="unit-card" style="align-items:center;text-align:center;">
           <span style="font-size:1.3rem;">🎮</span>
-          <div style="font-size:1.3rem;font-weight:800;color:#60a5fa;">${filteredInvoices.length}</div>
+          <div style="font-size:1.3rem;font-weight:800;color:#60a5fa;font-variant-numeric:tabular-nums;">${filteredInvoices.length}</div>
           <div style="font-size:0.78rem;color:var(--text-muted);">عدد الحجوزات</div>
         </div>
         <div class="unit-card" style="align-items:center;text-align:center;">
           <span style="font-size:1.3rem;">⏱️</span>
-          <div style="font-size:1.3rem;font-weight:800;color:#4ade80;">${playSum} ج.م</div>
+          <div style="font-size:1.25rem;font-weight:800;color:#4ade80;font-variant-numeric:tabular-nums;">${formatMoney(playSum)} ج.م</div>
           <div style="font-size:0.78rem;color:var(--text-muted);">إيرادات اللعب</div>
         </div>
         <div class="unit-card" style="align-items:center;text-align:center;">
           <span style="font-size:1.3rem;">🧃</span>
-          <div style="font-size:1.3rem;font-weight:800;color:#fbbf24;">${buffetSum} ج.م</div>
+          <div style="font-size:1.25rem;font-weight:800;color:#fbbf24;font-variant-numeric:tabular-nums;">${formatMoney(buffetSum)} ج.م</div>
           <div style="font-size:0.78rem;color:var(--text-muted);">إيرادات البوفيه</div>
         </div>
         <div class="unit-card" style="align-items:center;text-align:center;">
           <span style="font-size:1.3rem;">💰</span>
-          <div style="font-size:1.3rem;font-weight:800;color:#c084fc;">${totalSum} ج.م</div>
+          <div style="font-size:1.25rem;font-weight:800;color:#c084fc;font-variant-numeric:tabular-nums;">${formatMoney(totalSum)} ج.م</div>
           <div style="font-size:0.78rem;color:var(--text-muted);">إجمالي الفترة</div>
         </div>
       </div>
@@ -2796,7 +3133,7 @@
                 <div style="margin-bottom:10px;">
                   <div style="display:flex;justify-content:space-between;font-size:0.86rem;">
                     <span><strong>${src.name}</strong> (${src.count} حجز)</span>
-                    <strong style="color:#60a5fa;">${src.amount} ج.م</strong>
+                    <strong style="color:#60a5fa;">${formatMoney(src.amount)} ج.م</strong>
                   </div>
                   <div class="source-bar-track"><div class="source-bar-fill" style="width:${pct}%;"></div></div>
                 </div>
@@ -2808,11 +3145,11 @@
         <div class="panel-title"><span>طرق الدفع</span></div>
         <div class="summary-line">
           <span>💵 كاش (${cashInvs.length} حجز)</span>
-          <strong>${cashSum} ج.م</strong>
+          <strong>${formatMoney(cashSum)} ج.م</strong>
         </div>
         <div class="summary-line">
           <span>📱 إنستاباي (${instaInvs.length} حجز)</span>
-          <strong>${instaSum} ج.م</strong>
+          <strong>${formatMoney(instaSum)} ج.م</strong>
         </div>
       </div>
 
@@ -2826,7 +3163,7 @@
           : topProducts.map((p, idx) => `
               <div class="buffet-item-row">
                 <div><strong>#${idx + 1} ${p.name}</strong> (${p.qty} قطعة)</div>
-                <strong style="color:#fbbf24;">${p.revenue} ج.م</strong>
+                <strong style="color:#fbbf24;">${formatMoney(p.revenue)} ج.م</strong>
               </div>
             `).join("")}
       </div>
@@ -2845,14 +3182,14 @@
               <div class="buffet-box" style="margin-bottom:8px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
                   <strong>${inv.unitName} (${inv.mode === "multi" ? "👥👥" : "👥"})</strong>
-                  <strong style="color:#4ade80;">${inv.total} ج.م</strong>
+                  <strong style="color:#4ade80;">${formatMoney(inv.total)} ج.م</strong>
                 </div>
                 <div style="font-size:0.76rem;color:var(--text-muted);margin-top:3px;">
                   ${inv.id} • ${formatTimeOnly(inv.closedAt)} • ${inv.paymentMethod === "instapay" ? "📱 إنستاباي" : "💵 كاش"}
                 </div>
                 <div style="font-size:0.78rem;margin-top:4px;">
-                  اللعب: <strong>${Number(inv.timeCost || 0) + Number(inv.gameCost || 0)} ج.م</strong> •
-                  البوفيه: <strong>${Number(inv.buffetCost || 0)} ج.م</strong>
+                  اللعب: <strong>${formatMoney(roundMoney(Number(inv.timeCost || 0) + Number(inv.gameCost || 0)))} ج.م</strong> •
+                  البوفيه: <strong>${formatMoney(inv.buffetCost || 0)} ج.م</strong>
                 </div>
               </div>
             `).join("")}
@@ -3762,6 +4099,7 @@
 
   function renderAlertsAndHeader() {
     applyThemeAndWallpaper();
+    updateNetworkIndicator();
 
     const busyUnits = state.units.filter((u) => Boolean(u.session));
     const activeUnitsEl = document.getElementById("activeUnitsCount");
@@ -3789,13 +4127,13 @@
       topTitleEl.textContent = `${pageTitles[state.activeMainTab] || "الرئيسية"} — ${brName}`;
     }
 
+    const lastInvoice = getLastClosedInvoice();
     const floatingBtn = document.getElementById("floatingInvoiceBtn");
     if (floatingBtn) {
-      if (busyUnits.length > 0) {
+      if (lastInvoice && state.activeMainTab === "home") {
         floatingBtn.classList.remove("hidden");
-        const floatingCountEl = document.getElementById("floatingActiveCount");
-        if (floatingCountEl) floatingCountEl.textContent = String(busyUnits.length);
-        floatingBtn.onclick = () => openSessionModal(busyUnits[0].id);
+        floatingBtn.innerHTML = `<span>🧾 الفاتورة</span><span class="floating-count">${lastInvoice.unitName || "✓"}</span>`;
+        floatingBtn.onclick = () => openLastClosedInvoiceModal(lastInvoice);
       } else {
         floatingBtn.classList.add("hidden");
       }
@@ -3905,8 +4243,8 @@
         const modalRem = document.getElementById("liveModalRemainingBadge");
         const modalHg = document.getElementById("modalHourglassBadge");
         if (modalClock) modalClock.textContent = formatClock(bd.displayElapsedSec);
-        if (modalTotal) modalTotal.textContent = `${bd.total} ج.م`;
-        if (modalRem) modalRem.textContent = `${bd.remainingDue} ج.م`;
+        if (modalTotal) modalTotal.textContent = `${formatMoney(bd.total)} ج.م`;
+        if (modalRem) modalRem.textContent = `${formatMoney(bd.remainingDue)} ج.م`;
         if (modalHg && bd.isFixed) modalHg.textContent = `⏳ ${bd.remainingMinutesCeil} د`;
       }
     });
@@ -3938,7 +4276,12 @@
   document.getElementById("btnLogoutSystem")?.addEventListener("click", logoutSystem);
 
   document.getElementById("btnRefreshApp")?.addEventListener("click", () => {
-    pullFromFirebase(true);
+    if (!navigator.onLine) {
+      updateNetworkIndicator("offline");
+      showToast("أنت في وضع الأوفلاين — البيانات محفوظة محلياً");
+      return;
+    }
+    pushToFirebase().then(() => pullFromFirebase(true));
     showToast("تم التحديث والمزامنة");
   });
 
@@ -3984,6 +4327,8 @@
   window.setPaymentMethod = setPaymentMethod;
   window.confirmPaymentAndClose = confirmPaymentAndClose;
   window.cancelSession = cancelSession;
+  window.openLastClosedInvoiceModal = openLastClosedInvoiceModal;
+  window.closeLastClosedInvoiceModal = closeLastClosedInvoiceModal;
   window.openQrModal = openQrModal;
   window.closeQrModal = closeQrModal;
   window.approveQrOrder = approveQrOrder;
@@ -3991,6 +4336,7 @@
   window.openUnitEditorModal = openUnitEditorModal;
   window.toggleUnitMaintenance = toggleUnitMaintenance;
   window.deleteUnitItem = deleteUnitItem;
+  window.deleteBuffetCatalogItem = deleteBuffetCatalogItem;
   window.openStockAdjustModal = openStockAdjustModal;
   window.openNewShift = openNewShift;
   window.closeCurrentShift = closeCurrentShift;
