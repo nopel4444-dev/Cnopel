@@ -62,6 +62,15 @@
     can_switch_mode: true
   };
 
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   function roundMoney(val) {
     const num = Number(val);
     if (!Number.isFinite(num)) return 0;
@@ -101,6 +110,14 @@
   function derivePaletteFromHex(hex) {
     const clean = (hex || "#7c3aed").replace("#", "");
     const num = parseInt(clean.length === 3 ? clean.split("").map(c => c + c).join("") : clean, 16);
+    if (!Number.isFinite(num)) {
+      return {
+        bgMain: "#090710",
+        bgSurface: "#120f1e",
+        bgCard: "#181428",
+        bgInput: "#0e0b18"
+      };
+    }
     const r = (num >> 16) & 255;
     const g = (num >> 8) & 255;
     const b = num & 255;
@@ -255,6 +272,7 @@
   let isPushingCloud = false;
   let lastLocalMutationTs = 0;
   let pendingPushTimer = null;
+  let syncGeneration = 0;
   let activeBuffetPickUnitId = null;
   let activeBuffetPickProdId = null;
   let activeBuffetPickQty = 1;
@@ -306,32 +324,32 @@
   function mergeLoadedState(parsed) {
     const merged = {
       ...structuredClone(DEFAULT_STATE),
-      ...parsed,
-      activeShift: parsed.activeShift !== undefined ? parsed.activeShift : null,
-      unshiftedInvoices: Array.isArray(parsed.unshiftedInvoices) ? parsed.unshiftedInvoices : [],
-      lastClosedInvoice: parsed.lastClosedInvoice || null,
-      profile: { ...structuredClone(DEFAULT_STATE.profile), ...(parsed.profile || {}) },
-      employees: Array.isArray(parsed.employees) && parsed.employees.length > 0
+      ...(parsed || {}),
+      activeShift: parsed && parsed.activeShift !== undefined ? parsed.activeShift : null,
+      unshiftedInvoices: Array.isArray(parsed && parsed.unshiftedInvoices) ? parsed.unshiftedInvoices : [],
+      lastClosedInvoice: (parsed && parsed.lastClosedInvoice) || null,
+      profile: { ...structuredClone(DEFAULT_STATE.profile), ...((parsed && parsed.profile) || {}) },
+      employees: Array.isArray(parsed && parsed.employees) && parsed.employees.length > 0
         ? parsed.employees
         : structuredClone(DEFAULT_STATE.employees),
-      branches: Array.isArray(parsed.branches) && parsed.branches.length > 0
+      branches: Array.isArray(parsed && parsed.branches) && parsed.branches.length > 0
         ? parsed.branches.slice(0, 4)
         : structuredClone(DEFAULT_STATE.branches),
-      subscription: { ...structuredClone(DEFAULT_STATE.subscription), ...(parsed.subscription || {}) },
-      appearance: { ...structuredClone(DEFAULT_STATE.appearance), ...(parsed.appearance || {}) },
+      subscription: { ...structuredClone(DEFAULT_STATE.subscription), ...((parsed && parsed.subscription) || {}) },
+      appearance: { ...structuredClone(DEFAULT_STATE.appearance), ...((parsed && parsed.appearance) || {}) },
       settings: {
         ...structuredClone(DEFAULT_STATE.settings),
-        ...(parsed.settings || {}),
-        permissions: { ...structuredClone(DEFAULT_STATE.settings.permissions), ...((parsed.settings && parsed.settings.permissions) || {}) },
-        billing: { ...structuredClone(DEFAULT_STATE.settings.billing), ...((parsed.settings && parsed.settings.billing) || {}) },
-        shiftConfig: { ...structuredClone(DEFAULT_STATE.settings.shiftConfig), ...((parsed.settings && parsed.settings.shiftConfig) || {}) },
-        qr: { ...structuredClone(DEFAULT_STATE.settings.qr), ...((parsed.settings && parsed.settings.qr) || {}) },
-        invoice: { ...structuredClone(DEFAULT_STATE.settings.invoice), ...((parsed.settings && parsed.settings.invoice) || {}) },
+        ...((parsed && parsed.settings) || {}),
+        permissions: { ...structuredClone(DEFAULT_STATE.settings.permissions), ...((parsed && parsed.settings && parsed.settings.permissions) || {}) },
+        billing: { ...structuredClone(DEFAULT_STATE.settings.billing), ...((parsed && parsed.settings && parsed.settings.billing) || {}) },
+        shiftConfig: { ...structuredClone(DEFAULT_STATE.settings.shiftConfig), ...((parsed && parsed.settings && parsed.settings.shiftConfig) || {}) },
+        qr: { ...structuredClone(DEFAULT_STATE.settings.qr), ...((parsed && parsed.settings && parsed.settings.qr) || {}) },
+        invoice: { ...structuredClone(DEFAULT_STATE.settings.invoice), ...((parsed && parsed.settings && parsed.settings.invoice) || {}) },
         venue: {
           ...structuredClone(DEFAULT_STATE.settings.venue),
-          ...((parsed.settings && parsed.settings.venue) || {}),
-          features: Array.isArray(parsed.settings?.venue?.features) ? parsed.settings.venue.features : structuredClone(DEFAULT_STATE.settings.venue.features),
-          photos: Array.isArray(parsed.settings?.venue?.photos) ? parsed.settings.venue.photos : []
+          ...((parsed && parsed.settings && parsed.settings.venue) || {}),
+          features: Array.isArray(parsed?.settings?.venue?.features) ? parsed.settings.venue.features : structuredClone(DEFAULT_STATE.settings.venue.features),
+          photos: Array.isArray(parsed?.settings?.venue?.photos) ? parsed.settings.venue.photos : []
         }
       }
     };
@@ -342,7 +360,7 @@
         psModel: u.category === "بلايستيشن" ? normalizePsModel(u.psModel, u.category) : ""
       }));
     }
-    merged.pendingCloudPush = Boolean(parsed.pendingCloudPush);
+    merged.pendingCloudPush = Boolean(parsed && parsed.pendingCloudPush);
     if (merged.lastClosedInvoice) {
       lastClosedInvoiceSession = merged.lastClosedInvoice;
     }
@@ -443,6 +461,7 @@
       return false;
     }
     isPushingCloud = true;
+    const myGen = syncGeneration;
     lastLocalMutationTs = Date.now();
     updateNetworkIndicator("syncing");
     const controller = new AbortController();
@@ -450,7 +469,7 @@
     try {
       const branchKey = state.activeBranchId || "br-1";
       const payload = getSharedCloudPayload();
-      lastCloudHash = JSON.stringify({
+      const candidateHash = JSON.stringify({
         editionMode: payload.editionMode,
         branches: payload.branches,
         subscription: payload.subscription,
@@ -473,18 +492,23 @@
         signal: controller.signal
       });
       if (!res.ok) throw new Error("Sync failed");
-      state.pendingCloudPush = false;
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch {}
-      updateNetworkIndicator("online");
+      if (myGen === syncGeneration) {
+        lastCloudHash = candidateHash;
+        state.pendingCloudPush = false;
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {}
+        updateNetworkIndicator("online");
+      }
       return true;
     } catch {
-      state.pendingCloudPush = true;
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch {}
-      updateNetworkIndicator("offline");
+      if (myGen === syncGeneration) {
+        state.pendingCloudPush = true;
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {}
+        updateNetworkIndicator("offline");
+      }
       return false;
     } finally {
       clearTimeout(timeoutId);
@@ -502,8 +526,9 @@
       await pushToFirebase();
       return;
     }
-    if (isPushingCloud) return;
+    if (isPushingCloud && !forceRender) return;
     if (!forceRender && Date.now() - lastLocalMutationTs < 4000) return;
+    const myGen = syncGeneration;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 5000);
     try {
@@ -513,6 +538,7 @@
       });
       if (!res.ok) return;
       const cloud = await res.json();
+      if (myGen !== syncGeneration) return;
       updateNetworkIndicator("online");
       if (!cloud || !Array.isArray(cloud.units)) {
         await pushToFirebase();
@@ -562,7 +588,9 @@
           selectedPaymentMethod: keepPay,
           activeBranchId: keepBranch
         });
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {}
         renderAll();
         if (state.activeSessionUnitId) {
           const u = state.units.find((x) => x.id === state.activeSessionUnitId);
@@ -605,6 +633,7 @@
   });
 
   setInterval(() => {
+    if (document.hidden) return;
     if (navigator.onLine && state.pendingCloudPush && !isPushingCloud) {
       pushToFirebase();
     } else {
@@ -928,7 +957,7 @@
         <div>
           <h3>🎮 ابدأ الحجز</h3>
           <div style="font-size:0.84rem;color:var(--text-muted);margin-top:2px;">
-            <strong>${unit.name}</strong> (${getUnitDisplayBadge(unit)})
+            <strong>${escapeHtml(unit.name)}</strong> (${escapeHtml(getUnitDisplayBadge(unit))})
           </div>
         </div>
         <button class="icon-btn" onclick="window.closeStartSessionModal()">✕</button>
@@ -1177,7 +1206,7 @@
       <div class="modal-header">
         <div>
           <h3>⏳ تمديد الوقت المحدد</h3>
-          <div style="font-size:0.82rem;color:var(--text-muted);">${unit.name} — المدة الحالية: ${currentFixed} دقيقة</div>
+          <div style="font-size:0.82rem;color:var(--text-muted);">${escapeHtml(unit.name)} — المدة الحالية: ${currentFixed} دقيقة</div>
         </div>
         <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
@@ -1246,11 +1275,11 @@
         <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
       <p style="margin-bottom:10px;font-size:0.88rem;">
-        نقل الجلسة من <strong>${sourceUnit.name}</strong> (المدة: ${formatClock(bd.displayElapsedSec)} — الإجمالي: <strong>${formatMoney(bd.total)} ج.م</strong>).
+        نقل الجلسة من <strong>${escapeHtml(sourceUnit.name)}</strong> (المدة: ${formatClock(bd.displayElapsedSec)} — الإجمالي: <strong>${formatMoney(bd.total)} ج.م</strong>).
       </p>
       <label style="display:block;font-weight:700;margin-bottom:6px;">اختر الجهاز / الترابيزة الجديدة:</label>
       <select id="transferTargetSelect" class="select" style="margin-bottom:14px;">
-        ${freeUnits.map((u) => `<option value="${u.id}">${u.name} (${getUnitDisplayBadge(u)})</option>`).join("")}
+        ${freeUnits.map((u) => `<option value="${u.id}">${escapeHtml(u.name)} (${escapeHtml(getUnitDisplayBadge(u))})</option>`).join("")}
       </select>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button type="button" class="btn" onclick="window.closeSubModal()">إلغاء</button>
@@ -1298,7 +1327,7 @@
 
     openSubModal(`
       <div class="modal-header">
-        <h3>تغيير الوقت — ${unit.name}</h3>
+        <h3>تغيير الوقت — ${escapeHtml(unit.name)}</h3>
         <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
       <label style="display:block;font-weight:700;margin-bottom:6px;">نوع الوقت</label>
@@ -1505,7 +1534,7 @@
     const buffetLinesHtml = Array.isArray(inv.buffetItems) && inv.buffetItems.length > 0
       ? inv.buffetItems.map((it) => `
           <div class="summary-line" style="font-size:0.84rem;color:var(--text-muted);">
-            <span>${it.qty}× ${it.name}</span>
+            <span>${Number(it.qty || 0)}× ${escapeHtml(it.name)}</span>
             <span>${formatMoney(roundMoney(roundMoney(it.price) * Number(it.qty || 0)))} ج.م</span>
           </div>
         `).join("")
@@ -1516,7 +1545,7 @@
         <div>
           <h3>🧾 الفاتورة</h3>
           <div style="font-size:0.78rem;color:var(--text-muted);">
-            ${invCfg.customEnabled && invCfg.shopName ? `${invCfg.shopName} • ` : ""}${inv.id || ""}
+            ${invCfg.customEnabled && invCfg.shopName ? `${escapeHtml(invCfg.shopName)} • ` : ""}${escapeHtml(inv.id || "")}
           </div>
         </div>
         <button type="button" class="icon-btn" onclick="window.closeLastClosedInvoiceModal()">✕</button>
@@ -1529,7 +1558,7 @@
       <div style="text-align:center;margin:6px 0 14px;">
         <div style="width:46px;height:46px;margin:0 auto 8px;border-radius:12px;background:rgba(34,197,94,0.2);border:1px solid rgba(34,197,94,0.5);display:flex;align-items:center;justify-content:center;font-size:1.4rem;">✅</div>
         <div style="font-size:1.1rem;font-weight:800;">تم إغلاق الحجز</div>
-        <div style="font-size:0.85rem;color:var(--text-muted);margin-top:2px;">${inv.unitName || ""}</div>
+        <div style="font-size:0.85rem;color:var(--text-muted);margin-top:2px;">${escapeHtml(inv.unitName || "")}</div>
       </div>
 
       <div class="invoice-summary-box">
@@ -1564,8 +1593,7 @@
 
     modal.classList.remove("hidden");
   }
-
-  function confirmPaymentAndClose(unitId) {
+    function confirmPaymentAndClose(unitId) {
     if (!canOperateActiveShift()) return;
     if (!hasPerm("can_end_session")) {
       showToast("غير مسموح للكاشير بإنهاء الجلسات");
@@ -1698,7 +1726,7 @@
                         `
                         : ""
                     }
-                    <span style="font-size:0.8rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${item.name}</span>
+                    <span style="font-size:0.8rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.name)}</span>
                   </div>
                   <div style="font-size:0.8rem;font-weight:800;white-space:nowrap;color:var(--text-muted);font-variant-numeric:tabular-nums;">
                     ${qty} × ${formatMoney(unitPrice)} ج.م
@@ -1761,7 +1789,7 @@
       <div class="modal-header">
         <div>
           <div style="font-size:0.8rem;color:var(--text-muted);">الفاتورة</div>
-          <h2 style="font-size:1.2rem;">${unit.name}</h2>
+          <h2 style="font-size:1.2rem;">${escapeHtml(unit.name)}</h2>
           <div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
             <span>بدأ ${formatTimeOnly(s.startedAt)}</span>
             ${bd.isFixed ? `<span class="hourglass-badge" id="modalHourglassBadge">⏳ ${bd.remainingMinutesCeil} د</span>` : ""}
@@ -1897,7 +1925,7 @@
                       `
                       : ""
                   }
-                  <span style="font-size:0.8rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${item.name}</span>
+                  <span style="font-size:0.8rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.name)}</span>
                 </div>
                 <strong style="font-size:0.8rem;white-space:nowrap;color:var(--text-muted);font-variant-numeric:tabular-nums;">${Number(item.qty || 0)} × ${formatMoney(item.price)} ج.م</strong>
               </div>
@@ -1911,7 +1939,7 @@
         <div>
           <h3>الفاتورة الحالية</h3>
           <div style="font-size:0.82rem;color:var(--text-muted);">
-            ${invCfg.customEnabled ? `<strong>${invCfg.shopName}</strong> • ` : ""}${unit.name} • بدأ ${formatTimeOnly(s.startedAt)}
+            ${invCfg.customEnabled ? `<strong>${escapeHtml(invCfg.shopName)}</strong> • ` : ""}${escapeHtml(unit.name)} • بدأ ${formatTimeOnly(s.startedAt)}
           </div>
         </div>
         <button type="button" class="icon-btn" onclick="window.closeCurrentInvoiceModal()">✕</button>
@@ -1920,7 +1948,7 @@
       <div class="invoice-summary-box">
         <div style="font-weight:800;color:#c4b5fd;margin-bottom:6px;">تفاصيل اللعب</div>
         <div class="summary-line">
-          <span>${unit.name} — ${s.mode === "multi" ? "👥👥" : "👥"} (${formatMinutesHuman(bd.billableSec)})</span>
+          <span>${escapeHtml(unit.name)} — ${s.mode === "multi" ? "👥👥" : "👥"} (${formatMinutesHuman(bd.billableSec)})</span>
           <strong>${formatMoney(bd.timeCost)} ج.م</strong>
         </div>
         ${
@@ -1949,7 +1977,7 @@
 
       ${
         invCfg.customEnabled && invCfg.invoiceFooterNote
-          ? `<div style="text-align:center;font-size:0.82rem;color:var(--text-muted);margin-bottom:10px;">${invCfg.invoiceFooterNote}</div>`
+          ? `<div style="text-align:center;font-size:0.82rem;color:var(--text-muted);margin-bottom:10px;">${escapeHtml(invCfg.invoiceFooterNote)}</div>`
           : ""
       }
 
@@ -1977,7 +2005,7 @@
         grid.style.display = "block";
         grid.innerHTML = `
           <div class="buffet-box" style="padding:18px;text-align:center;margin:8px 0;">
-            <div style="font-size:1.15rem;font-weight:800;margin-bottom:4px;">${prod.name}</div>
+            <div style="font-size:1.15rem;font-weight:800;margin-bottom:4px;">${escapeHtml(prod.name)}</div>
             <div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:14px;">${formatMoney(prod.price)} ج.م × الكمية</div>
 
             <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:14px;">
@@ -2060,7 +2088,7 @@
         const addedQty = inSession ? Number(inSession.qty || 0) : 0;
         return `
           <div class="catalog-card ${isOut ? "sold-out" : ""}" data-pick-prod-id="${item.id}" role="button" tabindex="0">
-            <div style="font-weight:800;">${item.name}</div>
+            <div style="font-weight:800;">${escapeHtml(item.name)}</div>
             <div style="color:#c4b5fd;font-weight:700;margin-top:4px;">${formatMoney(item.price)} ج.م</div>
             ${
               isOut
@@ -2110,7 +2138,7 @@
     box.innerHTML = `
       <div class="modal-header">
         <div>
-          <h3>أضف بوفيه — ${unit.name}</h3>
+          <h3>أضف بوفيه — ${escapeHtml(unit.name)}</h3>
           <div style="font-size:0.78rem;color:var(--text-muted);">اضغط على الصنف لتحديد الكمية وإضافته إلى الفاتورة</div>
         </div>
         <button type="button" class="icon-btn" onclick="window.closeAddBuffetModal()">✕</button>
@@ -2125,7 +2153,7 @@
           .join("")}
       </div>
 
-      <input id="buffetSearchInput" class="input" placeholder="ابحث عن منتج..." value="${state.buffetSearchQuery || ""}" />
+      <input id="buffetSearchInput" class="input" placeholder="ابحث عن منتج..." value="${escapeHtml(state.buffetSearchQuery || "")}" />
 
       <div class="catalog-grid" id="addBuffetCatalogGrid"></div>
     `;
@@ -2192,7 +2220,7 @@
       box.innerHTML = `
         <div class="modal-header">
           <div>
-            <h3>الطلب بالكود (QR) — ${unit ? unit.name : ""}</h3>
+            <h3>الطلب بالكود (QR) — ${unit ? escapeHtml(unit.name) : ""}</h3>
             <div style="font-size:0.8rem;color:var(--text-muted);">يمسح العميل الكود ويطلب من مكانه، ثم يوافق الموظف على الطلب</div>
           </div>
           <button type="button" class="icon-btn" onclick="window.closeQrModal()">✕</button>
@@ -2200,7 +2228,7 @@
 
         <label style="display:block;font-weight:700;margin-bottom:6px;">اختر صنفاً ليطلبه العميل:</label>
         <select id="qrProdSelect" class="select" style="margin-bottom:10px;">
-          ${availableProducts.map((p) => `<option value="${p.id}">${p.name} — ${formatMoney(p.price)} ج.م (متاح ${p.stock})</option>`).join("")}
+          ${availableProducts.map((p) => `<option value="${p.id}">${escapeHtml(p.name)} — ${formatMoney(p.price)} ج.م (متاح ${p.stock})</option>`).join("")}
         </select>
 
         <label style="display:block;font-weight:700;margin-bottom:6px;">الكمية</label>
@@ -2247,7 +2275,7 @@
                   (o) => `
                   <div class="buffet-item-row">
                     <div>
-                      <strong>${o.unitName}</strong>: ${o.prodName} × ${o.qty} (${formatMoney(roundMoney(roundMoney(o.price) * Number(o.qty || 0)))} ج.م)
+                      <strong>${escapeHtml(o.unitName)}</strong>: ${escapeHtml(o.prodName)} × ${o.qty} (${formatMoney(roundMoney(roundMoney(o.price) * Number(o.qty || 0)))} ج.م)
                     </div>
                     <div style="display:flex;gap:6px;">
                       <button type="button" class="btn btn-success" onclick="window.approveQrOrder('${o.id}')">موافقة</button>
@@ -2326,14 +2354,14 @@
       <label style="display:block;font-weight:700;margin-bottom:6px;">الفرع</label>
       <select id="loginBranchSelect" class="select" style="margin-bottom:10px;">
         ${allowedBranches
-          .map((b) => `<option value="${b.id}" ${b.id === state.activeBranchId ? "selected" : ""}>${b.name}</option>`)
+          .map((b) => `<option value="${b.id}" ${b.id === state.activeBranchId ? "selected" : ""}>${escapeHtml(b.name)}</option>`)
           .join("")}
       </select>
 
       ${branchSwitchOnly ? "" : `
         <label style="display:block;font-weight:700;margin-bottom:6px;">المستخدم / الموظف</label>
         <select id="loginEmpSelect" class="select" style="margin-bottom:10px;">
-          ${emps.map((e) => `<option value="${e.id}" ${e.id === state.currentEmployeeId ? "selected" : ""}>${e.name} (${e.role === "owner" ? "مالك" : "كاشير"})</option>`).join("")}
+          ${emps.map((e) => `<option value="${e.id}" ${e.id === state.currentEmployeeId ? "selected" : ""}>${escapeHtml(e.name)} (${e.role === "owner" ? "مالك" : "كاشير"})</option>`).join("")}
         </select>
 
         <label style="display:block;font-weight:700;margin-bottom:6px;">الرقم السري (PIN)</label>
@@ -2361,15 +2389,21 @@
         state.isLoggedIn = true;
       }
 
+      const branchChanged = state.activeBranchId !== selectedBranch;
       state.activeBranchId = selectedBranch;
       if (!isOwner() && state.activeMainTab === "settings") {
         state.activeMainTab = "home";
       }
       saveLocalAuth();
-      lastCloudHash = "";
+      if (branchChanged) {
+        syncGeneration += 1;
+        lastCloudHash = "";
+      }
       closeLoginModal();
-      pullFromFirebase(true);
       renderAll();
+      if (branchChanged) {
+        pullFromFirebase(true);
+      }
       showToast(branchSwitchOnly ? "تم التبديل إلى الفرع بنجاح" : "تم تسجيل الدخول بنجاح");
     };
 
@@ -2429,14 +2463,14 @@
         return `
           <div class="unit-card ${isBusy ? "busy" : ""} ${bd.isExpired ? "expired-alert" : ""} ${u.maintenance ? "maintenance-card" : ""}">
             <div class="unit-top">
-              <span class="unit-cat-pill">${badgeText}</span>
+              <span class="unit-cat-pill">${escapeHtml(badgeText)}</span>
               <div style="display:flex;align-items:center;gap:5px;">
                 ${isBusy && bd.isFixed ? `<span class="hourglass-badge live-card-hourglass" data-unit-id="${u.id}" title="الوقت المتبقي">⏳ ${bd.remainingMinutesCeil} د</span>` : ""}
                 <span class="status-dot-indicator ${isBusy ? "busy" : ""}"></span>
               </div>
             </div>
 
-            <div class="unit-name">${u.name}</div>
+            <div class="unit-name">${escapeHtml(u.name)}</div>
 
             ${isBusy && u.session.isPrepaid ? `<div><span class="prepaid-badge">✅ مدفوع مقدماً</span></div>` : ""}
 
@@ -2494,7 +2528,7 @@
       </div>
 
       <div class="section-header-line">
-        <span>${state.activeUnitFilter} (${filteredUnits.length})</span>
+        <span>${escapeHtml(state.activeUnitFilter)} (${filteredUnits.length})</span>
       </div>
 
       <div class="units-grid">${cardsHtml}</div>
@@ -2534,12 +2568,12 @@
           return `
             <div class="manage-unit-card">
               <div class="unit-top">
-                <span class="unit-cat-pill">${badgeText}</span>
+                <span class="unit-cat-pill">${escapeHtml(badgeText)}</span>
                 <span style="font-size:0.75rem;font-weight:800;color:${u.maintenance ? "#fbbf24" : (isBusy ? "#4ade80" : "#94a3b8")};">
                   ${u.maintenance ? "🔧 صيانة" : (isBusy ? "🟢 مشغول" : "متاح")}
                 </span>
               </div>
-              <div class="unit-name">${u.name}</div>
+              <div class="unit-name">${escapeHtml(u.name)}</div>
               <div style="font-size:0.78rem;color:var(--text-muted);">
                 👥 <strong style="color:#60a5fa;">${formatMoney(u.singleRate)} ج.م/س</strong> •
                 👥👥 <strong style="color:#60a5fa;">${formatMoney(u.multiRate)} ج.م/س</strong>
@@ -2566,13 +2600,13 @@
 
     openSubModal(`
       <div class="modal-header">
-        <h3>${existing ? `تعديل — ${existing.name}` : "إضافة عنصر جديد"}</h3>
+        <h3>${existing ? `تعديل — ${escapeHtml(existing.name)}` : "إضافة عنصر جديد"}</h3>
         <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px;">
         <div>
           <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;">الاسم</label>
-          <input id="editUnitName" class="input" placeholder="مثال: جهاز 4 أو غرفة VIP 2" value="${existing ? existing.name : ""}" />
+          <input id="editUnitName" class="input" placeholder="مثال: جهاز 4 أو غرفة VIP 2" value="${existing ? escapeHtml(existing.name) : ""}" />
         </div>
         <div>
           <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;">القسم</label>
@@ -2705,7 +2739,7 @@
     const lowStockItems = state.buffetCatalog.filter((p) => Number(p.stock) <= 5);
     const lowStockBanner =
       lowStockItems.length > 0
-        ? `<div class="low-stock-banner">⚠️ مخزون منخفض / نافذ: ${lowStockItems.map((i) => i.name).join(" ، ")}</div>`
+        ? `<div class="low-stock-banner">⚠️ مخزون منخفض / نافذ: ${lowStockItems.map((i) => escapeHtml(i.name)).join(" ، ")}</div>`
         : "";
 
     const cats = ["الكل", "مشروبات", "وجبات", "أخرى"];
@@ -2740,13 +2774,13 @@
             return `
               <div class="buffet-prod-card">
                 <div class="unit-top">
-                  <span class="unit-cat-pill">${p.category}</span>
+                  <span class="unit-cat-pill">${escapeHtml(p.category)}</span>
                   <div style="display:flex;align-items:center;gap:6px;">
                     ${isOut ? `<span class="sold-out-badge">نفذ</span>` : ""}
                     ${canStock ? `<button type="button" class="mini-btn" style="color:#fca5a5;border-color:rgba(239,68,68,0.45);" onclick="window.deleteBuffetCatalogItem('${p.id}')" title="حذف المنتج">🗑️</button>` : ""}
                   </div>
                 </div>
-                <div class="unit-name">${p.name}</div>
+                <div class="unit-name">${escapeHtml(p.name)}</div>
                 <div style="font-size:1.05rem;font-weight:800;color:#fff;">${formatMoney(p.price)} ج.م</div>
                 <div style="font-size:0.8rem;color:${isOut ? "#fca5a5" : "#4ade80"};font-weight:700;">
                   ${p.stock} قطعة
@@ -2802,7 +2836,8 @@
       };
     }
   }
-    function openStockAdjustModal(prodId) {
+
+  function openStockAdjustModal(prodId) {
     if (!hasPerm("can_manage_stock")) return;
     const prod = state.buffetCatalog.find((p) => p.id === prodId);
     if (!prod) return;
@@ -2810,7 +2845,7 @@
     openSubModal(`
       <div class="modal-header">
         <div>
-          <h3>📦 تعديل المخزون — ${prod.name}</h3>
+          <h3>📦 تعديل المخزون — ${escapeHtml(prod.name)}</h3>
           <div style="font-size:0.8rem;color:var(--text-muted);">المخزون الحالي: <strong>${prod.stock} قطعة</strong></div>
         </div>
         <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
@@ -2900,7 +2935,7 @@
           <div class="panel" style="border-color:rgba(34,197,94,0.5);text-align:center;padding:22px 16px;">
             <div style="color:#4ade80;font-weight:800;font-size:1.05rem;margin-bottom:6px;">● شيفت مفتوح</div>
             <div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:16px;">
-              المسؤول: <strong>${active.openedByName || "الكاشير"}</strong> • فُتح ${formatTimeOnly(active.openedAt)}
+              المسؤول: <strong>${escapeHtml(active.openedByName || "الكاشير")}</strong> • فُتح ${formatTimeOnly(active.openedAt)}
             </div>
             <button type="button" class="btn btn-danger ${canClose ? "" : "btn-disabled"}" style="padding:10px 22px;" onclick="window.closeCurrentShift()">🔒 إغلاق الشيفت</button>
           </div>
@@ -2912,7 +2947,7 @@
               <div>
                 <span style="color:#4ade80;">● شيفت مفتوح</span>
                 <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">
-                  المسؤول: <strong>${active.openedByName || "المالك"}</strong> • فُتح ${formatTimeOnly(active.openedAt)}
+                  المسؤول: <strong>${escapeHtml(active.openedByName || "المالك")}</strong> • فُتح ${formatTimeOnly(active.openedAt)}
                 </div>
               </div>
               <button type="button" class="btn btn-danger ${canClose ? "" : "btn-disabled"}" onclick="window.closeCurrentShift()">🔒 إغلاق الشيفت</button>
@@ -2926,7 +2961,7 @@
                 <div style="font-size:0.8rem;font-weight:800;color:var(--text-muted);margin-bottom:6px;">فواتير الشيفت الحالي:</div>
                 ${invoices.map(inv => `
                   <div class="buffet-item-row" style="font-size:0.8rem;">
-                    <span>${inv.unitName} (${formatTimeOnly(inv.closedAt)})</span>
+                    <span>${escapeHtml(inv.unitName)} (${formatTimeOnly(inv.closedAt)})</span>
                     <strong>${hideTotal ? "••••" : `${formatMoney(inv.total)} ج.م`}</strong>
                   </div>
                 `).join("")}
@@ -2950,7 +2985,7 @@
       : matchingShifts.map((sh) => `
           <div class="buffet-box" style="margin-bottom:8px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong>${sh.id} • ${sh.openedByName || "المالك"}</strong>
+              <strong>${escapeHtml(sh.id)} • ${escapeHtml(sh.openedByName || "المالك")}</strong>
               <strong style="color:#4ade80;">${hideTotal ? "••••" : `${formatMoney(sh.total)} ج.م`}</strong>
             </div>
             <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px;">
@@ -2967,7 +3002,7 @@
       <div class="panel">
         <div class="panel-title"><span>سجل جميع الشيفتات</span></div>
         <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;">
-          <input id="shiftHistoryDateInput" type="date" class="input" value="${filterDate}" />
+          <input id="shiftHistoryDateInput" type="date" class="input" value="${escapeHtml(filterDate)}" />
           <button type="button" class="btn" onclick="window.setShiftDateFilter(new Date().toISOString().slice(0,10))">اليوم</button>
         </div>
         ${historyHtml}
@@ -3047,8 +3082,7 @@
       isClosingShift = false;
     }
   }
-
-  function getAllHistoricalInvoices() {
+    function getAllHistoricalInvoices() {
     const activeInvs = (state.activeShift && state.activeShift.closedInvoices) ? state.activeShift.closedInvoices : [];
     const unshifted = Array.isArray(state.unshiftedInvoices) ? state.unshiftedInvoices : [];
     const pastInvs = (state.closedShiftsHistory || []).flatMap((sh) => sh.invoices || []);
@@ -3057,6 +3091,21 @@
       if (inv && inv.id) map.set(inv.id, inv);
     });
     return Array.from(map.values()).sort((a, b) => Number(b.closedAt || 0) - Number(a.closedAt || 0));
+  }
+
+  function parseRangeBoundary(val, isEnd = false) {
+    if (!val) return NaN;
+    const str = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+      const [y, m, d] = str.split("-").map(Number);
+      return isEnd
+        ? new Date(y, m - 1, d, 23, 59, 59, 999).getTime()
+        : new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+    }
+    const parsed = new Date(str).getTime();
+    if (Number.isNaN(parsed)) return NaN;
+    if (isEnd && str.length <= 16) return parsed + 59999;
+    return parsed;
   }
 
   function renderReportsView(container) {
@@ -3070,10 +3119,11 @@
 
     let filteredInvoices = [];
     if (state.reportFilterMode === "range" && state.reportRangeStart && state.reportRangeEnd) {
-      const startTs = new Date(state.reportRangeStart).getTime();
-      const endTs = new Date(state.reportRangeEnd).getTime();
+      const startTs = parseRangeBoundary(state.reportRangeStart, false);
+      const endTs = parseRangeBoundary(state.reportRangeEnd, true);
       filteredInvoices = allInvoices.filter((inv) => {
         const t = Number(inv.closedAt || 0);
+        if (Number.isNaN(startTs) || Number.isNaN(endTs)) return true;
         return t >= startTs && t <= endTs;
       });
     } else {
@@ -3123,18 +3173,18 @@
 
       ${state.reportFilterMode === "day" ? `
         <div style="margin-bottom:12px;">
-          <input id="reportDayInput" type="date" class="input" value="${selDay}" />
+          <input id="reportDayInput" type="date" class="input" value="${escapeHtml(selDay)}" />
         </div>
       ` : `
         <div class="panel">
           <div class="grid-2">
             <div>
               <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;">من تاريخ ووقت:</label>
-              <input id="reportStartDt" type="datetime-local" class="input" value="${state.reportRangeStart || ""}" />
+              <input id="reportStartDt" type="datetime-local" class="input" value="${escapeHtml(state.reportRangeStart || "")}" />
             </div>
             <div>
               <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;">إلى تاريخ ووقت:</label>
-              <input id="reportEndDt" type="datetime-local" class="input" value="${state.reportRangeEnd || ""}" />
+              <input id="reportEndDt" type="datetime-local" class="input" value="${escapeHtml(state.reportRangeEnd || "")}" />
             </div>
           </div>
           <button type="button" class="btn btn-primary" style="width:100%;margin-top:10px;" id="applyReportRangeBtn">عرض تقرير النطاق</button>
@@ -3173,7 +3223,7 @@
               return `
                 <div style="margin-bottom:10px;">
                   <div style="display:flex;justify-content:space-between;font-size:0.86rem;">
-                    <span><strong>${src.name}</strong> (${src.count} حجز)</span>
+                    <span><strong>${escapeHtml(src.name)}</strong> (${src.count} حجز)</span>
                     <strong style="color:#60a5fa;">${formatMoney(src.amount)} ج.م</strong>
                   </div>
                   <div class="source-bar-track"><div class="source-bar-fill" style="width:${pct}%;"></div></div>
@@ -3203,7 +3253,7 @@
           ? `<div style="text-align:center;color:var(--text-muted);font-size:0.85rem;">لا توجد مبيعات بوفيه</div>`
           : topProducts.map((p, idx) => `
               <div class="buffet-item-row">
-                <div><strong>#${idx + 1} ${p.name}</strong> (${p.qty} قطعة)</div>
+                <div><strong>#${idx + 1} ${escapeHtml(p.name)}</strong> (${p.qty} قطعة)</div>
                 <strong style="color:#fbbf24;">${formatMoney(p.revenue)} ج.م</strong>
               </div>
             `).join("")}
@@ -3222,11 +3272,11 @@
           : filteredInvoices.map((inv) => `
               <div class="buffet-box" style="margin-bottom:8px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <strong>${inv.unitName} (${inv.mode === "multi" ? "👥👥" : "👥"})</strong>
+                  <strong>${escapeHtml(inv.unitName)} (${inv.mode === "multi" ? "👥👥" : "👥"})</strong>
                   <strong style="color:#4ade80;">${formatMoney(inv.total)} ج.م</strong>
                 </div>
                 <div style="font-size:0.76rem;color:var(--text-muted);margin-top:3px;">
-                  ${inv.id} • ${formatTimeOnly(inv.closedAt)} • ${inv.paymentMethod === "instapay" ? "📱 إنستاباي" : "💵 كاش"}
+                  ${escapeHtml(inv.id)} • ${formatTimeOnly(inv.closedAt)} • ${inv.paymentMethod === "instapay" ? "📱 إنستاباي" : "💵 كاش"}
                 </div>
                 <div style="font-size:0.78rem;margin-top:4px;">
                   اللعب: <strong>${formatMoney(roundMoney(Number(inv.timeCost || 0) + Number(inv.gameCost || 0)))} ج.م</strong> •
@@ -3276,10 +3326,10 @@
                       .map(
                         (log) => `
                         <tr>
-                          <td>${log.time}</td>
-                          <td>${log.role}</td>
-                          <td><strong>${log.action}</strong></td>
-                          <td>${log.details}</td>
+                          <td>${escapeHtml(log.time)}</td>
+                          <td>${escapeHtml(log.role)}</td>
+                          <td><strong>${escapeHtml(log.action)}</strong></td>
+                          <td>${escapeHtml(log.details)}</td>
                         </tr>
                       `
                       )
@@ -3291,7 +3341,8 @@
       </div>
     `;
   }
-    function renderSettingsView(container) {
+
+  function renderSettingsView(container) {
     if (!isOwner() || !hasPerm("page_settings")) {
       container.innerHTML = `<div class="panel"><h3>الإعدادات مقفولة</h3><p class="setting-desc">الإعدادات متاحة للمالك فقط.</p></div>`;
       return;
@@ -3321,16 +3372,16 @@
           <div class="grid-2" style="margin-bottom:10px;">
             <div>
               <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;">اسم المالك</label>
-              <input id="profOwnerName" class="input" value="${state.profile.ownerName || ""}" />
+              <input id="profOwnerName" class="input" value="${escapeHtml(state.profile.ownerName || "")}" />
             </div>
             <div>
               <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;">اسم النشاط</label>
-              <input id="profBizName" class="input" value="${state.profile.businessName || ""}" />
+              <input id="profBizName" class="input" value="${escapeHtml(state.profile.businessName || "")}" />
             </div>
           </div>
           <div style="margin-bottom:10px;">
             <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;">البريد الإلكتروني</label>
-            <input id="profEmail" class="input" value="${state.profile.email || ""}" />
+            <input id="profEmail" class="input" value="${escapeHtml(state.profile.email || "")}" />
           </div>
           <button type="button" class="btn btn-primary" id="saveProfileBtn">حفظ معلومات الحساب</button>
         </div>
@@ -3366,7 +3417,7 @@
               .map(
                 (br, idx) => `
                 <div class="buffet-item-row" style="gap:8px;">
-                  <input class="input branch-name-input" data-br-idx="${idx}" value="${br.name}" style="flex:1;" />
+                  <input class="input branch-name-input" data-br-idx="${idx}" value="${escapeHtml(br.name)}" style="flex:1;" />
                   <label style="display:flex;align-items:center;gap:4px;font-size:0.78rem;white-space:nowrap;">
                     <input type="checkbox" class="branch-client-chk" data-br-idx="${idx}" ${br.unlockedForClient ? "checked" : ""} />
                     متاح للعميل
@@ -3382,7 +3433,7 @@
             <label style="display:block;font-size:0.82rem;font-weight:800;margin-bottom:6px;">الفرع النشط حالياً:</label>
             <select id="activeBranchSelect" class="select">
               ${allowedBranches
-                .map((b) => `<option value="${b.id}" ${b.id === state.activeBranchId ? "selected" : ""}>${b.name}</option>`)
+                .map((b) => `<option value="${b.id}" ${b.id === state.activeBranchId ? "selected" : ""}>${escapeHtml(b.name)}</option>`)
                 .join("")}
             </select>
           </div>
@@ -3397,8 +3448,8 @@
               (emp) => `
               <div class="buffet-box" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
                 <div>
-                  <strong>${emp.name}</strong>
-                  <div style="font-size:0.78rem;color:var(--text-muted);">الدور: ${emp.role === "owner" ? "مالك" : "كاشير"} • PIN: <strong>${emp.pin}</strong></div>
+                  <strong>${escapeHtml(emp.name)}</strong>
+                  <div style="font-size:0.78rem;color:var(--text-muted);">الدور: ${emp.role === "owner" ? "مالك" : "كاشير"} • PIN: <strong>${escapeHtml(emp.pin)}</strong></div>
                 </div>
                 <div style="display:flex;gap:6px;">
                   <button type="button" class="mini-btn" onclick="window.openEditEmployeeModal('${emp.id}')">✏️ تعديل</button>
@@ -3413,7 +3464,7 @@
       `;
     } else if (subTab === "permissions") {
       const cashiers = state.employees.filter((e) => e.role !== "owner");
-      const targetEmp = cashiers[0] || state.employees[0];
+      const targetEmp = cashiers[0] || null;
       const perms = (targetEmp && targetEmp.permissions) ? targetEmp.permissions : state.settings.permissions;
 
       const permItems = [
@@ -3443,7 +3494,7 @@
 
       bodyHtml = `
         <div class="panel">
-          <div class="panel-title"><span>صلاحيات الكاشير (${targetEmp ? targetEmp.name : "الكاشير"})</span></div>
+          <div class="panel-title"><span>صلاحيات الكاشير (${targetEmp ? escapeHtml(targetEmp.name) : "الكاشير"})</span></div>
           ${permItems
             .map(
               ([key, label]) => `
@@ -3585,9 +3636,9 @@
           </div>
           <div style="margin-top:10px;">
             <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;">اسم المحل في الفاتورة</label>
-            <input id="cfgInvShopName" class="input" value="${inv.shopName || ""}" style="margin-bottom:10px;" />
+            <input id="cfgInvShopName" class="input" value="${escapeHtml(inv.shopName || "")}" style="margin-bottom:10px;" />
             <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;">رسالة أسفل الفاتورة</label>
-            <input id="cfgInvFooter" class="input" value="${inv.invoiceFooterNote || ""}" style="margin-bottom:10px;" />
+            <input id="cfgInvFooter" class="input" value="${escapeHtml(inv.invoiceFooterNote || "")}" style="margin-bottom:10px;" />
             <button type="button" class="btn btn-primary" id="saveInvoiceCfgBtn">حفظ إعدادات الفاتورة</button>
           </div>
         </div>
@@ -3661,10 +3712,10 @@
             </label>
           </div>
           <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
-            <input id="cfgVenueName" class="input" placeholder="اسم المكان" value="${v.venueName || ""}" />
-            <input id="cfgVenueAddr" class="input" placeholder="العنوان" value="${v.address || ""}" />
-            <input id="cfgVenueUrl" class="input" placeholder="رابط الموقع أو المتجر" value="${v.storeOrMapUrl || ""}" />
-            <textarea id="cfgVenueNotes" class="textarea" placeholder="ملاحظات إضافية">${v.extraNotes || ""}</textarea>
+            <input id="cfgVenueName" class="input" placeholder="اسم المكان" value="${escapeHtml(v.venueName || "")}" />
+            <input id="cfgVenueAddr" class="input" placeholder="العنوان" value="${escapeHtml(v.address || "")}" />
+            <input id="cfgVenueUrl" class="input" placeholder="رابط الموقع أو المتجر" value="${escapeHtml(v.storeOrMapUrl || "")}" />
+            <textarea id="cfgVenueNotes" class="textarea" placeholder="ملاحظات إضافية">${escapeHtml(v.extraNotes || "")}</textarea>
             <button type="button" class="btn btn-primary" id="saveVenueCfgBtn">حفظ بيانات المكان</button>
           </div>
         </div>
@@ -3735,11 +3786,15 @@
       });
 
       document.getElementById("activeBranchSelect")?.addEventListener("change", (e) => {
-        state.activeBranchId = e.target.value;
+        const nextBranch = e.target.value;
+        if (state.activeBranchId !== nextBranch) {
+          state.activeBranchId = nextBranch;
+          syncGeneration += 1;
+          lastCloudHash = "";
+        }
         saveLocalAuth();
-        lastCloudHash = "";
-        pullFromFirebase(true);
         renderAll();
+        pullFromFirebase(true);
         showToast("تم التبديل إلى الفرع المحدد");
       });
     } else if (subTab === "employees") {
@@ -3915,12 +3970,12 @@
     if (!emp) return;
     openSubModal(`
       <div class="modal-header">
-        <h3>تعديل الموظف — ${emp.name}</h3>
+        <h3>تعديل الموظف — ${escapeHtml(emp.name)}</h3>
         <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px;">
-        <input id="editEmpNameInput" class="input" value="${emp.name}" />
-        <input id="editEmpPinInput" class="input" value="${emp.pin}" placeholder="الرقم السري PIN" />
+        <input id="editEmpNameInput" class="input" value="${escapeHtml(emp.name)}" />
+        <input id="editEmpPinInput" class="input" value="${escapeHtml(emp.pin)}" placeholder="الرقم السري PIN" />
         <button type="button" class="btn btn-primary" id="saveEditEmpBtn">حفظ</button>
       </div>
     `);
@@ -4201,16 +4256,19 @@
   }
 
   function tickLiveClocks() {
+    if (document.hidden) return;
     const now = Date.now();
     if (isClientSubscriptionExpired(now) && state.activeMainTab === "home") {
       renderAll();
       return;
     }
 
+    const activeUnits = state.units.filter((u) => Boolean(u.session));
+    if (activeUnits.length === 0 && !state.activeSessionUnitId) return;
+
     let needFullRerender = false;
 
-    state.units.forEach((u) => {
-      if (!u.session) return;
+    activeUnits.forEach((u) => {
       const bd = computeSessionBreakdown(u, now);
       const sKey = u.session.sessionKey || `${u.id}_${u.session.startedAt}`;
 
@@ -4325,6 +4383,49 @@
     });
     document.getElementById("subModal")?.addEventListener("click", (e) => {
       if (e.target.id === "subModal") closeSubModal();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      const subM = document.getElementById("subModal");
+      if (subM && !subM.classList.contains("hidden")) {
+        closeSubModal();
+        return;
+      }
+      const lastInvM = document.getElementById("lastClosedInvoiceModal");
+      if (lastInvM && !lastInvM.classList.contains("hidden")) {
+        closeLastClosedInvoiceModal();
+        return;
+      }
+      const curInvM = document.getElementById("currentInvoiceModal");
+      if (curInvM && !curInvM.classList.contains("hidden")) {
+        closeCurrentInvoiceModal();
+        return;
+      }
+      const buffM = document.getElementById("addBuffetModal");
+      if (buffM && !buffM.classList.contains("hidden")) {
+        closeAddBuffetModal();
+        return;
+      }
+      const qrM = document.getElementById("qrModal");
+      if (qrM && !qrM.classList.contains("hidden")) {
+        closeQrModal();
+        return;
+      }
+      const startM = document.getElementById("startSessionModal");
+      if (startM && !startM.classList.contains("hidden")) {
+        closeStartSessionModal();
+        return;
+      }
+      const sessM = document.getElementById("sessionModal");
+      if (sessM && !sessM.classList.contains("hidden")) {
+        closeSessionModal();
+        return;
+      }
+      const logM = document.getElementById("loginModal");
+      if (logM && !logM.classList.contains("hidden") && state.isLoggedIn) {
+        closeLoginModal();
+      }
     });
   }
 
