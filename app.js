@@ -225,6 +225,7 @@
   let lastCloudHash = "";
   let isPushingCloud = false;
   let lastLocalMutationTs = 0;
+  let pendingPushTimer = null;
   const warnedTenSecSessions = new Set();
   const expiredNotifiedSessions = new Set();
   let sharedAudioCtx = null;
@@ -378,9 +379,16 @@
       updateNetworkIndicator("offline");
       return;
     }
+    if (isPushingCloud) {
+      if (pendingPushTimer) clearTimeout(pendingPushTimer);
+      pendingPushTimer = setTimeout(() => pushToFirebase(), 350);
+      return;
+    }
     isPushingCloud = true;
     lastLocalMutationTs = Date.now();
     updateNetworkIndicator("syncing");
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
     try {
       const branchKey = state.activeBranchId || "br-1";
       const payload = getSharedCloudPayload();
@@ -399,20 +407,22 @@
       const res = await fetch(`${DB_ROOT}/cnopel_sync_${branchKey}.json`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: controller.signal
       });
       if (!res.ok) throw new Error("Sync failed");
       updateNetworkIndicator("online");
     } catch {
       updateNetworkIndicator("offline");
     } finally {
+      clearTimeout(timeoutId);
       isPushingCloud = false;
     }
   }
 
   async function pullFromFirebase(forceRender = false) {
     if (!navigator.onLine || isPushingCloud) return;
-    if (!forceRender && Date.now() - lastLocalMutationTs < 2500) return;
+    if (!forceRender && Date.now() - lastLocalMutationTs < 4000) return;
     try {
       const branchKey = state.activeBranchId || "br-1";
       const res = await fetch(`${DB_ROOT}/cnopel_sync_${branchKey}.json?t=${Date.now()}`);
@@ -423,6 +433,7 @@
         await pushToFirebase();
         return;
       }
+      if (!forceRender && Date.now() - lastLocalMutationTs < 4000) return;
       const incomingHash = JSON.stringify({
         units: cloud.units,
         buffetCatalog: cloud.buffetCatalog,
@@ -474,9 +485,15 @@
 
   function saveState() {
     lastLocalMutationTs = Date.now();
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {}
     saveLocalAuth();
-    pushToFirebase();
+    if (pendingPushTimer) clearTimeout(pendingPushTimer);
+    pendingPushTimer = setTimeout(() => {
+      pendingPushTimer = null;
+      pushToFirebase();
+    }, 60);
   }
 
   window.addEventListener("online", () => {
@@ -582,7 +599,7 @@
     document.getElementById("drawerBackdrop")?.classList.add("hidden");
   }
 
-  function addAuditLog(action, details) {
+  function appendAuditEntry(action, details) {
     const emp = getCurrentEmployee();
     state.auditLogs.unshift({
       id: "log-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
@@ -593,7 +610,11 @@
       details
     });
     if (state.auditLogs.length > 250) state.auditLogs.length = 250;
-    saveState();
+  }
+
+  function addAuditLog(action, details, skipSave = false) {
+    appendAuditEntry(action, details);
+    if (!skipSave) saveState();
   }
 
   function showToast(msg) {
@@ -852,7 +873,7 @@
                 onclick="window.setStartDraftField('fixedMinutes', ${p.mins})">${p.label}</button>
             `).join("")}
           </div>
-          <input id="startCustomMinsInput" type="number" min="1" step="5" class="input"
+          <input id="startCustomMinsInput" type="number" min="1" step="1" class="input"
             value="${d.fixedMinutes}" placeholder="أو اكتب عدد الدقائق هنا..." />
           <div class="est-cost-pill" id="startEstCostLabel">
             التكلفة المحسوبة: <strong>${estCost} ج.م</strong> (${d.fixedMinutes} دقيقة)
@@ -890,7 +911,8 @@
     const minsInput = document.getElementById("startCustomMinsInput");
     if (minsInput) {
       minsInput.oninput = (e) => {
-        const val = Math.max(1, Number(e.target.value || 1));
+        const parsed = parseInt(e.target.value, 10);
+        const val = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
         pendingStartDraft.fixedMinutes = val;
         const newEst = calculateEstimatedTimeCost(unit, pendingStartDraft.mode, val);
         const lbl = document.getElementById("startEstCostLabel");
@@ -976,7 +998,7 @@
       segments: [{ mode: initialMode, at: now }]
     };
 
-    addAuditLog("بدء جلسة", `${unit.name} (${initialMode === "multi" ? "👥👥" : "👥"})${unit.session.isPrepaid ? " — مدفوع مقدماً" : ""}`);
+    addAuditLog("بدء جلسة", `${unit.name} (${initialMode === "multi" ? "👥👥" : "👥"})${unit.session.isPrepaid ? " — مدفوع مقدماً" : ""}`, true);
     saveState();
     renderAll();
     openSessionModal(unit.id);
@@ -1001,7 +1023,7 @@
     }
     unit.session.mode = newMode;
     unit.session.segments.push({ mode: newMode, at: now });
-    addAuditLog("تبديل نمط اللعب", `${unit.name} إلى ${newMode === "multi" ? "👥👥" : "👥"}`);
+    addAuditLog("تبديل نمط اللعب", `${unit.name} إلى ${newMode === "multi" ? "👥👥" : "👥"}`, true);
     saveState();
     renderAll();
     if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
@@ -1013,7 +1035,7 @@
     const unit = state.units.find((u) => u.id === unitId);
     if (!unit || !unit.session) return;
     unit.session.gameCount = Math.max(0, Number(unit.session.gameCount || 0) + delta);
-    addAuditLog("تعديل عدد الألعاب", `${unit.name} — العدد الحالي: ${unit.session.gameCount}`);
+    addAuditLog("تعديل عدد الألعاب", `${unit.name} — العدد الحالي: ${unit.session.gameCount}`, true);
     saveState();
     renderAll();
     if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
@@ -1026,41 +1048,66 @@
       return;
     }
     const unit = state.units.find((u) => u.id === unitId);
-    if (!unit || !unit.session || unit.session.timeType !== "fixed") return;
+    if (!unit || !unit.session) return;
 
-    const quickAdd = [15, 30, 45, 60];
+    if (unit.session.timeType !== "fixed") {
+      const bd = computeSessionBreakdown(unit);
+      const currentMins = Math.max(1, Math.ceil(bd.elapsedSec / 60));
+      unit.session.timeType = "fixed";
+      unit.session.fixedMinutes = currentMins;
+    }
+
+    const currentFixed = Math.max(0, Number(unit.session.fixedMinutes || 0));
+    const quickAdd = [10, 15, 30, 60];
+
     openSubModal(`
       <div class="modal-header">
         <div>
           <h3>⏳ تمديد الوقت المحدد</h3>
-          <div style="font-size:0.82rem;color:var(--text-muted);">${unit.name} — المدة الحالية: ${unit.session.fixedMinutes} دقيقة</div>
+          <div style="font-size:0.82rem;color:var(--text-muted);">${unit.name} — المدة الحالية: ${currentFixed} دقيقة</div>
         </div>
-        <button class="icon-btn" onclick="window.closeSubModal()">✕</button>
+        <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px;">
-        ${quickAdd.map(m => `<button type="button" class="dur-preset-btn" onclick="document.getElementById('extendMinsInput').value=${m}">+${m} د</button>`).join("")}
+        ${quickAdd.map(m => `<button type="button" class="dur-preset-btn" data-add-mins="${m}">+${m} د</button>`).join("")}
       </div>
-      <label style="display:block;font-weight:700;margin-bottom:6px;">أو اكتب عدد الدقائق الإضافية بالأرقام:</label>
+      <label style="display:block;font-weight:700;margin-bottom:6px;">اكتب عدد الدقائق الإضافية بالأرقام:</label>
       <input id="extendMinsInput" type="number" min="1" step="1" class="input" value="15" style="margin-bottom:12px;" />
       <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button class="btn" onclick="window.closeSubModal()">إلغاء</button>
-        <button class="btn btn-primary" id="confirmExtendTimeBtn">تأكيد التمديد</button>
+        <button type="button" class="btn" onclick="window.closeSubModal()">إلغاء</button>
+        <button type="button" class="btn btn-primary" id="confirmExtendTimeBtn">تأكيد التمديد</button>
       </div>
     `);
 
+    const minsInput = document.getElementById("extendMinsInput");
+    document.querySelectorAll("[data-add-mins]").forEach((btn) => {
+      btn.onclick = () => {
+        if (minsInput) minsInput.value = String(Number(btn.dataset.addMins));
+      };
+    });
+
     document.getElementById("confirmExtendTimeBtn").onclick = () => {
-      const addMins = Math.max(1, Number(document.getElementById("extendMinsInput").value || 0));
-      unit.session.fixedMinutes = Number(unit.session.fixedMinutes || 0) + addMins;
+      const rawVal = parseInt(minsInput ? minsInput.value : "0", 10);
+      const addMins = Number.isFinite(rawVal) && rawVal > 0 ? rawVal : 0;
+      if (addMins <= 0) {
+        showToast("يرجى إدخال عدد دقائق صحيح أكبر من صفر");
+        return;
+      }
+
+      const newTotalMins = Math.max(1, Number(unit.session.fixedMinutes || 0) + addMins);
+      unit.session.fixedMinutes = newTotalMins;
+
       if (unit.session.sessionKey) {
         warnedTenSecSessions.delete(unit.session.sessionKey);
         expiredNotifiedSessions.delete(unit.session.sessionKey);
       }
-      addAuditLog("تمديد وقت محدد", `${unit.name} (+${addMins} د -> الإجمالي ${unit.session.fixedMinutes} د)`);
+
+      addAuditLog("تمديد وقت محدد", `${unit.name} (+${addMins} د -> الإجمالي ${newTotalMins} د)`, true);
       saveState();
       closeSubModal();
       renderAll();
       if (state.activeSessionUnitId === unit.id) openSessionModal(unit.id);
-      showToast(`تم تمديد الوقت +${addMins} دقيقة (الإجمالي ${unit.session.fixedMinutes} د)`);
+      showToast(`تم تمديد الوقت +${addMins} دقيقة (الإجمالي ${newTotalMins} د)`);
     };
   }
 
@@ -1083,7 +1130,7 @@
     openSubModal(`
       <div class="modal-header">
         <h3>تأكيد نقل الحجز</h3>
-        <button class="icon-btn" onclick="window.closeSubModal()">✕</button>
+        <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
       <p style="margin-bottom:10px;font-size:0.88rem;">
         نقل الجلسة من <strong>${sourceUnit.name}</strong> (المدة: ${formatClock(bd.displayElapsedSec)} — الإجمالي: <strong>${bd.total} ج.م</strong>).
@@ -1093,8 +1140,8 @@
         ${freeUnits.map((u) => `<option value="${u.id}">${u.name} (${u.category})</option>`).join("")}
       </select>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button class="btn" onclick="window.closeSubModal()">إلغاء</button>
-        <button class="btn btn-primary" id="confirmTransferBtn">تأكيد نقل الجلسة</button>
+        <button type="button" class="btn" onclick="window.closeSubModal()">إلغاء</button>
+        <button type="button" class="btn btn-primary" id="confirmTransferBtn">تأكيد نقل الجلسة</button>
       </div>
     `);
 
@@ -1105,7 +1152,7 @@
 
       targetUnit.session = sourceUnit.session;
       sourceUnit.session = null;
-      addAuditLog("نقل حجز", `من ${sourceUnit.name} إلى ${targetUnit.name}`);
+      addAuditLog("نقل حجز", `من ${sourceUnit.name} إلى ${targetUnit.name}`, true);
       saveState();
       closeSubModal();
       renderAll();
@@ -1125,18 +1172,21 @@
     const s = unit.session;
 
     const presets = [
-      { label: "ربع (15د)", mins: 15 },
-      { label: "تلت (20د)", mins: 20 },
-      { label: "نص (30د)", mins: 30 },
-      { label: "ساعة (60د)", mins: 60 },
-      { label: "ساعة ونص (90د)", mins: 90 },
-      { label: "ساعتين (120د)", mins: 120 }
+      { label: "10 د", mins: 10 },
+      { label: "15 د", mins: 15 },
+      { label: "20 د", mins: 20 },
+      { label: "30 د", mins: 30 },
+      { label: "60 د", mins: 60 },
+      { label: "90 د", mins: 90 },
+      { label: "120 د", mins: 120 }
     ];
+
+    const initialFixed = Number(s.fixedMinutes || 60) > 0 ? Number(s.fixedMinutes) : 60;
 
     openSubModal(`
       <div class="modal-header">
         <h3>تغيير الوقت — ${unit.name}</h3>
-        <button class="icon-btn" onclick="window.closeSubModal()">✕</button>
+        <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
       <label style="display:block;font-weight:700;margin-bottom:6px;">نوع الوقت</label>
       <select id="changeTimeType" class="select" style="margin-bottom:10px;">
@@ -1145,50 +1195,73 @@
       </select>
       <div id="fixedMinutesBox" class="${s.timeType === "fixed" ? "" : "hidden"}" style="margin-bottom:12px;">
         <div class="duration-presets-grid">
-          ${presets.map(p => `<button type="button" class="dur-preset-btn" onclick="document.getElementById('changeFixedMinutes').value=${p.mins}">${p.label}</button>`).join("")}
+          ${presets.map(p => `<button type="button" class="dur-preset-btn" data-set-mins="${p.mins}">${p.label}</button>`).join("")}
         </div>
         <label style="display:block;font-weight:700;margin-bottom:6px;">المدة المحددة (دقيقة)</label>
-        <input id="changeFixedMinutes" type="number" min="1" step="5" class="input" value="${s.fixedMinutes || 60}" />
+        <input id="changeFixedMinutes" type="number" min="1" step="1" class="input" value="${initialFixed}" />
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button class="btn" onclick="window.closeSubModal()">إلغاء</button>
-        <button class="btn btn-primary" id="saveTimeChangeBtn">حفظ الوقت</button>
+        <button type="button" class="btn" onclick="window.closeSubModal()">إلغاء</button>
+        <button type="button" class="btn btn-primary" id="saveTimeChangeBtn">حفظ الوقت</button>
       </div>
     `);
 
     const sel = document.getElementById("changeTimeType");
+    const fixedInp = document.getElementById("changeFixedMinutes");
+
     sel.onchange = () => {
       document.getElementById("fixedMinutesBox").classList.toggle("hidden", sel.value !== "fixed");
     };
 
+    document.querySelectorAll("[data-set-mins]").forEach((btn) => {
+      btn.onclick = () => {
+        if (fixedInp) fixedInp.value = String(Number(btn.dataset.setMins));
+      };
+    });
+
     document.getElementById("saveTimeChangeBtn").onclick = () => {
       s.timeType = sel.value;
-      s.fixedMinutes = sel.value === "fixed" ? Math.max(1, Number(document.getElementById("changeFixedMinutes").value || 60)) : 0;
+      if (sel.value === "fixed") {
+        const rawMins = parseInt(fixedInp ? fixedInp.value : "60", 10);
+        s.fixedMinutes = Number.isFinite(rawMins) && rawMins > 0 ? rawMins : 60;
+      } else {
+        s.fixedMinutes = 0;
+      }
+
       if (s.sessionKey) {
         warnedTenSecSessions.delete(s.sessionKey);
         expiredNotifiedSessions.delete(s.sessionKey);
       }
-      addAuditLog("تغيير وقت الجلسة", `${unit.name} (${s.timeType === "fixed" ? s.fixedMinutes + " دقيقة" : "مفتوح"})`);
+
+      addAuditLog("تغيير وقت الجلسة", `${unit.name} (${s.timeType === "fixed" ? s.fixedMinutes + " دقيقة" : "مفتوح"})`, true);
       saveState();
       closeSubModal();
       renderAll();
-      openSessionModal(unit.id);
+      if (state.activeSessionUnitId === unit.id) openSessionModal(unit.id);
+      showToast(s.timeType === "fixed" ? `تم ضبط الوقت على ${s.fixedMinutes} دقيقة` : "تم تحويل الجلسة إلى وقت مفتوح");
     };
   }
 
   function addBuffetItemToSession(unitId, catalogId) {
-    if (!canOperateActiveShift()) return;
+    if (!canOperateActiveShift()) return false;
     if (!hasPerm("can_add_buffet")) {
       showToast("غير مسموح للكاشير بإضافة بوفيه");
-      return;
+      return false;
     }
     const unit = state.units.find((u) => u.id === unitId);
     const prod = state.buffetCatalog.find((p) => p.id === catalogId);
-    if (!unit || !unit.session || !prod) return;
+    if (!unit || !unit.session || !prod) {
+      showToast("تعذر تحديد الجلسة أو الصنف");
+      return false;
+    }
 
     if (Number(prod.stock) <= 0) {
       showToast(`الصنف "${prod.name}" نفذ ولا يمكن طلبه`);
-      return;
+      return false;
+    }
+
+    if (!Array.isArray(unit.session.buffetItems)) {
+      unit.session.buffetItems = [];
     }
 
     prod.stock = Math.max(0, Number(prod.stock) - 1);
@@ -1204,10 +1277,12 @@
       });
     }
 
-    addAuditLog("إضافة بوفيه", `${prod.name} إلى ${unit.name}`);
+    addAuditLog("إضافة بوفيه", `${prod.name} إلى ${unit.name}`, true);
     saveState();
     renderAll();
     if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
+    showToast(`تمت إضافة ${prod.name} إلى ${unit.name}`);
+    return true;
   }
 
   function changeSessionBuffetQty(unitId, itemId, delta) {
@@ -1237,7 +1312,7 @@
       if (item.qty <= 0) unit.session.buffetItems.splice(idx, 1);
     }
 
-    addAuditLog("تعديل كمية بوفيه", `${item.name} في ${unit.name} (${delta > 0 ? "+1" : "-1"})`);
+    addAuditLog("تعديل كمية بوفيه", `${item.name} في ${unit.name} (${delta > 0 ? "+1" : "-1"})`, true);
     saveState();
     renderAll();
     if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
@@ -1259,7 +1334,7 @@
     if (prod) prod.stock = Number(prod.stock) + Number(item.qty || 0);
     unit.session.buffetItems.splice(idx, 1);
 
-    addAuditLog("حذف صنف بوفيه", `${item.name} من ${unit.name}`);
+    addAuditLog("حذف صنف بوفيه", `${item.name} من ${unit.name}`, true);
     saveState();
     renderAll();
     if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
@@ -1315,7 +1390,8 @@
 
     addAuditLog(
       "تأكيد الدفع وإغلاق",
-      `${unit.name} — الإجمالي ${inv.total} ج.م (${inv.paymentMethod === "instapay" ? "إنستاباي" : "كاش"})`
+      `${unit.name} — الإجمالي ${inv.total} ج.م (${inv.paymentMethod === "instapay" ? "إنستاباي" : "كاش"})`,
+      true
     );
     unit.session = null;
     state.activeSessionUnitId = null;
@@ -1355,7 +1431,7 @@
       });
     }
 
-    addAuditLog("إلغاء جلسة", `${unit.name} (قيمة مقدرة ${bd.total} ج.م)`);
+    addAuditLog("إلغاء جلسة", `${unit.name} (قيمة مقدرة ${bd.total} ج.م)`, true);
     unit.session = null;
     state.activeSessionUnitId = null;
     closeSessionModal();
@@ -1386,13 +1462,13 @@
                     <div style="font-size:0.78rem;color:var(--text-muted);">${item.qty} × ${item.price} ج.م = ${lineTotal} ج.م</div>
                   </div>
                   <div style="display:flex;gap:5px;">
-                    <button class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', 1)">+</button>
+                    <button type="button" class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', 1)">+</button>
                     ${
                       item.qty > 1
-                        ? `<button class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', -1)">-</button>`
+                        ? `<button type="button" class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', -1)">-</button>`
                         : ""
                     }
-                    <button class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.removeSessionBuffetItem('${unit.id}', '${item.id}')">✕</button>
+                    <button type="button" class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.removeSessionBuffetItem('${unit.id}', '${item.id}')">✕</button>
                   </div>
                 </div>
               `;
@@ -1409,10 +1485,10 @@
             </div>
           </div>
           <div style="display:flex;gap:6px;">
-            <button class="btn btn-primary" onclick="window.addGameToSession('${unit.id}', 1)">+1 جيم</button>
+            <button type="button" class="btn btn-primary" onclick="window.addGameToSession('${unit.id}', 1)">+1 جيم</button>
             ${
               bd.gameCount > 0
-                ? `<button class="btn" onclick="window.addGameToSession('${unit.id}', -1)">-1</button>`
+                ? `<button type="button" class="btn" onclick="window.addGameToSession('${unit.id}', -1)">-1</button>`
                 : ""
             }
           </div>
@@ -1462,25 +1538,25 @@
         <div style="text-align:left;">
           <div id="liveModalClock" style="font-size:1.25rem;font-weight:800;font-variant-numeric:tabular-nums;">${formatClock(bd.displayElapsedSec)}</div>
           <span class="unit-cat-pill" style="font-size:0.9rem;">${s.mode === "multi" ? "👥👥" : "👥"}</span>
-          <button class="icon-btn" style="margin-right:6px;" onclick="window.closeSessionModal()">✕</button>
+          <button type="button" class="icon-btn" style="margin-right:6px;" onclick="window.closeSessionModal()">✕</button>
         </div>
       </div>
 
       <div class="mode-switch-bar">
-        <button class="mode-btn ${s.mode === "single" ? "active" : ""} ${hasPerm("can_switch_mode") ? "" : "btn-disabled"}"
+        <button type="button" class="mode-btn ${s.mode === "single" ? "active" : ""} ${hasPerm("can_switch_mode") ? "" : "btn-disabled"}"
           style="font-size:1.2rem;padding:10px;"
           aria-label="سنجل"
           onclick="window.switchSessionMode('${unit.id}', 'single')">👥</button>
-        <button class="mode-btn ${s.mode === "multi" ? "active" : ""} ${hasPerm("can_switch_mode") ? "" : "btn-disabled"}"
+        <button type="button" class="mode-btn ${s.mode === "multi" ? "active" : ""} ${hasPerm("can_switch_mode") ? "" : "btn-disabled"}"
           style="font-size:1.2rem;padding:10px;"
           aria-label="ملتي"
           onclick="window.switchSessionMode('${unit.id}', 'multi')">👥👥</button>
       </div>
 
       <div class="action-strip-3" style="${bd.isFixed ? "" : "grid-template-columns:1fr 1fr;"}">
-        <button class="btn ${hasPerm("can_transfer_session") ? "" : "btn-disabled"}" onclick="window.openTransferDialog('${unit.id}')">نقل الحجز</button>
-        <button class="btn ${hasPerm("can_change_time") ? "" : "btn-disabled"}" onclick="window.openChangeTimeDialog('${unit.id}')">تغيير الوقت</button>
-        ${bd.isFixed ? `<button class="btn btn-warn ${hasPerm("can_change_time") ? "" : "btn-disabled"}" onclick="window.openExtendTimeDialog('${unit.id}')">⏳ تمديد الوقت</button>` : ""}
+        <button type="button" class="btn ${hasPerm("can_transfer_session") ? "" : "btn-disabled"}" onclick="window.openTransferDialog('${unit.id}')">نقل الحجز</button>
+        <button type="button" class="btn ${hasPerm("can_change_time") ? "" : "btn-disabled"}" onclick="window.openChangeTimeDialog('${unit.id}')">تغيير الوقت</button>
+        ${bd.isFixed ? `<button type="button" class="btn btn-warn ${hasPerm("can_change_time") ? "" : "btn-disabled"}" onclick="window.openExtendTimeDialog('${unit.id}')">⏳ تمديد الوقت</button>` : ""}
       </div>
 
       ${gameBoxHtml}
@@ -1488,7 +1564,7 @@
       <div class="buffet-box">
         <div style="font-weight:800;margin-bottom:6px;">البوفيه</div>
         <div id="sessionBuffetList">${buffetRowsHtml}</div>
-        <button class="btn btn-primary ${hasPerm("can_add_buffet") ? "" : "btn-disabled"}"
+        <button type="button" class="btn btn-primary ${hasPerm("can_add_buffet") ? "" : "btn-disabled"}"
           style="width:100%;margin-top:9px;" onclick="window.openAddBuffetModal('${unit.id}')">
           + أضف بوفيه
         </button>
@@ -1513,16 +1589,16 @@
           </div>
         ` : ""}
         <div class="pay-method-grid" style="margin-top:9px;margin-bottom:0;">
-          <button class="pay-btn ${state.selectedPaymentMethod === "cash" ? "active" : ""}"
+          <button type="button" class="pay-btn ${state.selectedPaymentMethod === "cash" ? "active" : ""}"
             onclick="window.setPaymentMethod('${unit.id}', 'cash')">كاش</button>
-          <button class="pay-btn ${state.selectedPaymentMethod === "instapay" ? "active" : ""}"
+          <button type="button" class="pay-btn ${state.selectedPaymentMethod === "instapay" ? "active" : ""}"
             onclick="window.setPaymentMethod('${unit.id}', 'instapay')">إنستاباي</button>
         </div>
       </div>
 
       <div class="footer-actions-row">
-        <button class="btn btn-success" onclick="window.confirmPaymentAndClose('${unit.id}')">تأكيد الدفع وإغلاق</button>
-        <button class="btn btn-danger ${hasPerm("can_cancel_session") ? "" : "btn-disabled"}"
+        <button type="button" class="btn btn-success" onclick="window.confirmPaymentAndClose('${unit.id}')">تأكيد الدفع وإغلاق</button>
+        <button type="button" class="btn btn-danger ${hasPerm("can_cancel_session") ? "" : "btn-disabled"}"
           onclick="window.cancelSession('${unit.id}')">إلغاء</button>
       </div>
     `;
@@ -1582,8 +1658,8 @@
                 <div><strong>${item.name}</strong> × ${item.qty}</div>
                 <div style="display:flex;align-items:center;gap:6px;">
                   <strong>${item.price * item.qty} ج.م</strong>
-                  <button class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', 1);window.openCurrentInvoiceModal('${unit.id}')">+</button>
-                  <button class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', -1);window.openCurrentInvoiceModal('${unit.id}')">-</button>
+                  <button type="button" class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', 1);window.openCurrentInvoiceModal('${unit.id}')">+</button>
+                  <button type="button" class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', -1);window.openCurrentInvoiceModal('${unit.id}')">-</button>
                 </div>
               </div>
             `
@@ -1599,7 +1675,7 @@
             ${invCfg.customEnabled ? `<strong>${invCfg.shopName}</strong> • ` : ""}${unit.name} • بدأ ${formatTimeOnly(s.startedAt)}
           </div>
         </div>
-        <button class="icon-btn" onclick="window.closeCurrentInvoiceModal()">✕</button>
+        <button type="button" class="icon-btn" onclick="window.closeCurrentInvoiceModal()">✕</button>
       </div>
 
       <div class="invoice-summary-box">
@@ -1638,7 +1714,7 @@
           : ""
       }
 
-      <button class="btn btn-primary" style="width:100%;" onclick="window.closeCurrentInvoiceModal()">إغلاق</button>
+      <button type="button" class="btn btn-primary" style="width:100%;" onclick="window.closeCurrentInvoiceModal()">إغلاق</button>
     `;
 
     document.getElementById("currentInvoiceModal").classList.remove("hidden");
@@ -1648,10 +1724,63 @@
     document.getElementById("currentInvoiceModal").classList.add("hidden");
   }
 
+  function renderBuffetCatalogGrid(unitId) {
+    const grid = document.getElementById("addBuffetCatalogGrid");
+    if (!grid) return;
+
+    const unit = state.units.find((u) => u.id === unitId);
+    const sessionItems = (unit && unit.session && Array.isArray(unit.session.buffetItems)) ? unit.session.buffetItems : [];
+
+    const filtered = state.buffetCatalog.filter((item) => {
+      const matchCat = state.buffetCategoryFilter === "الكل" || item.category === state.buffetCategoryFilter;
+      const q = (state.buffetSearchQuery || "").trim().toLowerCase();
+      const matchQ = !q || item.name.toLowerCase().includes(q);
+      return matchCat && matchQ;
+    });
+
+    if (filtered.length === 0) {
+      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:16px 0;">لا توجد منتجات مطابقة</div>`;
+      return;
+    }
+
+    grid.innerHTML = filtered
+      .map((item) => {
+        const isOut = Number(item.stock) <= 0;
+        const inSession = sessionItems.find((i) => i.id === item.id);
+        const addedQty = inSession ? Number(inSession.qty || 0) : 0;
+        return `
+          <div class="catalog-card ${isOut ? "sold-out" : ""}" data-pick-prod-id="${item.id}" role="button" tabindex="0">
+            <div style="font-weight:800;">${item.name}</div>
+            <div style="color:#c4b5fd;font-weight:700;margin-top:4px;">${item.price} ج.م</div>
+            ${
+              isOut
+                ? `<span class="sold-out-badge">نفذ</span>`
+                : `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">متاح: ${item.stock}${addedQty > 0 ? ` • مضاف: ${addedQty}` : ""}</div>`
+            }
+          </div>
+        `;
+      })
+      .join("");
+
+    grid.querySelectorAll("[data-pick-prod-id]").forEach((card) => {
+      card.onclick = () => {
+        const prodId = card.dataset.pickProdId;
+        if (!prodId) return;
+        pickBuffetProduct(unitId, prodId);
+      };
+    });
+  }
+
   function openAddBuffetModal(unitId) {
     if (!canOperateActiveShift()) return;
     if (!hasPerm("can_add_buffet")) {
       showToast("غير مسموح للكاشير بإضافة بوفيه");
+      return;
+    }
+
+    const unit = state.units.find((u) => u.id === unitId);
+    if (!unit || !unit.session) {
+      showToast("لا توجد جلسة نشطة لإضافة بوفيه إليها");
       return;
     }
 
@@ -1663,57 +1792,51 @@
       أخرى: state.buffetCatalog.filter((i) => i.category === "أخرى").length
     };
 
-    const filtered = state.buffetCatalog.filter((item) => {
-      const matchCat = state.buffetCategoryFilter === "الكل" || item.category === state.buffetCategoryFilter;
-      const q = (state.buffetSearchQuery || "").trim().toLowerCase();
-      const matchQ = !q || item.name.toLowerCase().includes(q);
-      return matchCat && matchQ;
-    });
-
     const box = document.getElementById("addBuffetBox");
     box.innerHTML = `
       <div class="modal-header">
-        <h3>أضف بوفيه</h3>
-        <button class="icon-btn" onclick="window.closeAddBuffetModal()">✕</button>
+        <div>
+          <h3>أضف بوفيه — ${unit.name}</h3>
+          <div style="font-size:0.78rem;color:var(--text-muted);">اضغط على الصنف لإضافته مباشرة إلى الفاتورة</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="window.closeAddBuffetModal()">✕</button>
       </div>
 
-      <div class="filter-row">
+      <div class="filter-row" id="addBuffetFilterRow">
         ${cats
           .map((c) => {
             const label = c === "الكل" ? "الكل" : `${c} (${counts[c] || 0})`;
-            return `<button class="filter-chip ${state.buffetCategoryFilter === c ? "active" : ""}" onclick="window.setBuffetFilter('${unitId}', '${c}')">${label}</button>`;
+            return `<button type="button" class="filter-chip ${state.buffetCategoryFilter === c ? "active" : ""}" data-bcat="${c}">${label}</button>`;
           })
           .join("")}
       </div>
 
       <input id="buffetSearchInput" class="input" placeholder="ابحث عن منتج..." value="${state.buffetSearchQuery || ""}" />
 
-      <div class="catalog-grid">
-        ${filtered
-          .map((item) => {
-            const isOut = Number(item.stock) <= 0;
-            return `
-              <div class="catalog-card ${isOut ? "sold-out" : ""}" ${isOut ? "" : `onclick="window.pickBuffetProduct('${unitId}', '${item.id}')"`}>
-                <div style="font-weight:800;">${item.name}</div>
-                <div style="color:#c4b5fd;font-weight:700;margin-top:4px;">${item.price} ج.م</div>
-                ${
-                  isOut
-                    ? `<span class="sold-out-badge">نفذ</span>`
-                    : `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">متاح: ${item.stock}</div>`
-                }
-              </div>
-            `;
-          })
-          .join("")}
+      <div class="catalog-grid" id="addBuffetCatalogGrid"></div>
+
+      <div style="margin-top:12px;">
+        <button type="button" class="btn btn-primary" style="width:100%;" onclick="window.closeAddBuffetModal()">تم</button>
       </div>
     `;
+
+    box.querySelectorAll("[data-bcat]").forEach((btn) => {
+      btn.onclick = () => {
+        state.buffetCategoryFilter = btn.dataset.bcat || "الكل";
+        box.querySelectorAll("[data-bcat]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.bcat === state.buffetCategoryFilter);
+        });
+        renderBuffetCatalogGrid(unitId);
+      };
+    });
 
     const searchInput = document.getElementById("buffetSearchInput");
     searchInput.oninput = (e) => {
       state.buffetSearchQuery = e.target.value;
-      openAddBuffetModal(unitId);
+      renderBuffetCatalogGrid(unitId);
     };
 
+    renderBuffetCatalogGrid(unitId);
     document.getElementById("addBuffetModal").classList.remove("hidden");
   }
 
@@ -1723,12 +1846,14 @@
 
   function setBuffetFilter(unitId, cat) {
     state.buffetCategoryFilter = cat;
-    openAddBuffetModal(unitId);
+    renderBuffetCatalogGrid(unitId);
   }
 
   function pickBuffetProduct(unitId, prodId) {
-    addBuffetItemToSession(unitId, prodId);
-    openAddBuffetModal(unitId);
+    const added = addBuffetItemToSession(unitId, prodId);
+    if (added) {
+      renderBuffetCatalogGrid(unitId);
+    }
   }
 
   function openQrModal(unitId = null) {
@@ -1748,7 +1873,7 @@
             <h3>الطلب بالكود (QR) — ${unit ? unit.name : ""}</h3>
             <div style="font-size:0.8rem;color:var(--text-muted);">يمسح العميل الكود ويطلب من مكانه، ثم يوافق الموظف على الطلب</div>
           </div>
-          <button class="icon-btn" onclick="window.closeQrModal()">✕</button>
+          <button type="button" class="icon-btn" onclick="window.closeQrModal()">✕</button>
         </div>
 
         <label style="display:block;font-weight:700;margin-bottom:6px;">اختر صنفاً ليطلبه العميل:</label>
@@ -1759,7 +1884,7 @@
         <label style="display:block;font-weight:700;margin-bottom:6px;">الكمية</label>
         <input id="qrQtyInput" type="number" min="1" max="20" class="input" value="1" style="margin-bottom:12px;" />
 
-        <button class="btn btn-primary" style="width:100%;" id="submitCustomerQrBtn">إرسال طلب العميل عبر QR</button>
+        <button type="button" class="btn btn-primary" style="width:100%;" id="submitCustomerQrBtn">إرسال طلب العميل عبر QR</button>
       `;
 
       document.getElementById("submitCustomerQrBtn").onclick = () => {
@@ -1790,7 +1915,7 @@
       box.innerHTML = `
         <div class="modal-header">
           <h3>طلبات الكود (QR) الواردة</h3>
-          <button class="icon-btn" onclick="window.closeQrModal()">✕</button>
+          <button type="button" class="icon-btn" onclick="window.closeQrModal()">✕</button>
         </div>
         ${
           pending.length === 0
@@ -1803,8 +1928,8 @@
                       <strong>${o.unitName}</strong>: ${o.prodName} × ${o.qty} (${o.price * o.qty} ج.م)
                     </div>
                     <div style="display:flex;gap:6px;">
-                      <button class="btn btn-success" onclick="window.approveQrOrder('${o.id}')">موافقة</button>
-                      <button class="btn btn-danger" onclick="window.rejectQrOrder('${o.id}')">رفض</button>
+                      <button type="button" class="btn btn-success" onclick="window.approveQrOrder('${o.id}')">موافقة</button>
+                      <button type="button" class="btn btn-danger" onclick="window.rejectQrOrder('${o.id}')">رفض</button>
                     </div>
                   </div>
                 `
@@ -1842,7 +1967,7 @@
     }
 
     order.status = "approved";
-    addAuditLog("موافقة طلب QR", `${order.unitName} — ${order.prodName} × ${order.qty}`);
+    addAuditLog("موافقة طلب QR", `${order.unitName} — ${order.prodName} × ${order.qty}`, true);
     saveState();
     renderAll();
     openQrModal();
@@ -1852,7 +1977,7 @@
     const order = state.qrOrders.find((o) => o.id === orderId);
     if (!order) return;
     order.status = "rejected";
-    addAuditLog("رفض طلب QR", `${order.unitName} — ${order.prodName}`);
+    addAuditLog("رفض طلب QR", `${order.unitName} — ${order.prodName}`, true);
     saveState();
     renderAll();
     openQrModal();
@@ -1875,7 +2000,7 @@
             ${branchSwitchOnly ? "تبديل الفرع النشط" : "تسجيل الدخول واختيار الفرع"}
           </div>
         </div>
-        ${forceLock ? "" : `<button class="icon-btn" onclick="window.closeLoginModal()">✕</button>`}
+        ${forceLock ? "" : `<button type="button" class="icon-btn" onclick="window.closeLoginModal()">✕</button>`}
       </div>
 
       <label style="display:block;font-weight:700;margin-bottom:6px;">الفرع</label>
@@ -1895,7 +2020,7 @@
         <input id="loginPinInput" type="password" class="input" placeholder="••••" style="margin-bottom:14px;" />
       `}
 
-      <button class="btn btn-primary" style="width:100%;" id="submitLoginBtn">
+      <button type="button" class="btn btn-primary" style="width:100%;" id="submitLoginBtn">
         ${branchSwitchOnly ? "فتح الفرع" : "دخول"}
       </button>
     `;
@@ -1955,7 +2080,7 @@
           </p>
           ${
             isOwner()
-              ? `<button class="btn btn-success" style="margin-top:12px;" onclick="window.renewClientSubscription()">تجديد الاشتراك الآن</button>`
+              ? `<button type="button" class="btn btn-success" style="margin-top:12px;" onclick="window.renewClientSubscription()">تجديد الاشتراك الآن</button>`
               : ""
           }
         </div>
@@ -2009,10 +2134,10 @@
             <div class="unit-actions">
               ${
                 u.maintenance
-                  ? `<button class="btn btn-warn btn-disabled" style="flex:1;">🔧 صيانة</button>`
+                  ? `<button type="button" class="btn btn-warn btn-disabled" style="flex:1;">🔧 صيانة</button>`
                   : isBusy
-                    ? `<button class="start-gradient-btn" onclick="window.openSessionModal('${u.id}')">الفاتورة ◀</button>`
-                    : `<button class="start-gradient-btn ${hasPerm("can_start_session") ? "" : "btn-disabled"}" onclick="window.openStartSessionModal('${u.id}')">ابدأ الحجز ▶</button>`
+                    ? `<button type="button" class="start-gradient-btn" onclick="window.openSessionModal('${u.id}')">الفاتورة ◀</button>`
+                    : `<button type="button" class="start-gradient-btn ${hasPerm("can_start_session") ? "" : "btn-disabled"}" onclick="window.openStartSessionModal('${u.id}')">ابدأ الحجز ▶</button>`
               }
             </div>
           </div>
@@ -2024,7 +2149,7 @@
       ${reqShift && !state.activeShift ? `
         <div class="alert-banner" style="background:rgba(239,68,68,0.18);border-color:rgba(239,68,68,0.5);">
           <span>⛔ نظام الشيفتات مفعّل — افتح شيفت أولاً لبدء العمل</span>
-          <button class="btn btn-primary" onclick="window.navigateMainTab('shifts')">فتح الشيفت</button>
+          <button type="button" class="btn btn-primary" onclick="window.navigateMainTab('shifts')">فتح الشيفت</button>
         </div>
       ` : ""}
 
@@ -2035,7 +2160,7 @@
               cat === "الكل"
                 ? state.units.length
                 : state.units.filter((u) => u.category === cat).length;
-            return `<button class="filter-chip ${state.activeUnitFilter === cat ? "active" : ""}"
+            return `<button type="button" class="filter-chip ${state.activeUnitFilter === cat ? "active" : ""}"
               onclick="window.setUnitFilter('${cat}')">${cat} (${count})</button>`;
           })
           .join("")}
@@ -2078,7 +2203,7 @@
           <strong style="font-size:1.1rem;">${cfg.title}</strong>
           <div style="font-size:0.78rem;color:var(--text-muted);">${list.length} مسجل</div>
         </div>
-        ${canEdit ? `<button class="btn btn-primary" onclick="window.openUnitEditorModal(null, '${cfg.defaultCat}')">${cfg.addLabel}</button>` : ""}
+        ${canEdit ? `<button type="button" class="btn btn-primary" onclick="window.openUnitEditorModal(null, '${cfg.defaultCat}')">${cfg.addLabel}</button>` : ""}
       </div>
 
       <div class="units-grid">
@@ -2099,9 +2224,9 @@
               </div>
               ${canEdit ? `
                 <div class="manage-actions-bar">
-                  <button class="mini-btn" onclick="window.openUnitEditorModal('${u.id}', '${u.category}')">✏️ تعديل</button>
-                  <button class="mini-btn" onclick="window.toggleUnitMaintenance('${u.id}')" title="صيانة">🔧</button>
-                  <button class="mini-btn" style="color:#fca5a5;" onclick="window.deleteUnitItem('${u.id}')" title="مسح">🗑️</button>
+                  <button type="button" class="mini-btn" onclick="window.openUnitEditorModal('${u.id}', '${u.category}')">✏️ تعديل</button>
+                  <button type="button" class="mini-btn" onclick="window.toggleUnitMaintenance('${u.id}')" title="صيانة">🔧</button>
+                  <button type="button" class="mini-btn" style="color:#fca5a5;" onclick="window.deleteUnitItem('${u.id}')" title="مسح">🗑️</button>
                 </div>
               ` : ""}
             </div>
@@ -2118,7 +2243,7 @@
     openSubModal(`
       <div class="modal-header">
         <h3>${existing ? `تعديل — ${existing.name}` : "إضافة عنصر جديد"}</h3>
-        <button class="icon-btn" onclick="window.closeSubModal()">✕</button>
+        <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px;">
         <div>
@@ -2141,7 +2266,7 @@
             <input id="editUnitMulti" type="number" min="0" class="input" value="${existing ? existing.multiRate : 20}" />
           </div>
         </div>
-        <button class="btn btn-primary" id="saveUnitEditorBtn">حفظ التعديلات</button>
+        <button type="button" class="btn btn-primary" id="saveUnitEditorBtn">حفظ التعديلات</button>
       </div>
     `);
 
@@ -2160,7 +2285,7 @@
         existing.category = category;
         existing.singleRate = singleRate;
         existing.multiRate = multiRate;
-        addAuditLog("تعديل جهاز/مكان", `${name} (👥 ${singleRate} / 👥👥 ${multiRate})`);
+        addAuditLog("تعديل جهاز/مكان", `${name} (👥 ${singleRate} / 👥👥 ${multiRate})`, true);
       } else {
         state.units.push({
           id: "u-" + Date.now(),
@@ -2172,7 +2297,7 @@
           maintenance: false,
           session: null
         });
-        addAuditLog("إضافة جهاز/مكان", `${name} (${category})`);
+        addAuditLog("إضافة جهاز/مكان", `${name} (${category})`, true);
       }
 
       saveState();
@@ -2190,7 +2315,7 @@
       return;
     }
     unit.maintenance = !unit.maintenance;
-    addAuditLog("حالة الصيانة", `${unit.name}: ${unit.maintenance ? "صيانة" : "متاح"}`);
+    addAuditLog("حالة الصيانة", `${unit.name}: ${unit.maintenance ? "صيانة" : "متاح"}`, true);
     saveState();
     renderAll();
     showToast(unit.maintenance ? `تم وضع ${unit.name} في الصيانة` : `${unit.name} متاح الآن`);
@@ -2205,7 +2330,7 @@
       return;
     }
     state.units.splice(idx, 1);
-    addAuditLog("حذف جهاز/مكان", unit.name);
+    addAuditLog("حذف جهاز/مكان", unit.name, true);
     saveState();
     renderAll();
     showToast(`تم حذف ${unit.name}`);
@@ -2237,13 +2362,13 @@
           <strong style="font-size:1.1rem;">المنتجات</strong>
           <div style="font-size:0.78rem;color:var(--text-muted);">${state.buffetCatalog.length} منتج مسجل</div>
         </div>
-        ${canStock ? `<button class="btn btn-primary" id="btnAddNewCatalogItem">+ إضافة منتج</button>` : ""}
+        ${canStock ? `<button type="button" class="btn btn-primary" id="btnAddNewCatalogItem">+ إضافة منتج</button>` : ""}
       </div>
 
       <div class="filter-row">
         ${cats
           .map(
-            (c) => `<button class="filter-chip ${state.buffetCategoryFilter === c ? "active" : ""}"
+            (c) => `<button type="button" class="filter-chip ${state.buffetCategoryFilter === c ? "active" : ""}"
               onclick="window.setBuffetViewFilter('${c}')">${c}</button>`
           )
           .join("")}
@@ -2267,7 +2392,7 @@
                 ${
                   canStock
                     ? `<div style="margin-top:auto;">
-                        <button class="mini-btn" style="width:100%;" onclick="window.openStockAdjustModal('${p.id}')">📦 تعديل المخزون</button>
+                        <button type="button" class="mini-btn" style="width:100%;" onclick="window.openStockAdjustModal('${p.id}')">📦 تعديل المخزون</button>
                       </div>`
                     : ""
                 }
@@ -2284,7 +2409,7 @@
         openSubModal(`
           <div class="modal-header">
             <h3>إضافة صنف بوفيه</h3>
-            <button class="icon-btn" onclick="window.closeSubModal()">✕</button>
+            <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
           </div>
           <div style="display:flex;flex-direction:column;gap:10px;">
             <input id="newProdName" class="input" placeholder="اسم الصنف" />
@@ -2295,7 +2420,7 @@
             </select>
             <input id="newProdPrice" type="number" min="0" class="input" placeholder="السعر (ج.م)" />
             <input id="newProdStock" type="number" min="0" class="input" placeholder="الكمية في المخزون" />
-            <button class="btn btn-primary" id="saveNewProdBtn">حفظ الصنف</button>
+            <button type="button" class="btn btn-primary" id="saveNewProdBtn">حفظ الصنف</button>
           </div>
         `);
 
@@ -2307,7 +2432,7 @@
           if (!name) return;
 
           state.buffetCatalog.push({ id: "b-" + Date.now(), name, category, price, stock });
-          addAuditLog("إضافة صنف بوفيه", `${name} — ${price} ج.م (مخزون ${stock})`);
+          addAuditLog("إضافة صنف بوفيه", `${name} — ${price} ج.م (مخزون ${stock})`, true);
           saveState();
           closeSubModal();
           renderAll();
@@ -2327,7 +2452,7 @@
           <h3>📦 تعديل المخزون — ${prod.name}</h3>
           <div style="font-size:0.8rem;color:var(--text-muted);">المخزون الحالي: <strong>${prod.stock} قطعة</strong></div>
         </div>
-        <button class="icon-btn" onclick="window.closeSubModal()">✕</button>
+        <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px;">
         <div>
@@ -2335,14 +2460,14 @@
           <input id="customStockDeltaInput" type="number" min="1" class="input" placeholder="اكتب الرقم هنا..." value="1" />
         </div>
         <div class="grid-2">
-          <button class="btn btn-success" id="btnApplyAddStock">+ إضافة للمخزون</button>
-          <button class="btn btn-danger" id="btnApplySubStock">- خصم من المخزون</button>
+          <button type="button" class="btn btn-success" id="btnApplyAddStock">+ إضافة للمخزون</button>
+          <button type="button" class="btn btn-danger" id="btnApplySubStock">- خصم من المخزون</button>
         </div>
         <div style="border-top:1px solid var(--border-subtle);padding-top:10px;">
           <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.82rem;">تعديل السعر (ج.م):</label>
           <div style="display:flex;gap:8px;">
             <input id="editProdPriceInput" type="number" min="0" class="input" value="${prod.price}" />
-            <button class="btn btn-primary" id="btnSaveProdPrice">حفظ السعر</button>
+            <button type="button" class="btn btn-primary" id="btnSaveProdPrice">حفظ السعر</button>
           </div>
         </div>
       </div>
@@ -2352,7 +2477,7 @@
       const raw = Math.abs(Number(document.getElementById("customStockDeltaInput").value || 0));
       if (raw <= 0) return;
       prod.stock = Number(prod.stock || 0) + raw;
-      addAuditLog("إضافة مخزون بوفيه", `${prod.name} (+${raw} -> ${prod.stock})`);
+      addAuditLog("إضافة مخزون بوفيه", `${prod.name} (+${raw} -> ${prod.stock})`, true);
       saveState();
       closeSubModal();
       renderAll();
@@ -2363,7 +2488,7 @@
       const raw = Math.abs(Number(document.getElementById("customStockDeltaInput").value || 0));
       if (raw <= 0) return;
       prod.stock = Math.max(0, Number(prod.stock || 0) - raw);
-      addAuditLog("خصم مخزون بوفيه", `${prod.name} (-${raw} -> ${prod.stock})`);
+      addAuditLog("خصم مخزون بوفيه", `${prod.name} (-${raw} -> ${prod.stock})`, true);
       saveState();
       closeSubModal();
       renderAll();
@@ -2372,7 +2497,7 @@
 
     document.getElementById("btnSaveProdPrice").onclick = () => {
       prod.price = Math.max(0, Number(document.getElementById("editProdPriceInput").value || 0));
-      addAuditLog("تعديل سعر بوفيه", `${prod.name} -> ${prod.price} ج.م`);
+      addAuditLog("تعديل سعر بوفيه", `${prod.name} -> ${prod.price} ج.م`, true);
       saveState();
       closeSubModal();
       renderAll();
@@ -2398,7 +2523,7 @@
           <div style="font-size:2.2rem;margin-bottom:6px;">🕒</div>
           <h3 style="margin-bottom:4px;">لا يوجد شيفت مفتوح</h3>
           <div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:14px;">افتح شيفت لتتبع إيرادات الجلسات</div>
-          <button class="start-gradient-btn" style="padding:11px 24px;" onclick="window.openNewShift()">▶ بدء الشيفت</button>
+          <button type="button" class="start-gradient-btn" style="padding:11px 24px;" onclick="window.openNewShift()">▶ بدء الشيفت</button>
         </div>
       `;
     } else {
@@ -2418,7 +2543,7 @@
                 المسؤول: <strong>${active.openedByName || "المالك"}</strong> • فُتح ${formatTimeOnly(active.openedAt)}
               </div>
             </div>
-            <button class="btn btn-danger ${canClose ? "" : "btn-disabled"}" onclick="window.closeCurrentShift()">🔒 إغلاق الشيفت</button>
+            <button type="button" class="btn btn-danger ${canClose ? "" : "btn-disabled"}" onclick="window.closeCurrentShift()">🔒 إغلاق الشيفت</button>
           </div>
           <div class="summary-line"><span>🧾 عدد الحجوزات</span><strong>${invoices.length}</strong></div>
           <div class="summary-line"><span>💵 كاش</span><strong>${hideTotal ? "••••" : `${cashSum} ج.م`}</strong></div>
@@ -2465,7 +2590,7 @@
         <div class="panel-title"><span>سجل جميع الشيفتات</span></div>
         <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;">
           <input id="shiftHistoryDateInput" type="date" class="input" value="${filterDate}" />
-          <button class="btn" onclick="window.setShiftDateFilter(new Date().toISOString().slice(0,10))">اليوم</button>
+          <button type="button" class="btn" onclick="window.setShiftDateFilter(new Date().toISOString().slice(0,10))">اليوم</button>
         </div>
         ${historyHtml}
       </div>
@@ -2493,14 +2618,15 @@
       closedInvoices: [],
       cancelledSessions: []
     };
-    addAuditLog("بدء شيفت جديد", `بواسطة ${state.activeShift.openedByName}`);
+    addAuditLog("بدء شيفت جديد", `بواسطة ${state.activeShift.openedByName}`, true);
     saveState();
     renderAll();
     showToast("تم فتح الشيفت بنجاح");
   }
 
+  let isClosingShift = false;
   function closeCurrentShift() {
-    if (!state.activeShift) return;
+    if (isClosingShift || !state.activeShift) return;
     const reqShift = Boolean(state.settings.shiftConfig && state.settings.shiftConfig.requireShiftEnabled);
     if (reqShift) {
       if (state.activeShift.openedByEmpId && state.activeShift.openedByEmpId !== state.currentEmployeeId) {
@@ -2512,30 +2638,36 @@
       return;
     }
 
-    const invoices = state.activeShift.closedInvoices || [];
-    const cashSum = invoices.filter((i) => i.paymentMethod === "cash").reduce((s, i) => s + Number(i.total || 0), 0);
-    const instapaySum = invoices.filter((i) => i.paymentMethod === "instapay").reduce((s, i) => s + Number(i.total || 0), 0);
-    const total = cashSum + instapaySum;
-    const closedAt = Date.now();
+    isClosingShift = true;
+    try {
+      const shiftSnapshot = state.activeShift;
+      const invoices = Array.isArray(shiftSnapshot.closedInvoices) ? shiftSnapshot.closedInvoices : [];
+      const cashSum = invoices.filter((i) => i.paymentMethod === "cash").reduce((s, i) => s + Number(i.total || 0), 0);
+      const instapaySum = invoices.filter((i) => i.paymentMethod === "instapay").reduce((s, i) => s + Number(i.total || 0), 0);
+      const total = cashSum + instapaySum;
+      const closedAt = Date.now();
 
-    state.closedShiftsHistory.unshift({
-      id: state.activeShift.id || ("SHF-" + closedAt.toString().slice(-5)),
-      dateIso: new Date(state.activeShift.openedAt).toISOString().slice(0, 10),
-      openedAt: state.activeShift.openedAt,
-      closedAt,
-      openedByName: state.activeShift.openedByName || "المالك",
-      invoicesCount: invoices.length,
-      cashSum,
-      instapaySum,
-      total,
-      invoices: structuredClone(invoices)
-    });
+      state.closedShiftsHistory.unshift({
+        id: shiftSnapshot.id || ("SHF-" + closedAt.toString().slice(-5)),
+        dateIso: new Date(shiftSnapshot.openedAt || closedAt).toISOString().slice(0, 10),
+        openedAt: shiftSnapshot.openedAt || closedAt,
+        closedAt,
+        openedByName: shiftSnapshot.openedByName || "المالك",
+        invoicesCount: invoices.length,
+        cashSum,
+        instapaySum,
+        total,
+        invoices: invoices.map((inv) => ({ ...inv }))
+      });
 
-    addAuditLog("إغلاق شيفت", `عدد الحجوزات: ${invoices.length} — الإجمالي: ${total} ج.م`);
-    state.activeShift = null;
-    saveState();
-    renderAll();
-    showToast("تم إغلاق الشيفت وحفظه في السجل");
+      appendAuditEntry("إغلاق شيفت", `عدد الحجوزات: ${invoices.length} — الإجمالي: ${total} ج.م`);
+      state.activeShift = null;
+      renderAll();
+      showToast("تم إغلاق الشيفت وحفظه في السجل");
+      saveState();
+    } finally {
+      isClosingShift = false;
+    }
   }
 
   function getAllHistoricalInvoices() {
@@ -2607,8 +2739,8 @@
 
     container.innerHTML = `
       <div class="mode-switch-bar">
-        <button class="mode-btn ${state.reportFilterMode === "day" ? "active" : ""}" onclick="window.setReportMode('day')">اليوم</button>
-        <button class="mode-btn ${state.reportFilterMode === "range" ? "active" : ""}" onclick="window.setReportMode('range')">نطاق مخصص 📅</button>
+        <button type="button" class="mode-btn ${state.reportFilterMode === "day" ? "active" : ""}" onclick="window.setReportMode('day')">اليوم</button>
+        <button type="button" class="mode-btn ${state.reportFilterMode === "range" ? "active" : ""}" onclick="window.setReportMode('range')">نطاق مخصص 📅</button>
       </div>
 
       ${state.reportFilterMode === "day" ? `
@@ -2627,7 +2759,7 @@
               <input id="reportEndDt" type="datetime-local" class="input" value="${state.reportRangeEnd || ""}" />
             </div>
           </div>
-          <button class="btn btn-primary" style="width:100%;margin-top:10px;" id="applyReportRangeBtn">عرض تقرير النطاق</button>
+          <button type="button" class="btn btn-primary" style="width:100%;margin-top:10px;" id="applyReportRangeBtn">عرض تقرير النطاق</button>
         </div>
       `}
 
@@ -2687,7 +2819,7 @@
       <div class="panel">
         <div class="panel-title">
           <span>أكثر منتجات البوفيه مبيعاً</span>
-          <button class="mini-btn" onclick="window.navigateMainTab('buffet')">🛒 بيع بوفيه</button>
+          <button type="button" class="mini-btn" onclick="window.navigateMainTab('buffet')">🛒 بيع بوفيه</button>
         </div>
         ${topProducts.length === 0
           ? `<div style="text-align:center;color:var(--text-muted);font-size:0.85rem;">لا توجد مبيعات بوفيه</div>`
@@ -2789,7 +2921,7 @@
       state.subscription.billingCycle === "calendar_month"
         ? getEndOfCurrentMonthTimestamp(now)
         : addThirtyDaysTimestamp(now);
-    addAuditLog("تجديد اشتراك العميل", `حتى ${new Date(state.subscription.expiresAt).toLocaleDateString("ar-EG")}`);
+    addAuditLog("تجديد اشتراك العميل", `حتى ${new Date(state.subscription.expiresAt).toLocaleDateString("ar-EG")}`, true);
     saveState();
     renderAll();
     showToast("تم تجديد الاشتراك بنجاح");
@@ -2867,7 +2999,7 @@
               <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;color:var(--text-muted);">النشاط التجاري</label>
               <input id="profBusinessName" class="input" value="${prof.businessName || ""}" />
             </div>
-            <button class="start-gradient-btn" style="width:100%;padding:12px;margin-top:4px;" id="saveProfileBtn">حفظ التغييرات</button>
+            <button type="button" class="start-gradient-btn" style="width:100%;padding:12px;margin-top:4px;" id="saveProfileBtn">حفظ التغييرات</button>
           </div>
         </div>
       `;
@@ -2877,7 +3009,7 @@
         <div class="panel">
           <div class="panel-title">
             <span>👥 الموظفون</span>
-            <button class="btn btn-primary" onclick="window.openEmployeeEditorModal(null)">+ موظف جديد</button>
+            <button type="button" class="btn btn-primary" onclick="window.openEmployeeEditorModal(null)">+ موظف جديد</button>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;">
             ${emps.map(e => `
@@ -2889,8 +3021,8 @@
                   </div>
                 </div>
                 <div style="display:flex;gap:6px;">
-                  <button class="mini-btn" onclick="window.openEmployeeEditorModal('${e.id}')">✏️ تعديل</button>
-                  ${e.id !== "emp-owner" ? `<button class="mini-btn" style="color:#fca5a5;" onclick="window.deleteEmployeeItem('${e.id}')">🗑️</button>` : ""}
+                  <button type="button" class="mini-btn" onclick="window.openEmployeeEditorModal('${e.id}')">✏️ تعديل</button>
+                  ${e.id !== "emp-owner" ? `<button type="button" class="mini-btn" style="color:#fca5a5;" onclick="window.deleteEmployeeItem('${e.id}')">🗑️</button>` : ""}
                 </div>
               </div>
             `).join("")}
@@ -2933,7 +3065,7 @@
             `).join("")}
           </div>
 
-          <button class="start-gradient-btn" style="width:100%;padding:12px;" id="savePermissionsBtn">حفظ الصلاحيات</button>
+          <button type="button" class="start-gradient-btn" style="width:100%;padding:12px;" id="savePermissionsBtn">حفظ الصلاحيات</button>
         </div>
       `;
     } else if (state.activeSettingsTab === "shift_security") {
@@ -2978,7 +3110,7 @@
             </label>
           </div>
 
-          <button class="start-gradient-btn" style="width:100%;padding:12px;margin-top:8px;" id="saveShiftSecurityBtn">💾 حفظ الإعدادات</button>
+          <button type="button" class="start-gradient-btn" style="width:100%;padding:12px;margin-top:8px;" id="saveShiftSecurityBtn">💾 حفظ الإعدادات</button>
         </div>
       `;
     } else if (state.activeSettingsTab === "billing") {
@@ -3036,7 +3168,7 @@
               <span class="slider"></span>
             </label>
           </div>
-          <button class="start-gradient-btn" style="width:100%;padding:12px;margin-top:8px;" id="saveBillingBtn">💾 حفظ الإعدادات</button>
+          <button type="button" class="start-gradient-btn" style="width:100%;padding:12px;margin-top:8px;" id="saveBillingBtn">💾 حفظ الإعدادات</button>
         </div>
       `;
     } else if (state.activeSettingsTab === "branches_sub") {
@@ -3096,7 +3228,7 @@
             </div>
           </div>
 
-          <button class="btn btn-primary" style="width:100%;margin-top:12px;" id="saveBranchesSubBtn">حفظ الفروع والاشتراك</button>
+          <button type="button" class="btn btn-primary" style="width:100%;margin-top:12px;" id="saveBranchesSubBtn">حفظ الفروع والاشتراك</button>
         </div>
       `;
     } else if (state.activeSettingsTab === "appearance") {
@@ -3154,7 +3286,7 @@
 
           <input id="cfgWallpaperFile" type="file" accept="image/*" class="input" style="margin-top:8px;" />
           <div class="grid-2" style="margin-top:12px;">
-            <button class="btn btn-primary" id="saveAppearanceBtn">حفظ الألوان والخلفية</button>
+            <button type="button" class="btn btn-primary" id="saveAppearanceBtn">حفظ الألوان والخلفية</button>
             <button type="button" class="btn btn-danger" id="btnRemoveWallpaper">حذف الخلفية</button>
           </div>
         </div>
@@ -3173,7 +3305,7 @@
               <span class="slider"></span>
             </label>
           </div>
-          <button class="btn btn-primary" style="width:100%;margin-top:8px;" id="saveQrBtn">حفظ التغييرات</button>
+          <button type="button" class="btn btn-primary" style="width:100%;margin-top:8px;" id="saveQrBtn">حفظ التغييرات</button>
         </div>
       `;
     } else if (state.activeSettingsTab === "invoice") {
@@ -3201,7 +3333,7 @@
               <input id="cfgInvNote" class="input" value="${inv.invoiceFooterNote || ""}" />
             </div>
           </div>
-          <button class="btn btn-primary" style="width:100%;margin-top:12px;" id="saveInvoiceBtn">حفظ التغييرات</button>
+          <button type="button" class="btn btn-primary" style="width:100%;margin-top:12px;" id="saveInvoiceBtn">حفظ التغييرات</button>
         </div>
       `;
     } else if (state.activeSettingsTab === "venue") {
@@ -3272,7 +3404,7 @@
             </div>
           ` : `<div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:10px;">لم يتم إضافة صور للمكان بعد</div>`}
 
-          <button class="start-gradient-btn" style="width:100%;padding:12px;" id="saveVenueBtn">💾 حفظ بيانات وصور المكان</button>
+          <button type="button" class="start-gradient-btn" style="width:100%;padding:12px;" id="saveVenueBtn">💾 حفظ بيانات وصور المكان</button>
         </div>
       `;
     }
@@ -3281,7 +3413,7 @@
       <div class="settings-tabs" id="settingsTabsBar">
         ${tabs
           .map(
-            (t) => `<button class="filter-chip ${state.activeSettingsTab === t.id ? "active" : ""}" data-stab="${t.id}"
+            (t) => `<button type="button" class="filter-chip ${state.activeSettingsTab === t.id ? "active" : ""}" data-stab="${t.id}"
               onclick="window.setSettingsTab('${t.id}')">${t.label}</button>`
           )
           .join("")}
@@ -3304,7 +3436,7 @@
       }
       const ownerEmp = state.employees.find((e) => e.id === "emp-owner");
       if (ownerEmp) ownerEmp.name = state.profile.ownerName;
-      addAuditLog("تحديث الملف الشخصي", state.profile.ownerName);
+      addAuditLog("تحديث الملف الشخصي", state.profile.ownerName, true);
       saveState();
       renderAll();
       showToast("تم حفظ بيانات الملف الشخصي");
@@ -3319,7 +3451,7 @@
           emp.permissions = { ...state.settings.permissions };
         }
       });
-      addAuditLog("تحديث صلاحيات الكاشير", "تم حفظ الصلاحيات بواسطة المالك");
+      addAuditLog("تحديث صلاحيات الكاشير", "تم حفظ الصلاحيات بواسطة المالك", true);
       saveState();
       renderAll();
       showToast("تم حفظ صلاحيات الكاشير");
@@ -3329,7 +3461,7 @@
       state.settings.shiftConfig.requireShiftEnabled = document.getElementById("cfgRequireShift").checked;
       state.settings.shiftConfig.hideShiftTotalFromCashier = document.getElementById("cfgHideShiftTotal").checked;
       state.settings.shiftConfig.hideShiftInvoicesFromCashier = document.getElementById("cfgHideShiftInvoices").checked;
-      addAuditLog("تحديث إدارة الشيفتات", state.settings.shiftConfig.requireShiftEnabled ? "الشيفت إلزامي" : "الشيفت اختياري");
+      addAuditLog("تحديث إدارة الشيفتات", state.settings.shiftConfig.requireShiftEnabled ? "الشيفت إلزامي" : "الشيفت اختياري", true);
       saveState();
       renderAll();
       showToast("تم حفظ إعدادات الشيفتات");
@@ -3367,7 +3499,7 @@
         state.activeBranchId = allowed[0].id;
       }
 
-      addAuditLog("تحديث الفروع والاشتراك", mode === "owner_system" ? "نسخة المالك" : "نسخة عميل");
+      addAuditLog("تحديث الفروع والاشتراك", mode === "owner_system" ? "نسخة المالك" : "نسخة عميل", true);
       saveState();
       renderAll();
       showToast("تم حفظ الفروع والاشتراك");
@@ -3419,7 +3551,7 @@
       const file = fileInput && fileInput.files && fileInput.files[0];
 
       const finalizeSave = () => {
-        addAuditLog("تحديث الألوان والخلفية", "تم حفظ المظهر الجديد");
+        addAuditLog("تحديث الألوان والخلفية", "تم حفظ المظهر الجديد", true);
         saveState();
         renderAll();
         showToast("تم حفظ الألوان والخلفية وتطبيقها فوراً");
@@ -3459,7 +3591,7 @@
       state.settings.billing.allowDiscount = document.getElementById("cfgAllowDiscount").checked;
       state.settings.billing.prepaidEnabled = document.getElementById("cfgPrepaidEnabled").checked;
       state.settings.billing.gamePricingEnabled = document.getElementById("cfgGamePricing").checked;
-      addAuditLog("تحديث إعدادات الحسابات", "تم حفظ إعدادات الحسابات");
+      addAuditLog("تحديث إعدادات الحسابات", "تم حفظ إعدادات الحسابات", true);
       saveState();
       renderAll();
       showToast("تم حفظ إعدادات الحسابات");
@@ -3467,7 +3599,7 @@
 
     document.getElementById("saveQrBtn")?.addEventListener("click", () => {
       state.settings.qr.enabled = document.getElementById("cfgQrEnabled").checked;
-      addAuditLog("تحديث إعداد QR", state.settings.qr.enabled ? "تم التفعيل" : "تم الإيقاف");
+      addAuditLog("تحديث إعداد QR", state.settings.qr.enabled ? "تم التفعيل" : "تم الإيقاف", true);
       saveState();
       renderAll();
       showToast("تم حفظ إعداد QR");
@@ -3477,7 +3609,7 @@
       state.settings.invoice.customEnabled = document.getElementById("cfgInvCustom").checked;
       state.settings.invoice.shopName = document.getElementById("cfgShopName").value.trim() || "Ozil PS 2";
       state.settings.invoice.invoiceFooterNote = document.getElementById("cfgInvNote").value.trim();
-      addAuditLog("تحديث تخصيص الفاتورة", state.settings.invoice.shopName);
+      addAuditLog("تحديث تخصيص الفاتورة", state.settings.invoice.shopName, true);
       saveState();
       renderAll();
       showToast("تم حفظ بيانات الفاتورة");
@@ -3497,7 +3629,7 @@
       const files = photoInput && photoInput.files ? Array.from(photoInput.files) : [];
 
       const finishVenueSave = () => {
-        addAuditLog("تحديث بيانات المكان", state.settings.venue.venueName || "تم الحفظ");
+        addAuditLog("تحديث بيانات المكان", state.settings.venue.venueName || "تم الحفظ", true);
         saveState();
         renderAll();
         showToast("تم حفظ بيانات وصور المكان");
@@ -3550,7 +3682,7 @@
     openSubModal(`
       <div class="modal-header">
         <h3>${existing ? `تعديل موظف — ${existing.name}` : "إضافة موظف جديد"}</h3>
-        <button class="icon-btn" onclick="window.closeSubModal()">✕</button>
+        <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px;">
         <div>
@@ -3568,7 +3700,7 @@
           <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;">الرقم السري للدخول (PIN)</label>
           <input id="empEditPin" class="input" placeholder="مثال: 1122" value="${existing ? existing.pin : ""}" />
         </div>
-        <button class="btn btn-primary" id="saveEmpEditorBtn">حفظ الموظف</button>
+        <button type="button" class="btn btn-primary" id="saveEmpEditorBtn">حفظ الموظف</button>
       </div>
     `);
 
@@ -3584,7 +3716,7 @@
         existing.name = name;
         existing.pin = pin;
         existing.role = role;
-        addAuditLog("تعديل موظف", name);
+        addAuditLog("تعديل موظف", name, true);
       } else {
         state.employees.push({
           id: "emp-" + Date.now(),
@@ -3593,7 +3725,7 @@
           pin,
           permissions: { ...state.settings.permissions }
         });
-        addAuditLog("إضافة موظف جديد", name);
+        addAuditLog("إضافة موظف جديد", name, true);
       }
       saveState();
       closeSubModal();
@@ -3608,7 +3740,7 @@
     if (idx === -1) return;
     const removed = state.employees[idx];
     state.employees.splice(idx, 1);
-    addAuditLog("حذف موظف", removed.name);
+    addAuditLog("حذف موظف", removed.name, true);
     saveState();
     renderAll();
     showToast(`تم حذف ${removed.name}`);
@@ -3697,8 +3829,8 @@
             <div class="alert-banner">
               <span>⏳ انتهى الوقت المحدد على <strong>${u.name}</strong></span>
               <div style="display:flex;gap:6px;">
-                <button class="btn btn-warn" onclick="window.openExtendTimeDialog('${u.id}')">+ تمديد</button>
-                <button class="btn btn-primary" onclick="window.openSessionModal('${u.id}')">الفاتورة</button>
+                <button type="button" class="btn btn-warn" onclick="window.openExtendTimeDialog('${u.id}')">+ تمديد</button>
+                <button type="button" class="btn btn-primary" onclick="window.openSessionModal('${u.id}')">الفاتورة</button>
               </div>
             </div>
           `
