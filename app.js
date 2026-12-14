@@ -225,6 +225,35 @@
   let lastCloudHash = "";
   let isPushingCloud = false;
   let lastLocalMutationTs = 0;
+  const warnedTenSecSessions = new Set();
+  let sharedAudioCtx = null;
+
+  function playTenSecLoudAlert() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+      if (sharedAudioCtx.state === "suspended") sharedAudioCtx.resume();
+
+      const now = sharedAudioCtx.currentTime;
+      const notes = [1046.5, 1318.5, 1046.5, 1567.98];
+      notes.forEach((freq, idx) => {
+        const osc = sharedAudioCtx.createOscillator();
+        const gain = sharedAudioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+
+        gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.55, now + idx * 0.14 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.13);
+
+        osc.connect(gain);
+        gain.connect(sharedAudioCtx.destination);
+        osc.start(now + idx * 0.14);
+        osc.stop(now + idx * 0.14 + 0.135);
+      });
+    } catch {}
+  }
 
   function mergeLoadedState(parsed) {
     return {
@@ -369,7 +398,7 @@
 
   async function pullFromFirebase(forceRender = false) {
     if (!navigator.onLine || isPushingCloud) return;
-    if (!forceRender && Date.now() - lastLocalMutationTs < 1500) return;
+    if (!forceRender && Date.now() - lastLocalMutationTs < 2500) return;
     try {
       const branchKey = state.activeBranchId || "br-1";
       const res = await fetch(`${DB_ROOT}/cnopel_sync_${branchKey}.json?t=${Date.now()}`);
@@ -430,6 +459,7 @@
   }
 
   function saveState() {
+    lastLocalMutationTs = Date.now();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     saveLocalAuth();
     pushToFirebase();
@@ -602,7 +632,7 @@
     const s = unit.session;
     if (!s) {
       return {
-        elapsedSec: 0, billableSec: 0, isFixed: false, fixedSec: 0, isExpired: false,
+        elapsedSec: 0, billableSec: 0, isFixed: false, fixedSec: 0, remainingFixedSec: null, isExpired: false,
         timeCost: 0, gameCount: 0, gameCost: 0, buffetCost: 0, discount: 0,
         prepaidAmount: 0, subtotal: 0, total: 0, remainingDue: 0
       };
@@ -611,6 +641,7 @@
     const rawElapsedSec = Math.max(0, (nowTs - s.startedAt) / 1000);
     const isFixed = s.timeType === "fixed" && Number(s.fixedMinutes || 0) > 0;
     const fixedSec = isFixed ? Number(s.fixedMinutes) * 60 : 0;
+    const remainingFixedSec = isFixed ? Math.max(0, fixedSec - rawElapsedSec) : null;
     const isExpired = isFixed && rawElapsedSec >= fixedSec;
 
     let billableTotalSec = rawElapsedSec;
@@ -655,7 +686,7 @@
     const remainingDue = Math.max(0, total - prepaidAmount);
 
     return {
-      elapsedSec: rawElapsedSec, billableSec: billableTotalSec, isFixed, fixedSec, isExpired,
+      elapsedSec: rawElapsedSec, billableSec: billableTotalSec, isFixed, fixedSec, remainingFixedSec, isExpired,
       timeCost, gameCount, gameCost, buffetCost, discount, prepaidAmount,
       subtotal, total, remainingDue
     };
@@ -883,12 +914,16 @@
     if (!unit || unit.session) return;
 
     const now = Date.now();
+    const sessionKey = `${unit.id}_${now}`;
+    warnedTenSecSessions.delete(sessionKey);
+
     const initialMode = options.mode === "multi" ? "multi" : "single";
     const timeType = options.timeType || "open";
     const fixedMinutes = Number(options.fixedMinutes || 0);
     const initialGames = Number(options.initialGames || 0);
 
     unit.session = {
+      sessionKey,
       startedAt: now,
       mode: initialMode,
       timeType,
@@ -978,6 +1013,7 @@
     document.getElementById("confirmExtendTimeBtn").onclick = () => {
       const addMins = Math.max(1, Number(document.getElementById("extendMinsInput").value || 0));
       unit.session.fixedMinutes = Number(unit.session.fixedMinutes || 0) + addMins;
+      if (unit.session.sessionKey) warnedTenSecSessions.delete(unit.session.sessionKey);
       addAuditLog("تمديد وقت محدد", `${unit.name} (+${addMins} د -> الإجمالي ${unit.session.fixedMinutes} د)`);
       saveState();
       closeSubModal();
@@ -1087,6 +1123,7 @@
     document.getElementById("saveTimeChangeBtn").onclick = () => {
       s.timeType = sel.value;
       s.fixedMinutes = sel.value === "fixed" ? Math.max(1, Number(document.getElementById("changeFixedMinutes").value || 60)) : 0;
+      if (s.sessionKey) warnedTenSecSessions.delete(s.sessionKey);
       addAuditLog("تغيير وقت الجلسة", `${unit.name} (${s.timeType === "fixed" ? s.fixedMinutes + " دقيقة" : "مفتوح"})`);
       saveState();
       closeSubModal();
@@ -1191,7 +1228,14 @@
       return;
     }
     const unit = state.units.find((u) => u.id === unitId);
-    if (!unit || !unit.session) return;
+    if (!unit || !unit.session) {
+      closeSessionModal();
+      return;
+    }
+
+    if (unit.session.sessionKey) {
+      warnedTenSecSessions.delete(unit.session.sessionKey);
+    }
 
     const bd = computeSessionBreakdown(unit);
     const closedAt = Date.now();
@@ -1217,8 +1261,10 @@
     };
 
     if (state.activeShift) {
+      if (!Array.isArray(state.activeShift.closedInvoices)) state.activeShift.closedInvoices = [];
       state.activeShift.closedInvoices.unshift(inv);
     } else {
+      if (!Array.isArray(state.unshiftedInvoices)) state.unshiftedInvoices = [];
       state.unshiftedInvoices.unshift(inv);
     }
 
@@ -1228,8 +1274,8 @@
     );
     unit.session = null;
     state.activeSessionUnitId = null;
-    saveState();
     closeSessionModal();
+    saveState();
     renderAll();
     showToast(`تم تحصيل ${inv.remainingDue} ج.م وإغلاق ${unit.name}`);
   }
@@ -1243,6 +1289,10 @@
     const unit = state.units.find((u) => u.id === unitId);
     if (!unit || !unit.session) return;
 
+    if (unit.session.sessionKey) {
+      warnedTenSecSessions.delete(unit.session.sessionKey);
+    }
+
     (unit.session.buffetItems || []).forEach((item) => {
       const prod = state.buffetCatalog.find((p) => p.id === item.id);
       if (prod) prod.stock = Number(prod.stock) + Number(item.qty || 0);
@@ -1250,6 +1300,7 @@
 
     const bd = computeSessionBreakdown(unit);
     if (state.activeShift) {
+      if (!Array.isArray(state.activeShift.cancelledSessions)) state.activeShift.cancelledSessions = [];
       state.activeShift.cancelledSessions.unshift({
         id: "CNL-" + Date.now().toString().slice(-6),
         unitName: unit.name,
@@ -1261,8 +1312,8 @@
     addAuditLog("إلغاء جلسة", `${unit.name} (قيمة مقدرة ${bd.total} ج.م)`);
     unit.session = null;
     state.activeSessionUnitId = null;
-    saveState();
     closeSessionModal();
+    saveState();
     renderAll();
     showToast(`تم إلغاء جلسة ${unit.name}`);
   }
@@ -2010,8 +2061,8 @@
               </div>
               <div class="unit-name">${u.name}</div>
               <div style="font-size:0.78rem;color:var(--text-muted);">
-                سنجل: <strong style="color:#60a5fa;">${u.singleRate} ج.م/س</strong> •
-                ملتي: <strong style="color:#60a5fa;">${u.multiRate} ج.م/س</strong>
+                👤 <strong style="color:#60a5fa;">${u.singleRate} ج.م/س</strong> •
+                👥 <strong style="color:#60a5fa;">${u.multiRate} ج.م/س</strong>
               </div>
               ${canEdit ? `
                 <div class="manage-actions-bar">
@@ -3648,6 +3699,21 @@
     state.units.forEach((u) => {
       if (!u.session) return;
       const bd = computeSessionBreakdown(u, now);
+
+      if (
+        bd.isFixed &&
+        typeof bd.remainingFixedSec === "number" &&
+        bd.remainingFixedSec <= 10 &&
+        bd.remainingFixedSec > 0
+      ) {
+        const key = u.session.sessionKey || `${u.id}_${u.session.startedAt}_${u.session.fixedMinutes}`;
+        if (!warnedTenSecSessions.has(key)) {
+          warnedTenSecSessions.add(key);
+          playTenSecLoudAlert();
+          showToast(`⏰ تنبيه: باقي 10 ثواني على انتهاء وقت ${u.name}!`);
+        }
+      }
+
       const clockEl = document.querySelector(`.live-card-clock[data-unit-id="${u.id}"]`);
       const totalEl = document.querySelector(`.live-card-total[data-unit-id="${u.id}"]`);
       if (clockEl) clockEl.textContent = formatClock(bd.elapsedSec);
