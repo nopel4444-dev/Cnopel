@@ -243,30 +243,29 @@
   document.addEventListener("pointerdown", unlockAudioContext, { passive: true });
   document.addEventListener("keydown", unlockAudioContext, { passive: true });
 
-  function playTenSecLoudAlert() {
+  function playTenSecLoudAlert(durationSec = 10) {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
       if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
       if (sharedAudioCtx.state === "suspended") sharedAudioCtx.resume();
 
+      const dur = Math.max(0.5, Number(durationSec) || 10);
       const now = sharedAudioCtx.currentTime;
-      const notes = [1046.5, 1396.91, 1046.5, 1567.98, 1396.91, 1760.0];
-      notes.forEach((freq, idx) => {
-        const osc = sharedAudioCtx.createOscillator();
-        const gain = sharedAudioCtx.createGain();
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+      const osc = sharedAudioCtx.createOscillator();
+      const gain = sharedAudioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(1046.5, now);
 
-        gain.gain.setValueAtTime(0.001, now + idx * 0.16);
-        gain.gain.exponentialRampToValueAtTime(0.85, now + idx * 0.16 + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.15);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.85, now + 0.05);
+      gain.gain.setValueAtTime(0.85, Math.max(now + 0.06, now + dur - 0.08));
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
-        osc.connect(gain);
-        gain.connect(sharedAudioCtx.destination);
-        osc.start(now + idx * 0.16);
-        osc.stop(now + idx * 0.16 + 0.155);
-      });
+      osc.connect(gain);
+      gain.connect(sharedAudioCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
     } catch {}
   }
 
@@ -522,8 +521,8 @@
       return false;
     }
 
-    if (!isOwner() && state.activeShift.openedByEmpId && state.activeShift.openedByEmpId !== state.currentEmployeeId) {
-      showToast(`⛔ هذا الشيفت مفتوح باسم (${state.activeShift.openedByName}) ولا يمكن لغيره التحكم فيه`);
+    if (state.activeShift.openedByEmpId && state.activeShift.openedByEmpId !== state.currentEmployeeId) {
+      showToast(`⛔ هذا الشيفت مفتوح باسم (${state.activeShift.openedByName}) ولا يمكن لأي شخص آخر التحكم فيه`);
       return false;
     }
     return true;
@@ -659,20 +658,19 @@
     const fixedSec = isFixed ? Number(s.fixedMinutes) * 60 : 0;
     const remainingFixedSec = isFixed ? Math.max(0, fixedSec - rawElapsedSec) : null;
     const remainingMinutesCeil = isFixed ? Math.max(0, Math.ceil(remainingFixedSec / 60)) : 0;
-    const isExpired = isFixed && rawElapsedSec >= fixedSec;
-    const allowOvertime = Boolean(state.settings.billing.allowOvertimeOnFixed);
+    const stopAtFixedEnd = Boolean(state.settings.billing.allowOvertimeOnFixed);
+    const isExpired = isFixed && stopAtFixedEnd && rawElapsedSec >= fixedSec;
 
     let billableTotalSec = rawElapsedSec;
-    if (isFixed && !allowOvertime) {
+    if (isFixed && stopAtFixedEnd) {
       billableTotalSec = Math.min(rawElapsedSec, fixedSec);
     }
 
-    // إيقاف عداد العرض عند نهاية الوقت المحدد إذا كان التمديد التلقائي مقفولاً
-    const displayElapsedSec = (isFixed && !allowOvertime)
+    const displayElapsedSec = (isFixed && stopAtFixedEnd)
       ? Math.min(rawElapsedSec, fixedSec)
       : rawElapsedSec;
 
-    const effectiveEndTs = (isFixed && !allowOvertime)
+    const effectiveEndTs = (isFixed && stopAtFixedEnd)
       ? Math.min(nowTs, s.startedAt + fixedSec * 1000)
       : nowTs;
 
@@ -807,16 +805,16 @@
       <label style="display:block;font-weight:800;margin-bottom:6px;font-size:0.86rem;">اختر النمط:</label>
       <div class="start-choice-grid" style="${showGameOpt ? "grid-template-columns:repeat(3,1fr);" : ""}">
         <button type="button" class="start-choice-card ${d.mode === "single" ? "active" : ""}"
+          aria-label="سنجل"
           onclick="window.setStartDraftField('mode', 'single')">
           <div style="font-size:1.3rem;">👥</div>
-          <div style="font-weight:800;margin-top:3px;">سنجل</div>
           <div style="font-size:0.76rem;color:#60a5fa;margin-top:2px;">${unit.singleRate} ج.م/س</div>
         </button>
 
         <button type="button" class="start-choice-card ${d.mode === "multi" ? "active" : ""}"
+          aria-label="ملتي"
           onclick="window.setStartDraftField('mode', 'multi')">
           <div style="font-size:1.3rem;">👥👥</div>
-          <div style="font-weight:800;margin-top:3px;">ملتي</div>
           <div style="font-size:0.76rem;color:#60a5fa;margin-top:2px;">${unit.multiRate} ج.م/س</div>
         </button>
 
@@ -978,7 +976,7 @@
       segments: [{ mode: initialMode, at: now }]
     };
 
-    addAuditLog("بدء جلسة", `${unit.name} (${initialMode === "multi" ? "ملتي" : "سنجل"})${unit.session.isPrepaid ? " — مدفوع مقدماً" : ""}`);
+    addAuditLog("بدء جلسة", `${unit.name} (${initialMode === "multi" ? "👥👥" : "👥"})${unit.session.isPrepaid ? " — مدفوع مقدماً" : ""}`);
     saveState();
     renderAll();
     openSessionModal(unit.id);
@@ -987,13 +985,13 @@
   function switchSessionMode(unitId, newMode) {
     if (!canOperateActiveShift()) return;
     if (!hasPerm("can_switch_mode")) {
-      showToast("غير مسموح للكاشير بتغيير النمط بين سنجل وملتي");
+      showToast("غير مسموح للكاشير بتغيير النمط");
       return;
     }
     const unit = state.units.find((u) => u.id === unitId);
     if (!unit || !unit.session) return;
     if (unit.session.mode === newMode) {
-      showToast(`الجهاز يعمل بالفعل على نمط ${newMode === "multi" ? "ملتي 👥👥" : "سنجل 👥"}`);
+      showToast(`الجهاز يعمل بالفعل على نمط ${newMode === "multi" ? "👥👥" : "👥"}`);
       return;
     }
 
@@ -1003,7 +1001,7 @@
     }
     unit.session.mode = newMode;
     unit.session.segments.push({ mode: newMode, at: now });
-    addAuditLog("تبديل نمط اللعب", `${unit.name} إلى ${newMode === "multi" ? "ملتي" : "سنجل"}`);
+    addAuditLog("تبديل نمط اللعب", `${unit.name} إلى ${newMode === "multi" ? "👥👥" : "👥"}`);
     saveState();
     renderAll();
     if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
@@ -1981,12 +1979,6 @@
       .map((u) => {
         const isBusy = Boolean(u.session);
         const bd = computeSessionBreakdown(u);
-        let ratesText = "";
-        if (Number(u.singleRate || 0) === 0 && Number(u.multiRate || 0) === 0) {
-          ratesText = (state.settings.billing.gamePricingEnabled && Number(u.gameRate || 0) > 0) ? `🎯 ${u.gameRate} ج.م/جيم` : `0 ج.م`;
-        } else {
-          ratesText = `👤 ${u.singleRate} ج.م &nbsp; 👥 ${u.multiRate} ج.م`;
-        }
 
         return `
           <div class="unit-card ${isBusy ? "busy" : ""} ${bd.isExpired ? "expired-alert" : ""} ${u.maintenance ? "maintenance-card" : ""}">
@@ -1999,7 +1991,6 @@
             </div>
 
             <div class="unit-name">${u.name}</div>
-            <div class="unit-rates-row">${ratesText}</div>
 
             ${isBusy && u.session.isPrepaid ? `<div><span class="prepaid-badge">✅ مدفوع مقدماً</span></div>` : ""}
 
@@ -2022,11 +2013,6 @@
                   : isBusy
                     ? `<button class="start-gradient-btn" onclick="window.openSessionModal('${u.id}')">الفاتورة ◀</button>`
                     : `<button class="start-gradient-btn ${hasPerm("can_start_session") ? "" : "btn-disabled"}" onclick="window.openStartSessionModal('${u.id}')">ابدأ الحجز ▶</button>`
-              }
-              ${
-                state.settings.qr.enabled && !u.maintenance
-                  ? `<button class="qr-mini-btn" onclick="window.openQrModal('${u.id}')">QR</button>`
-                  : ""
               }
             </div>
           </div>
@@ -2108,8 +2094,8 @@
               </div>
               <div class="unit-name">${u.name}</div>
               <div style="font-size:0.78rem;color:var(--text-muted);">
-                👤 <strong style="color:#60a5fa;">${u.singleRate} ج.م/س</strong> •
-                👥 <strong style="color:#60a5fa;">${u.multiRate} ج.م/س</strong>
+                👥 <strong style="color:#60a5fa;">${u.singleRate} ج.م/س</strong> •
+                👥👥 <strong style="color:#60a5fa;">${u.multiRate} ج.م/س</strong>
               </div>
               ${canEdit ? `
                 <div class="manage-actions-bar">
@@ -2147,11 +2133,11 @@
         </div>
         <div class="grid-2">
           <div>
-            <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.82rem;">سعر الساعة سنجل (0 مسموح)</label>
+            <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.82rem;">سعر الساعة 👥 (0 مسموح)</label>
             <input id="editUnitSingle" type="number" min="0" class="input" value="${existing ? existing.singleRate : 10}" />
           </div>
           <div>
-            <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.82rem;">سعر الساعة ملتي (0 مسموح)</label>
+            <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.82rem;">سعر الساعة 👥👥 (0 مسموح)</label>
             <input id="editUnitMulti" type="number" min="0" class="input" value="${existing ? existing.multiRate : 20}" />
           </div>
         </div>
@@ -2174,7 +2160,7 @@
         existing.category = category;
         existing.singleRate = singleRate;
         existing.multiRate = multiRate;
-        addAuditLog("تعديل جهاز/مكان", `${name} (سنجل ${singleRate} / ملتي ${multiRate})`);
+        addAuditLog("تعديل جهاز/مكان", `${name} (👥 ${singleRate} / 👥👥 ${multiRate})`);
       } else {
         state.units.push({
           id: "u-" + Date.now(),
@@ -2403,6 +2389,7 @@
     const active = state.activeShift;
     const hideTotal = !isOwner() && Boolean(state.settings.shiftConfig.hideShiftTotalFromCashier);
     const hideInvs = !isOwner() && Boolean(state.settings.shiftConfig.hideShiftInvoicesFromCashier);
+    const reqShift = Boolean(state.settings.shiftConfig && state.settings.shiftConfig.requireShiftEnabled);
 
     let activeBoxHtml = "";
     if (!active) {
@@ -2419,7 +2406,8 @@
       const cashSum = invoices.filter((i) => i.paymentMethod === "cash").reduce((s, i) => s + Number(i.total || 0), 0);
       const instapaySum = invoices.filter((i) => i.paymentMethod === "instapay").reduce((s, i) => s + Number(i.total || 0), 0);
       const totalSum = cashSum + instapaySum;
-      const canClose = hasPerm("can_close_shift");
+      const isShiftOwner = !active.openedByEmpId || active.openedByEmpId === state.currentEmployeeId;
+      const canClose = reqShift ? isShiftOwner : hasPerm("can_close_shift");
 
       activeBoxHtml = `
         <div class="panel" style="border-color:rgba(34,197,94,0.5);">
@@ -2513,12 +2501,14 @@
 
   function closeCurrentShift() {
     if (!state.activeShift) return;
-    if (!hasPerm("can_close_shift")) {
+    const reqShift = Boolean(state.settings.shiftConfig && state.settings.shiftConfig.requireShiftEnabled);
+    if (reqShift) {
+      if (state.activeShift.openedByEmpId && state.activeShift.openedByEmpId !== state.currentEmployeeId) {
+        showToast(`⛔ هذا الشيفت مفتوح باسم (${state.activeShift.openedByName}) ولا يمكن إغلاقه إلا بواسطته`);
+        return;
+      }
+    } else if (!hasPerm("can_close_shift")) {
       showToast("إغلاق الشيفت مقفول على الكاشير من قِبل المالك");
-      return;
-    }
-    if (!isOwner() && state.activeShift.openedByEmpId && state.activeShift.openedByEmpId !== state.currentEmployeeId) {
-      showToast("صاحب الشيفت فقط أو المالك يمكنه إغلاق هذا الشيفت");
       return;
     }
 
@@ -2722,7 +2712,7 @@
           : filteredInvoices.map((inv) => `
               <div class="buffet-box" style="margin-bottom:8px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <strong>${inv.unitName} (${inv.mode === "multi" ? "ملتي" : "سنجل"})</strong>
+                  <strong>${inv.unitName} (${inv.mode === "multi" ? "👥👥" : "👥"})</strong>
                   <strong style="color:#4ade80;">${inv.total} ج.م</strong>
                 </div>
                 <div style="font-size:0.76rem;color:var(--text-muted);margin-top:3px;">
@@ -2850,7 +2840,7 @@
       ["can_view_financials", "👁️ عرض التقارير المالية"],
       ["can_transfer_session", "🔄 نقل الحجز"],
       ["can_change_time", "⏱️ تغيير / تمديد الوقت"],
-      ["can_switch_mode", "👥 تبديل سنجل/ملتي"]
+      ["can_switch_mode", "👥 تبديل النمط"]
     ];
 
     let bodyHtml = "";
@@ -3758,14 +3748,13 @@
       ) {
         if (!warnedTenSecSessions.has(key)) {
           warnedTenSecSessions.add(key);
-          playTenSecLoudAlert();
+          playTenSecLoudAlert(Math.min(10, bd.remainingFixedSec));
           showToast(`⏰ تنبيه: باقي 10 ثواني على انتهاء وقت ${u.name}!`);
         }
       }
 
       if (bd.isFixed && bd.isExpired && !expiredNotifiedSessions.has(key)) {
         expiredNotifiedSessions.add(key);
-        playTenSecLoudAlert();
         showToast(`⏹️ انتهى الوقت المحدد على ${u.name} وتوقف العداد`);
         needsBannerRefresh = true;
       }
