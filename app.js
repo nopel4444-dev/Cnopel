@@ -1453,7 +1453,8 @@
     renderAll();
     if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
   }
-      function getLastClosedInvoice() {
+
+  function getLastClosedInvoice() {
     if (lastClosedInvoiceSession) return lastClosedInvoiceSession;
     if (state.lastClosedInvoice) return state.lastClosedInvoice;
     const all = getAllHistoricalInvoices();
@@ -1681,24 +1682,26 @@
 
     const buffetRowsHtml =
       !s.buffetItems || s.buffetItems.length === 0
-        ? `<div style="color:var(--text-muted);font-size:0.86rem;padding:6px 0;">لا يوجد بوفيه بعد</div>`
+        ? `<div style="color:var(--text-muted);font-size:0.8rem;padding:4px 0;">لا يوجد بوفيه بعد</div>`
         : s.buffetItems
             .map((item) => {
-              const lineTotal = roundMoney(roundMoney(item.price) * Number(item.qty || 0));
+              const qty = Number(item.qty || 0);
+              const unitPrice = roundMoney(item.price);
               return `
-                <div class="buffet-item-row">
-                  <div>
-                    <strong>${item.name}</strong>
-                    <div style="font-size:0.78rem;color:var(--text-muted);">${item.qty} × ${formatMoney(item.price)} ج.م = ${formatMoney(lineTotal)} ج.م</div>
-                  </div>
-                  <div style="display:flex;gap:5px;">
-                    <button type="button" class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', 1)">+</button>
+                <div class="buffet-item-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;font-size:0.82rem;">
+                  <div style="display:flex;align-items:center;gap:6px;min-width:0;">
                     ${
-                      item.qty > 1
-                        ? `<button type="button" class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', -1)">-</button>`
+                      canModBuffet
+                        ? `
+                          <button type="button" class="mini-btn" style="padding:2px 7px;font-size:0.75rem;line-height:1.1;" onclick="window.removeSessionBuffetItem('${unit.id}', '${item.id}')">✕</button>
+                          <button type="button" class="mini-btn" style="padding:2px 7px;font-size:0.75rem;line-height:1.1;" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', 1)">+</button>
+                        `
                         : ""
                     }
-                    <button type="button" class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.removeSessionBuffetItem('${unit.id}', '${item.id}')">✕</button>
+                    <span style="font-size:0.8rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${item.name}</span>
+                  </div>
+                  <div style="font-size:0.8rem;font-weight:800;white-space:nowrap;color:var(--text-muted);font-variant-numeric:tabular-nums;">
+                    ${qty} × ${formatMoney(unitPrice)} ج.م
                   </div>
                 </div>
               `;
@@ -1792,7 +1795,7 @@
       ${gameBoxHtml}
 
       <div class="buffet-box">
-        <div style="font-weight:800;margin-bottom:6px;">البوفيه</div>
+        <div style="font-weight:800;margin-bottom:6px;font-size:0.88rem;">البوفيه</div>
         <div id="sessionBuffetList">${buffetRowsHtml}</div>
         <button type="button" class="btn btn-primary ${hasPerm("can_add_buffet") ? "" : "btn-disabled"}"
           style="width:100%;margin-top:9px;" onclick="window.openAddBuffetModal('${unit.id}')">
@@ -1884,13 +1887,19 @@
         : s.buffetItems
             .map(
               (item) => `
-              <div class="buffet-item-row">
-                <div><strong>${item.name}</strong> × ${item.qty}</div>
-                <div style="display:flex;align-items:center;gap:6px;">
-                  <strong>${formatMoney(roundMoney(roundMoney(item.price) * Number(item.qty || 0)))} ج.م</strong>
-                  <button type="button" class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', 1);window.openCurrentInvoiceModal('${unit.id}')">+</button>
-                  <button type="button" class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', -1);window.openCurrentInvoiceModal('${unit.id}')">-</button>
+              <div class="buffet-item-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;font-size:0.82rem;">
+                <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+                  ${
+                    canModBuffet
+                      ? `
+                        <button type="button" class="mini-btn" style="padding:2px 7px;font-size:0.75rem;line-height:1.1;" onclick="window.removeSessionBuffetItem('${unit.id}', '${item.id}');window.openCurrentInvoiceModal('${unit.id}')">✕</button>
+                        <button type="button" class="mini-btn" style="padding:2px 7px;font-size:0.75rem;line-height:1.1;" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', 1);window.openCurrentInvoiceModal('${unit.id}')">+</button>
+                      `
+                      : ""
+                  }
+                  <span style="font-size:0.8rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${item.name}</span>
                 </div>
+                <strong style="font-size:0.8rem;white-space:nowrap;color:var(--text-muted);font-variant-numeric:tabular-nums;">${Number(item.qty || 0)} × ${formatMoney(item.price)} ج.م</strong>
               </div>
             `
             )
@@ -1931,7 +1940,7 @@
         <div class="summary-line"><span>البوفيه</span><strong>${formatMoney(bd.buffetCost)} ج.م</strong></div>
         ${bd.discount > 0 ? `<div class="summary-line" style="color:#fca5a5;"><span>الخصم</span><strong>- ${formatMoney(bd.discount)} ج.م</strong></div>` : ""}
         ${s.isPrepaid ? `<div class="summary-line" style="color:#86efac;"><span>مدفوع مقدماً</span><strong>- ${formatMoney(bd.prepaidAmount)} ج.م</strong></div>` : ""}
-        <div class="summary-line total"><span>المطلوب تحصيله</span><span>${formatMoney(bd.remainingDue)} ج.م</strong></div>
+        <div class="summary-line total"><span>المطلوب تحصيله</span><span>${formatMoney(bd.remainingDue)} ج.م</span></div>
         <div class="summary-line">
           <span>طريقة الدفع</span>
           <strong>${state.selectedPaymentMethod === "instapay" ? "إنستاباي" : "كاش"}</strong>
@@ -2119,10 +2128,6 @@
       <input id="buffetSearchInput" class="input" placeholder="ابحث عن منتج..." value="${state.buffetSearchQuery || ""}" />
 
       <div class="catalog-grid" id="addBuffetCatalogGrid"></div>
-
-      <div style="margin-top:12px;">
-        <button type="button" class="btn btn-primary" style="width:100%;" onclick="window.closeAddBuffetModal()">تم</button>
-      </div>
     `;
 
     box.querySelectorAll("[data-bcat]").forEach((btn) => {
@@ -2797,7 +2802,7 @@
       };
     }
   }
-      function openStockAdjustModal(prodId) {
+    function openStockAdjustModal(prodId) {
     if (!hasPerm("can_manage_stock")) return;
     const prod = state.buffetCatalog.find((p) => p.id === prodId);
     if (!prod) return;
@@ -2890,37 +2895,49 @@
       const isShiftOwner = !active.openedByEmpId || active.openedByEmpId === state.currentEmployeeId;
       const canClose = reqShift ? isShiftOwner : hasPerm("can_close_shift");
 
-      activeBoxHtml = `
-        <div class="panel" style="border-color:rgba(34,197,94,0.5);">
-          <div class="panel-title">
-            <div>
-              <span style="color:#4ade80;">● شيفت مفتوح</span>
-              <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">
-                المسؤول: <strong>${active.openedByName || "المالك"}</strong> • فُتح ${formatTimeOnly(active.openedAt)}
-              </div>
+      if (!isOwner()) {
+        activeBoxHtml = `
+          <div class="panel" style="border-color:rgba(34,197,94,0.5);text-align:center;padding:22px 16px;">
+            <div style="color:#4ade80;font-weight:800;font-size:1.05rem;margin-bottom:6px;">● شيفت مفتوح</div>
+            <div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:16px;">
+              المسؤول: <strong>${active.openedByName || "الكاشير"}</strong> • فُتح ${formatTimeOnly(active.openedAt)}
             </div>
-            <button type="button" class="btn btn-danger ${canClose ? "" : "btn-disabled"}" onclick="window.closeCurrentShift()">🔒 إغلاق الشيفت</button>
+            <button type="button" class="btn btn-danger ${canClose ? "" : "btn-disabled"}" style="padding:10px 22px;" onclick="window.closeCurrentShift()">🔒 إغلاق الشيفت</button>
           </div>
-          <div class="summary-line"><span>🧾 عدد الحجوزات</span><strong>${invoices.length}</strong></div>
-          <div class="summary-line"><span>💵 كاش</span><strong>${hideTotal ? "••••" : `${formatMoney(cashSum)} ج.م`}</strong></div>
-          <div class="summary-line"><span>📱 إنستاباي</span><strong>${hideTotal ? "••••" : `${formatMoney(instapaySum)} ج.م`}</strong></div>
-          <div class="summary-line total"><span>الإجمالي الحالي</span><span style="color:#c4b5fd;">${hideTotal ? "•••• (مخفي)" : `${formatMoney(totalSum)} ج.م`}</span></div>
-          ${!hideInvs && invoices.length > 0 ? `
-            <div style="margin-top:10px;border-top:1px solid var(--border-subtle);padding-top:8px;">
-              <div style="font-size:0.8rem;font-weight:800;color:var(--text-muted);margin-bottom:6px;">فواتير الشيفت الحالي:</div>
-              ${invoices.map(inv => `
-                <div class="buffet-item-row" style="font-size:0.8rem;">
-                  <span>${inv.unitName} (${formatTimeOnly(inv.closedAt)})</span>
-                  <strong>${hideTotal ? "••••" : `${formatMoney(inv.total)} ج.م`}</strong>
+        `;
+      } else {
+        activeBoxHtml = `
+          <div class="panel" style="border-color:rgba(34,197,94,0.5);">
+            <div class="panel-title">
+              <div>
+                <span style="color:#4ade80;">● شيفت مفتوح</span>
+                <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">
+                  المسؤول: <strong>${active.openedByName || "المالك"}</strong> • فُتح ${formatTimeOnly(active.openedAt)}
                 </div>
-              `).join("")}
+              </div>
+              <button type="button" class="btn btn-danger ${canClose ? "" : "btn-disabled"}" onclick="window.closeCurrentShift()">🔒 إغلاق الشيفت</button>
             </div>
-          ` : ""}
-        </div>
-      `;
+            <div class="summary-line"><span>🧾 عدد الحجوزات</span><strong>${invoices.length}</strong></div>
+            <div class="summary-line"><span>💵 كاش</span><strong>${hideTotal ? "••••" : `${formatMoney(cashSum)} ج.م`}</strong></div>
+            <div class="summary-line"><span>📱 إنستاباي</span><strong>${hideTotal ? "••••" : `${formatMoney(instapaySum)} ج.م`}</strong></div>
+            <div class="summary-line total"><span>الإجمالي الحالي</span><span style="color:#c4b5fd;">${hideTotal ? "•••• (مخفي)" : `${formatMoney(totalSum)} ج.م`}</span></div>
+            ${!hideInvs && invoices.length > 0 ? `
+              <div style="margin-top:10px;border-top:1px solid var(--border-subtle);padding-top:8px;">
+                <div style="font-size:0.8rem;font-weight:800;color:var(--text-muted);margin-bottom:6px;">فواتير الشيفت الحالي:</div>
+                ${invoices.map(inv => `
+                  <div class="buffet-item-row" style="font-size:0.8rem;">
+                    <span>${inv.unitName} (${formatTimeOnly(inv.closedAt)})</span>
+                    <strong>${hideTotal ? "••••" : `${formatMoney(inv.total)} ج.م`}</strong>
+                  </div>
+                `).join("")}
+              </div>
+            ` : ""}
+          </div>
+        `;
+      }
     }
 
-    if (!isOwner() && !active) {
+    if (!isOwner()) {
       container.innerHTML = activeBoxHtml;
       return;
     }
@@ -3274,235 +3291,203 @@
       </div>
     `;
   }
-
-  function renewClientSubscription() {
-    if (!isOwner()) return;
-    const now = Date.now();
-    state.subscription.expiresAt =
-      state.subscription.billingCycle === "calendar_month"
-        ? getEndOfCurrentMonthTimestamp(now)
-        : addThirtyDaysTimestamp(now);
-    addAuditLog("تجديد اشتراك العميل", `حتى ${new Date(state.subscription.expiresAt).toLocaleDateString("ar-EG")}`, true);
-    saveState();
-    renderAll();
-    showToast("تم تجديد الاشتراك بنجاح");
-  }
-
-  function renderSettingsView(container) {
-    if (!isOwner() && !hasPerm("page_settings")) {
-      container.innerHTML = `<div class="panel"><h3>الإعدادات مخصصة للمالك</h3><p class="setting-desc">لا يستطيع الكاشير تعديل الصلاحيات أو الإعدادات.</p></div>`;
+    function renderSettingsView(container) {
+    if (!isOwner() || !hasPerm("page_settings")) {
+      container.innerHTML = `<div class="panel"><h3>الإعدادات مقفولة</h3><p class="setting-desc">الإعدادات متاحة للمالك فقط.</p></div>`;
       return;
     }
 
     const tabs = [
-      { id: "profile", label: "👤 الملف الشخصي" },
-      { id: "employees", label: "👥 الموظفون" },
-      { id: "permissions", label: "🔑 الصلاحيات" },
-      { id: "shift_security", label: "🕒 الشيفتات" },
-      { id: "billing", label: "💰 الحسابات" },
-      { id: "branches_sub", label: "🏢 الفروع والاشتراك" },
-      { id: "appearance", label: "🎨 الألوان والخلفية" },
-      { id: "qr", label: "📱 الطلب بالكود" },
-      { id: "invoice", label: "🧾 الفاتورة" },
-      { id: "venue", label: "📍 المكان" }
+      { id: "profile", label: "المعلومات والحساب" },
+      { id: "employees", label: "الموظفون" },
+      { id: "permissions", label: "الصلاحيات" },
+      { id: "billing", label: "الحساب والأسعار" },
+      { id: "shifts_cfg", label: "الشيفتات" },
+      { id: "qr_cfg", label: "الطلب بالكود" },
+      { id: "invoice_cfg", label: "الفاتورة" },
+      { id: "appearance", label: "المظهر والألوان" },
+      { id: "venue_cfg", label: "صفحة المكان" }
     ];
 
-    const pagePerms = [
-      ["page_home", "🏠 لوحة الكاشير (الرئيسية)"],
-      ["page_devices", "🎮 الأجهزة"],
-      ["page_tables", "🏓 الترابيزات"],
-      ["page_rooms", "🛋️ الغرف"],
-      ["page_cafe", "☕ كافيه"],
-      ["page_buffet", "🛒 البوفيه"],
-      ["page_reports", "📊 التقارير"],
-      ["page_shifts", "🕒 الشيفت"],
-      ["page_audit", "📋 سجل المراقبة"],
-      ["page_settings", "⚙️ الإعدادات"]
-    ];
-
-    const actionPerms = [
-      ["can_start_session", "▶️ بدء حجز"],
-      ["can_end_session", "⏹️ إنهاء / تأكيد الدفع"],
-      ["can_add_buffet", "➕ إضافة منتجات للبوفيه"],
-      ["can_modify_buffet", "✏️ مسح / تعديل البوفيه"],
-      ["can_cancel_session", "🗑️ إلغاء حجز"],
-      ["can_manage_devices", "🔧 إدارة الأجهزة"],
-      ["can_manage_stock", "📦 إدارة المخزون"],
-      ["can_manage_rooms", "🚪 إدارة الغرف"],
-      ["can_close_shift", "🔒 إغلاق الشيفت"],
-      ["can_view_financials", "👁️ عرض التقارير المالية"],
-      ["can_transfer_session", "🔄 نقل الحجز"],
-      ["can_change_time", "⏱️ تغيير / تمديد الوقت"],
-      ["can_switch_mode", "👥 تبديل النمط"]
-    ];
-
+    const subTab = state.activeSettingsTab || "profile";
     let bodyHtml = "";
 
-    if (state.activeSettingsTab === "profile") {
-      const prof = state.profile || {};
+    if (subTab === "profile") {
+      const expDateStr = new Date(state.subscription.expiresAt).toLocaleDateString("ar-EG");
+      const allowedBranches = getAvailableBranchesForCurrentMode();
       bodyHtml = `
         <div class="panel">
-          <div class="panel-title"><span>👤 الملف الشخصي</span></div>
-          <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="panel-title"><span>المعلومات والحساب</span></div>
+          <div class="grid-2" style="margin-bottom:10px;">
             <div>
-              <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;color:var(--text-muted);">الاسم</label>
-              <input id="profOwnerName" class="input" value="${prof.ownerName || ""}" />
+              <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;">اسم المالك</label>
+              <input id="profOwnerName" class="input" value="${state.profile.ownerName || ""}" />
             </div>
             <div>
-              <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;color:var(--text-muted);">البريد الإلكتروني</label>
-              <input id="profEmail" type="email" class="input" value="${prof.email || ""}" />
+              <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;">اسم النشاط</label>
+              <input id="profBizName" class="input" value="${state.profile.businessName || ""}" />
             </div>
+          </div>
+          <div style="margin-bottom:10px;">
+            <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;">البريد الإلكتروني</label>
+            <input id="profEmail" class="input" value="${state.profile.email || ""}" />
+          </div>
+          <button type="button" class="btn btn-primary" id="saveProfileBtn">حفظ معلومات الحساب</button>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title"><span>إدارة الفروع وتفعيل النسخة</span></div>
+          <div class="setting-row">
             <div>
-              <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;color:var(--text-muted);">الدور</label>
-              <input class="input" value="${isOwner() ? "مالك" : "كاشير"}" disabled style="opacity:0.75;" />
+              <div class="setting-title">تفعيل نظام اشتراك العميل (30 يوم أو نهاية الشهر)</div>
+              <div class="setting-desc">يُطبَّق فقط عند التبديل إلى وضع «نسخة العميل» • الانتهاء الحالي: ${expDateStr}</div>
             </div>
+            <label class="switch">
+              <input type="checkbox" id="subEnabledToggle" ${state.subscription.enabledForClient ? "checked" : ""} />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="grid-2" style="margin-top:10px;">
             <div>
-              <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;color:var(--text-muted);">النشاط التجاري</label>
-              <input id="profBusinessName" class="input" value="${prof.businessName || ""}" />
+              <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;">دورة التجديد</label>
+              <select id="subCycleSelect" class="select">
+                <option value="30_days" ${state.subscription.billingCycle === "30_days" ? "selected" : ""}>كل 30 يوم</option>
+                <option value="end_of_month" ${state.subscription.billingCycle === "end_of_month" ? "selected" : ""}>نهاية كل شهر</option>
+              </select>
             </div>
-            <button type="button" class="start-gradient-btn" style="width:100%;padding:12px;margin-top:4px;" id="saveProfileBtn">حفظ التغييرات</button>
+            <div style="display:flex;align-items:flex-end;">
+              <button type="button" class="btn btn-success" style="width:100%;" onclick="window.renewClientSubscription()">تجديد الاشتراك الآن</button>
+            </div>
+          </div>
+
+          <div style="margin-top:14px;">
+            <label style="display:block;font-size:0.82rem;font-weight:800;margin-bottom:6px;">أسماء الفروع وتفعيلها لنسخة العميل:</label>
+            ${state.branches
+              .map(
+                (br, idx) => `
+                <div class="buffet-item-row" style="gap:8px;">
+                  <input class="input branch-name-input" data-br-idx="${idx}" value="${br.name}" style="flex:1;" />
+                  <label style="display:flex;align-items:center;gap:4px;font-size:0.78rem;white-space:nowrap;">
+                    <input type="checkbox" class="branch-client-chk" data-br-idx="${idx}" ${br.unlockedForClient ? "checked" : ""} />
+                    متاح للعميل
+                  </label>
+                </div>
+              `
+              )
+              .join("")}
+            <button type="button" class="btn btn-primary" style="margin-top:10px;" id="saveBranchesBtn">حفظ الفروع</button>
+          </div>
+
+          <div style="margin-top:14px;border-top:1px solid var(--border-subtle);padding-top:12px;">
+            <label style="display:block;font-size:0.82rem;font-weight:800;margin-bottom:6px;">الفرع النشط حالياً:</label>
+            <select id="activeBranchSelect" class="select">
+              ${allowedBranches
+                .map((b) => `<option value="${b.id}" ${b.id === state.activeBranchId ? "selected" : ""}>${b.name}</option>`)
+                .join("")}
+            </select>
           </div>
         </div>
       `;
-    } else if (state.activeSettingsTab === "employees") {
-      const emps = state.employees || [];
+    } else if (subTab === "employees") {
       bodyHtml = `
         <div class="panel">
-          <div class="panel-title">
-            <span>👥 الموظفون</span>
-            <button type="button" class="btn btn-primary" onclick="window.openEmployeeEditorModal(null)">+ موظف جديد</button>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:8px;">
-            ${emps.map(e => `
-              <div class="setting-row" style="margin-bottom:0;">
+          <div class="panel-title"><span>إدارة الموظفين والأرقام السرية (PIN)</span></div>
+          ${state.employees
+            .map(
+              (emp) => `
+              <div class="buffet-box" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
                 <div>
-                  <div class="setting-title">${e.name}</div>
-                  <div class="setting-desc">
-                    الدور: <strong>${e.role === "owner" ? "👑 مالك" : "🛡️ كاشير"}</strong> • الرقم السري: <strong>${e.pin}</strong>
-                  </div>
+                  <strong>${emp.name}</strong>
+                  <div style="font-size:0.78rem;color:var(--text-muted);">الدور: ${emp.role === "owner" ? "مالك" : "كاشير"} • PIN: <strong>${emp.pin}</strong></div>
                 </div>
                 <div style="display:flex;gap:6px;">
-                  <button type="button" class="mini-btn" onclick="window.openEmployeeEditorModal('${e.id}')">✏️ تعديل</button>
-                  ${e.id !== "emp-owner" ? `<button type="button" class="mini-btn" style="color:#fca5a5;" onclick="window.deleteEmployeeItem('${e.id}')">🗑️</button>` : ""}
+                  <button type="button" class="mini-btn" onclick="window.openEditEmployeeModal('${emp.id}')">✏️ تعديل</button>
+                  ${emp.role !== "owner" ? `<button type="button" class="mini-btn" style="color:#fca5a5;" onclick="window.deleteEmployee('${emp.id}')">🗑️</button>` : ""}
                 </div>
               </div>
-            `).join("")}
-          </div>
+            `
+            )
+            .join("")}
+          <button type="button" class="btn btn-primary" style="width:100%;margin-top:8px;" id="btnAddEmployee">+ إضافة موظف كاشير جديد</button>
         </div>
       `;
-    } else if (state.activeSettingsTab === "permissions") {
+    } else if (subTab === "permissions") {
+      const cashiers = state.employees.filter((e) => e.role !== "owner");
+      const targetEmp = cashiers[0] || state.employees[0];
+      const perms = (targetEmp && targetEmp.permissions) ? targetEmp.permissions : state.settings.permissions;
+
+      const permItems = [
+        ["page_home", "صفحة الرئيسية"],
+        ["page_devices", "صفحة الأجهزة"],
+        ["page_tables", "صفحة الترابيزات"],
+        ["page_rooms", "صفحة الغرف"],
+        ["page_cafe", "صفحة طاولات الكافيه"],
+        ["page_buffet", "صفحة البوفيه والمخزون"],
+        ["page_reports", "صفحة التقارير المالية"],
+        ["page_shifts", "صفحة الشيفت"],
+        ["page_audit", "صفحة سجل المراقبة"],
+        ["can_start_session", "بدء جلسة جديدة"],
+        ["can_end_session", "إنهاء الجلسات وتحصيل الفواتير"],
+        ["can_add_buffet", "إضافة أصناف بوفيه للجلسة"],
+        ["can_modify_buffet", "تعديل أو حذف بوفيه مضاف"],
+        ["can_cancel_session", "إلغاء جلسة مفتوحة"],
+        ["can_manage_devices", "إضافة/تعديل/حذف الأجهزة والترابيزات"],
+        ["can_manage_stock", "إدارة المخزون والمنتجات"],
+        ["can_manage_rooms", "إدارة الغرف"],
+        ["can_close_shift", "إغلاق الشيفت"],
+        ["can_view_financials", "عرض الأرقام المالية والتقارير"],
+        ["can_transfer_session", "نقل الجلسة بين الأجهزة"],
+        ["can_change_time", "تغيير وتمديد وقت الجلسة"],
+        ["can_switch_mode", "تبديل النمط (سنجل / ملتي)"]
+      ];
+
       bodyHtml = `
         <div class="panel">
-          <div class="panel-title">
-            <div>
-              <span>🔑 صلاحيات الكاشير الافتراضية</span>
-              <div style="font-size:0.78rem;color:var(--text-muted);font-weight:500;">اختر ما يمكن للكاشير فعله</div>
-            </div>
-          </div>
-
-          <div style="font-size:0.84rem;font-weight:800;color:var(--text-muted);margin-bottom:8px;">الصفحات</div>
-          <div class="grid-2" style="margin-bottom:14px;">
-            ${pagePerms.map(([key, label]) => `
-              <div class="setting-row" style="margin-bottom:0;padding:10px;">
-                <span style="font-size:0.82rem;font-weight:700;">${label}</span>
+          <div class="panel-title"><span>صلاحيات الكاشير (${targetEmp ? targetEmp.name : "الكاشير"})</span></div>
+          ${permItems
+            .map(
+              ([key, label]) => `
+              <div class="setting-row">
+                <div class="setting-title">${label}</div>
                 <label class="switch">
-                  <input type="checkbox" class="perm-toggle" data-perm-key="${key}" ${state.settings.permissions[key] ? "checked" : ""} />
+                  <input type="checkbox" class="perm-toggle-chk" data-perm-key="${key}" ${perms[key] ? "checked" : ""} />
                   <span class="slider"></span>
                 </label>
               </div>
-            `).join("")}
-          </div>
-
-          <div style="font-size:0.84rem;font-weight:800;color:var(--text-muted);margin-bottom:8px;">الإجراءات</div>
-          <div class="grid-2" style="margin-bottom:14px;">
-            ${actionPerms.map(([key, label]) => `
-              <div class="setting-row" style="margin-bottom:0;padding:10px;">
-                <span style="font-size:0.82rem;font-weight:700;">${label}</span>
-                <label class="switch">
-                  <input type="checkbox" class="perm-toggle" data-perm-key="${key}" ${state.settings.permissions[key] ? "checked" : ""} />
-                  <span class="slider"></span>
-                </label>
-              </div>
-            `).join("")}
-          </div>
-
-          <button type="button" class="start-gradient-btn" style="width:100%;padding:12px;" id="savePermissionsBtn">حفظ الصلاحيات</button>
+            `
+            )
+            .join("")}
         </div>
       `;
-    } else if (state.activeSettingsTab === "shift_security") {
-      const sc = state.settings.shiftConfig || {};
-      bodyHtml = `
-        <div class="panel">
-          <div class="panel-title"><span>🕒 إدارة الشيفتات</span></div>
-
-          <div class="setting-row">
-            <div>
-              <div class="setting-title">تفعيل نظام الشيفتات</div>
-              <div class="setting-desc">
-                عند التفعيل، يجب بدء شيفت قبل فتح أي حجز. يظهر زر الشيفت في الشريط الجانبي.
-                <div style="color:#fbbf24;margin-top:3px;font-weight:700;">ملاحظة: لن يتمكن من فتح حجز بدون شيفت مفتوح.</div>
-              </div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="cfgRequireShift" ${sc.requireShiftEnabled ? "checked" : ""} />
-              <span class="slider"></span>
-            </label>
-          </div>
-
-          <div class="setting-row">
-            <div>
-              <div class="setting-title">إخفاء إجمالي الشيفت عن الكاشير</div>
-              <div class="setting-desc">عند التفعيل، لا يرى الكاشير المبلغ الإجمالي عند عرض شيفتاته — يظل ظاهراً للمالك والمدير فقط.</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="cfgHideShiftTotal" ${sc.hideShiftTotalFromCashier ? "checked" : ""} />
-              <span class="slider"></span>
-            </label>
-          </div>
-
-          <div class="setting-row">
-            <div>
-              <div class="setting-title">إخفاء الفواتير عن الكاشير</div>
-              <div class="setting-desc">عند التفعيل، لا يرى الكاشير قائمة فواتير شيفته التفصيلية — يظل ظاهراً للمالك والمدير فقط.</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="cfgHideShiftInvoices" ${sc.hideShiftInvoicesFromCashier ? "checked" : ""} />
-              <span class="slider"></span>
-            </label>
-          </div>
-
-          <button type="button" class="start-gradient-btn" style="width:100%;padding:12px;margin-top:8px;" id="saveShiftSecurityBtn">💾 حفظ الإعدادات</button>
-        </div>
-      `;
-    } else if (state.activeSettingsTab === "billing") {
+    } else if (subTab === "billing") {
       const b = state.settings.billing;
       bodyHtml = `
         <div class="panel">
-          <div class="panel-title"><span>💰 التحكم في حساب الإجمالي</span></div>
+          <div class="panel-title"><span>إعدادات الحساب والأسعار</span></div>
           <div class="setting-row">
             <div>
-              <div class="setting-title">تقريب حساب الحجز لأقرب 5 جنيه</div>
-              <div class="setting-desc">يُطبق على الوقت فقط دون البوفيه.</div>
+              <div class="setting-title">تقريب كسور الوقت لأقرب 5 جنيهات</div>
+              <div class="setting-desc">مثال: 12.4 ج.م تصبح 15 ج.م (مبالغ الوقت فقط)</div>
             </div>
             <label class="switch">
-              <input type="checkbox" id="cfgRoundFive" ${b.roundToFive ? "checked" : ""} />
+              <input type="checkbox" id="cfgRoundToFive" ${b.roundToFive ? "checked" : ""} />
               <span class="slider"></span>
             </label>
           </div>
           <div class="setting-row">
             <div>
-              <div class="setting-title">⏳ حساب الوقت الإضافي في الوقت المحدد</div>
-              <div class="setting-desc">عند الإيقاف، يتوقف الوقت والحساب تلقائياً عند انتهاء الوقت المحدد ولا يكمل بعده.</div>
+              <div class="setting-title">إيقاف العدّاد وتثبيت الفاتورة عند انتهاء الوقت المحدد</div>
+              <div class="setting-desc">عند التفعيل: يتوقف الوقت والفاتورة عند انتهاء الدقائق المحددة وتظهر علامة ⏳ تنتظر التمديد أو الإغلاق</div>
             </div>
             <label class="switch">
-              <input type="checkbox" id="cfgOvertimeFixed" ${b.allowOvertimeOnFixed ? "checked" : ""} />
+              <input type="checkbox" id="cfgStopAtFixedEnd" ${b.allowOvertimeOnFixed ? "checked" : ""} />
               <span class="slider"></span>
             </label>
           </div>
           <div class="setting-row">
             <div>
-              <div class="setting-title">🏷️ السماح بالخصم</div>
-              <div class="setting-desc">يسمح بإدخال خصم بالجنيه داخل الفاتورة عند تفعيله.</div>
+              <div class="setting-title">السماح بالخصم على الفاتورة</div>
+              <div class="setting-desc">إظهار خانة الخصم داخل نافذة الفاتورة</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="cfgAllowDiscount" ${b.allowDiscount ? "checked" : ""} />
@@ -3511,604 +3496,459 @@
           </div>
           <div class="setting-row">
             <div>
-              <div class="setting-title">💵 الدفع المسبق</div>
-              <div class="setting-desc">يسمح بتحصيل قيمة الحجز مقدماً عند بدء الجلسة.</div>
+              <div class="setting-title">تفعيل خيار «حاسب مقدماً»</div>
+              <div class="setting-desc">إظهار خيار الدفع المسبق عند بدء الجلسة وداخل الفاتورة</div>
             </div>
             <label class="switch">
-              <input type="checkbox" id="cfgPrepaidEnabled" ${b.prepaidEnabled ? "checked" : ""} />
+              <input type="checkbox" id="cfgPrepaid" ${b.prepaidEnabled ? "checked" : ""} />
               <span class="slider"></span>
             </label>
           </div>
           <div class="setting-row">
             <div>
-              <div class="setting-title">🎯 التسعير بسعر الجيم</div>
-              <div class="setting-desc">تفعيل إضافة وحساب سعر الجيم داخل الفاتورة.</div>
+              <div class="setting-title">تفعيل تسعير «بالجيم»</div>
+              <div class="setting-desc">إضافة زر +1 جيم داخل الجلسات النشطة</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="cfgGamePricing" ${b.gamePricingEnabled ? "checked" : ""} />
               <span class="slider"></span>
             </label>
           </div>
-          <button type="button" class="start-gradient-btn" style="width:100%;padding:12px;margin-top:8px;" id="saveBillingBtn">💾 حفظ الإعدادات</button>
         </div>
       `;
-    } else if (state.activeSettingsTab === "branches_sub") {
-      const sub = state.subscription;
-      const expDateText = new Date(sub.expiresAt || Date.now()).toLocaleDateString("ar-EG");
-
+    } else if (subTab === "shifts_cfg") {
+      const sc = state.settings.shiftConfig;
       bodyHtml = `
         <div class="panel">
-          <div class="panel-title"><span>إدارة الفروع (حتى 4 فروع)</span></div>
-          <label style="display:block;font-weight:700;margin-bottom:6px;">نوع النسخة</label>
-          <select id="cfgEditionMode" class="select" style="margin-bottom:12px;">
-            <option value="owner_system" ${state.editionMode === "owner_system" ? "selected" : ""}>نسختي الخاصة (لا تُقفل أبداً)</option>
-            <option value="client_license" ${state.editionMode === "client_license" ? "selected" : ""}>نسخة عميل (تخضع للفروع المفعّلة والاشتراك)</option>
-          </select>
-
-          ${state.branches
-            .slice(0, 4)
-            .map(
-              (br, idx) => `
-              <div class="setting-row">
-                <div style="flex:1;">
-                  <input class="input branch-name-input" data-branch-id="${br.id}" value="${br.name}" style="margin-bottom:4px;" />
-                  <div class="setting-desc">تفعيل هذا الفرع للعميل</div>
-                </div>
-                <label class="switch">
-                  <input type="checkbox" class="branch-unlock-toggle" data-branch-id="${br.id}"
-                    ${idx === 0 || br.unlockedForClient ? "checked" : ""} />
-                  <span class="slider"></span>
-                </label>
-              </div>
-            `
-            )
-            .join("")}
-
-          <div class="panel-title" style="margin-top:14px;"><span>اشتراك العميل</span></div>
+          <div class="panel-title"><span>إعدادات الشيفتات</span></div>
           <div class="setting-row">
             <div>
-              <div class="setting-title">تفعيل القفل عند انتهاء اشتراك العميل</div>
-              <div class="setting-desc">ينتهي بتاريخ: <strong>${expDateText}</strong></div>
+              <div class="setting-title">إجبار فتح شيفت قبل أي عملية</div>
+              <div class="setting-desc">يمنع بدء الجلسات أو إضافة بوفيه أو إنهاء الفواتير بدون شيفت مفتوح، ويربط الشيفت باسم من فتحه</div>
             </div>
             <label class="switch">
-              <input type="checkbox" id="cfgSubEnabled" ${sub.enabledForClient ? "checked" : ""} />
+              <input type="checkbox" id="cfgRequireShift" ${sc.requireShiftEnabled ? "checked" : ""} />
               <span class="slider"></span>
             </label>
           </div>
-
-          <div class="grid-2" style="margin-top:10px;">
-            <div>
-              <label style="display:block;font-weight:700;margin-bottom:6px;">نظام المدة</label>
-              <select id="cfgSubCycle" class="select">
-                <option value="30_days" ${sub.billingCycle === "30_days" ? "selected" : ""}>30 يوماً</option>
-                <option value="calendar_month" ${sub.billingCycle === "calendar_month" ? "selected" : ""}>حسب أيام الشهر بالضبط</option>
-              </select>
-            </div>
-            <div style="display:flex;align-items:flex-end;">
-              <button type="button" class="btn btn-success" style="width:100%;" id="btnRenewSubNow">تجديد الاشتراك</button>
-            </div>
-          </div>
-
-          <button type="button" class="btn btn-primary" style="width:100%;margin-top:12px;" id="saveBranchesSubBtn">حفظ الفروع والاشتراك</button>
-        </div>
-      `;
-    } else if (state.activeSettingsTab === "appearance") {
-      const appCfg = state.appearance;
-      const wpStrength = Number(appCfg.wallpaperStrength ?? 50);
-
-      bodyHtml = `
-        <div class="panel">
-          <div class="panel-title"><span>تغيير لون التطبيق بالكامل</span></div>
-          <div class="theme-swatches-grid">
-            ${THEME_PRESETS.map(
-              (t) => `
-              <div class="theme-swatch-card ${appCfg.primaryColor === t.primary ? "active" : ""}"
-                onclick="window.selectThemePreset('${t.id}')">
-                <span class="swatch-dot" style="background:${t.primary};"></span>
-                <span>${t.name}</span>
-              </div>
-            `
-            ).join("")}
-          </div>
-
-          <div class="grid-2" style="margin-top:12px;">
-            <div>
-              <label style="display:block;font-weight:700;margin-bottom:6px;">لون مخصص للتطبيق بالكامل</label>
-              <input id="cfgCustomPrimaryColor" type="color" class="input" style="height:42px;padding:4px;" value="${appCfg.primaryColor || "#7c3aed"}" />
-            </div>
-            <div style="display:flex;align-items:flex-end;">
-              <button type="button" class="btn" style="width:100%;" id="btnResetThemeColor">اللون الافتراضي</button>
-            </div>
-          </div>
-
-          <div class="panel-title" style="margin-top:16px;"><span>خلفية نسختك والكاشير</span></div>
           <div class="setting-row">
             <div>
-              <div class="setting-title">تفعيل صورة الخلفية لنسختك فقط</div>
-              <div class="setting-desc">تظهر عندك وعند الكاشير التابع لنظامك ولا تنتقل للعملاء.</div>
+              <div class="setting-title">إخفاء إجمالي الشيفت عن الكاشير</div>
+              <div class="setting-desc">يخفي أرقام الإيرادات عن الكاشير أثناء الشيفت</div>
             </div>
             <label class="switch">
-              <input type="checkbox" id="cfgWallpaperEnabled" ${appCfg.ownerOnlyWallpaperEnabled ? "checked" : ""} />
+              <input type="checkbox" id="cfgHideShiftTotal" ${sc.hideShiftTotalFromCashier ? "checked" : ""} />
               <span class="slider"></span>
             </label>
           </div>
-
-          <div class="buffet-box" style="margin-top:8px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-              <strong>درجة وضوح الخلفية وشفافية الواجهة</strong>
-              <strong style="color:#c4b5fd;" id="wpStrengthLabel">${wpStrength}%</strong>
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">إخفاء فواتير الشيفت عن الكاشير</div>
+              <div class="setting-desc">يخفي قائمة الفواتير المغلقة داخل شاشة الشيفت للكاشير</div>
             </div>
-            <input id="cfgWallpaperStrength" type="range" min="10" max="100" step="5" value="${wpStrength}" style="width:100%;" />
-            <div style="display:flex;justify-content:space-between;font-size:0.74rem;color:var(--text-muted);margin-top:3px;">
-              <span>واجهة أوضح</span>
-              <span>خلفية أقوى</span>
-            </div>
-          </div>
-
-          <input id="cfgWallpaperFile" type="file" accept="image/*" class="input" style="margin-top:8px;" />
-          <div class="grid-2" style="margin-top:12px;">
-            <button type="button" class="btn btn-primary" id="saveAppearanceBtn">حفظ الألوان والخلفية</button>
-            <button type="button" class="btn btn-danger" id="btnRemoveWallpaper">حذف الخلفية</button>
+            <label class="switch">
+              <input type="checkbox" id="cfgHideShiftInvoices" ${sc.hideShiftInvoicesFromCashier ? "checked" : ""} />
+              <span class="slider"></span>
+            </label>
           </div>
         </div>
       `;
-    } else if (state.activeSettingsTab === "qr") {
+    } else if (subTab === "qr_cfg") {
       bodyHtml = `
         <div class="panel">
           <div class="panel-title"><span>الطلب بالكود (QR)</span></div>
           <div class="setting-row">
             <div>
-              <div class="setting-title">تفعيل الطلب بالكود</div>
-              <div class="setting-desc">يظهر زر QR في كروت الأجهزة ليطلب العميل من مكانه.</div>
+              <div class="setting-title">تفعيل الطلب بالكود (QR)</div>
+              <div class="setting-desc">السماح باستقبال طلبات البوفيه عبر الكود ومراجعتها قبل إضافتها للفاتورة</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="cfgQrEnabled" ${state.settings.qr.enabled ? "checked" : ""} />
               <span class="slider"></span>
             </label>
           </div>
-          <button type="button" class="btn btn-primary" style="width:100%;margin-top:8px;" id="saveQrBtn">حفظ التغييرات</button>
         </div>
       `;
-    } else if (state.activeSettingsTab === "invoice") {
+    } else if (subTab === "invoice_cfg") {
       const inv = state.settings.invoice;
       bodyHtml = `
         <div class="panel">
           <div class="panel-title"><span>تخصيص الفاتورة</span></div>
           <div class="setting-row">
             <div>
-              <div class="setting-title">تخصيص بيانات الفاتورة</div>
-              <div class="setting-desc">تغيير اسم المحل وعبارة الترحيب في الفاتورة.</div>
+              <div class="setting-title">تفعيل اسم المحل وعبارة الشكر في الفاتورة</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="cfgInvCustom" ${inv.customEnabled ? "checked" : ""} />
               <span class="slider"></span>
             </label>
           </div>
-          <div class="grid-2" style="margin-top:10px;">
-            <div>
-              <label style="display:block;font-weight:700;margin-bottom:6px;">اسم المحل</label>
-              <input id="cfgShopName" class="input" value="${inv.shopName || ""}" />
-            </div>
-            <div>
-              <label style="display:block;font-weight:700;margin-bottom:6px;">نص الفاتورة</label>
-              <input id="cfgInvNote" class="input" value="${inv.invoiceFooterNote || ""}" />
-            </div>
+          <div style="margin-top:10px;">
+            <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;">اسم المحل في الفاتورة</label>
+            <input id="cfgInvShopName" class="input" value="${inv.shopName || ""}" style="margin-bottom:10px;" />
+            <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;">رسالة أسفل الفاتورة</label>
+            <input id="cfgInvFooter" class="input" value="${inv.invoiceFooterNote || ""}" style="margin-bottom:10px;" />
+            <button type="button" class="btn btn-primary" id="saveInvoiceCfgBtn">حفظ إعدادات الفاتورة</button>
           </div>
-          <button type="button" class="btn btn-primary" style="width:100%;margin-top:12px;" id="saveInvoiceBtn">حفظ التغييرات</button>
         </div>
       `;
-    } else if (state.activeSettingsTab === "venue") {
-      const v = state.settings.venue;
-      const allFeatures = [
-        "شاشات كبيرة / 4K",
-        "مكيف بالكامل",
-        "مأكولات ومشروبات",
-        "واي فاي / كروت نت",
-        "أجهزة PS5 / PS4",
-        "غرف VIP خاصة"
-      ];
-      const activeFeatures = Array.isArray(v.features) ? v.features : [];
-      const photos = Array.isArray(v.photos) ? v.photos : [];
-
+    } else if (subTab === "appearance") {
+      const app = state.appearance;
+      const strengthVal = Number(app.wallpaperStrength ?? 50);
       bodyHtml = `
         <div class="panel">
-          <div class="panel-title"><span>📍 بيانات المكان والإمكانيات والصور</span></div>
-
-          <div class="grid-2">
-            <div>
-              <label style="display:block;font-weight:700;margin-bottom:6px;">اسم المكان</label>
-              <input id="cfgVenueName" class="input" value="${v.venueName || ""}" />
-            </div>
-            <div>
-              <label style="display:block;font-weight:700;margin-bottom:6px;">العنوان</label>
-              <input id="cfgVenueAddr" class="input" value="${v.address || ""}" />
-            </div>
+          <div class="panel-title"><span>المظهر والألوان</span></div>
+          <div class="theme-swatches-grid">
+            ${THEME_PRESETS.map(
+              (t) => `
+              <button type="button" class="swatch-btn ${app.themeId === t.id ? "active" : ""}" onclick="window.applyThemePreset('${t.id}')">
+                <span class="swatch-dot" style="background:${t.primary};"></span>
+                <span>${t.name}</span>
+              </button>
+            `
+            ).join("")}
           </div>
 
-          <div style="margin-top:10px;">
-            <label style="display:block;font-weight:700;margin-bottom:6px;">رابط الموقع / الخريطة</label>
-            <input id="cfgVenueUrl" class="input" placeholder="https://..." value="${v.storeOrMapUrl || ""}" />
+          <div style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <label style="font-size:0.82rem;font-weight:700;">لون مخصص:</label>
+            <input type="color" id="customColorPicker" value="${app.primaryColor || "#7c3aed"}" style="width:54px;height:36px;border:none;background:transparent;cursor:pointer;" />
           </div>
 
-          <div style="margin-top:14px;">
-            <label style="display:block;font-weight:800;margin-bottom:8px;">إمكانيات ومميزات المكان:</label>
-            <div class="grid-2">
-              ${allFeatures.map(f => `
-                <div class="setting-row" style="margin-bottom:0;padding:10px;">
-                  <span style="font-size:0.82rem;font-weight:700;">${f}</span>
-                  <label class="switch">
-                    <input type="checkbox" class="venue-feat-chk" value="${f}" ${activeFeatures.includes(f) ? "checked" : ""} />
-                    <span class="slider"></span>
-                  </label>
+          ${
+            state.editionMode === "owner_system"
+              ? `
+                <div style="margin-top:14px;border-top:1px solid var(--border-subtle);padding-top:12px;">
+                  <div class="setting-row">
+                    <div>
+                      <div class="setting-title">خلفية مخصصة للمالك فقط</div>
+                      <div class="setting-desc">تظهر في وضع المالك فقط ولا تظهر في نسخة العميل</div>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="cfgOwnerWpEnabled" ${app.ownerOnlyWallpaperEnabled ? "checked" : ""} />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                  <div style="margin-top:8px;">
+                    <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;">رفع صورة خلفية من جهازك</label>
+                    <input type="file" accept="image/*" id="ownerWallpaperFileInput" class="input" />
+                  </div>
+                  <div style="margin-top:10px;">
+                    <div style="display:flex;justify-content:space-between;font-size:0.8rem;font-weight:700;margin-bottom:4px;">
+                      <span>قوة وضوح الخلفية</span>
+                      <span id="wpStrengthLabel">${strengthVal}%</span>
+                    </div>
+                    <input type="range" id="ownerWallpaperStrength" min="10" max="100" value="${strengthVal}" style="width:100%;" />
+                  </div>
                 </div>
-              `).join("")}
+              `
+              : ""
+          }
+        </div>
+      `;
+    } else if (subTab === "venue_cfg") {
+      const v = state.settings.venue;
+      bodyHtml = `
+        <div class="panel">
+          <div class="panel-title"><span>صفحة المكان والتعريف</span></div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">إظهار صفحة المكان</div>
+              <div class="setting-desc">عرض بيانات المكان والمميزات والصور</div>
             </div>
+            <label class="switch">
+              <input type="checkbox" id="cfgVenueVis" ${v.visibilityEnabled ? "checked" : ""} />
+              <span class="slider"></span>
+            </label>
           </div>
-
-          <div style="margin-top:12px;">
-            <label style="display:block;font-weight:700;margin-bottom:6px;">ملاحظات ومميزات إضافية للمكان:</label>
-            <input id="cfgVenueExtraNotes" class="input" placeholder="اكتب أي تفاصيل أو مواصفات إضافية..." value="${v.extraNotes || ""}" />
+          <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+            <input id="cfgVenueName" class="input" placeholder="اسم المكان" value="${v.venueName || ""}" />
+            <input id="cfgVenueAddr" class="input" placeholder="العنوان" value="${v.address || ""}" />
+            <input id="cfgVenueUrl" class="input" placeholder="رابط الموقع أو المتجر" value="${v.storeOrMapUrl || ""}" />
+            <textarea id="cfgVenueNotes" class="textarea" placeholder="ملاحظات إضافية">${v.extraNotes || ""}</textarea>
+            <button type="button" class="btn btn-primary" id="saveVenueCfgBtn">حفظ بيانات المكان</button>
           </div>
-
-          <div class="panel-title" style="margin-top:16px;"><span>📸 صور المكان (${photos.length})</span></div>
-          <input id="cfgVenuePhotoInput" type="file" accept="image/*" multiple class="input" style="margin-bottom:10px;" />
-
-          ${photos.length > 0 ? `
-            <div class="grid-2" style="margin-bottom:12px;">
-              ${photos.map((src, idx) => `
-                <div style="position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--border-subtle);">
-                  <img src="${src}" style="width:100%;height:110px;object-fit:cover;display:block;" />
-                  <button type="button" class="btn btn-danger" style="position:absolute;top:6px;left:6px;padding:3px 8px;font-size:0.72rem;"
-                    onclick="window.removeVenuePhoto(${idx})">حذف</button>
-                </div>
-              `).join("")}
-            </div>
-          ` : `<div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:10px;">لم يتم إضافة صور للمكان بعد</div>`}
-
-          <button type="button" class="start-gradient-btn" style="width:100%;padding:12px;" id="saveVenueBtn">💾 حفظ بيانات وصور المكان</button>
         </div>
       `;
     }
 
     container.innerHTML = `
-      <div class="settings-tabs" id="settingsTabsBar">
+      <div class="settings-subtabs">
         ${tabs
           .map(
-            (t) => `<button type="button" class="filter-chip ${state.activeSettingsTab === t.id ? "active" : ""}" data-stab="${t.id}"
-              onclick="window.setSettingsTab('${t.id}')">${t.label}</button>`
+            (t) => `<button type="button" class="subtab-btn ${subTab === t.id ? "active" : ""}"
+              onclick="window.setSettingsSubTab('${t.id}')">${t.label}</button>`
           )
           .join("")}
       </div>
       ${bodyHtml}
     `;
 
-    const activeTabBtn = document.querySelector(`#settingsTabsBar .filter-chip[data-stab="${state.activeSettingsTab}"]`);
-    if (activeTabBtn && activeTabBtn.scrollIntoView) {
-      activeTabBtn.scrollIntoView({ behavior: "auto", inline: "center", block: "nearest" });
-    }
+    bindSettingsEvents(subTab);
+  }
 
-    document.getElementById("saveProfileBtn")?.addEventListener("click", () => {
-      state.profile.ownerName = document.getElementById("profOwnerName").value.trim() || "Ozil PS — Owner";
-      state.profile.email = document.getElementById("profEmail").value.trim();
-      const biz = document.getElementById("profBusinessName").value.trim();
-      if (biz) {
-        state.profile.businessName = biz;
-        if (state.branches && state.branches[0]) state.branches[0].name = biz;
-      }
-      const ownerEmp = state.employees.find((e) => e.id === "emp-owner");
-      if (ownerEmp) ownerEmp.name = state.profile.ownerName;
-      addAuditLog("تحديث الملف الشخصي", state.profile.ownerName, true);
-      saveState();
-      renderAll();
-      showToast("تم حفظ بيانات الملف الشخصي");
-    });
-
-    document.getElementById("savePermissionsBtn")?.addEventListener("click", () => {
-      document.querySelectorAll(".perm-toggle").forEach((el) => {
-        state.settings.permissions[el.dataset.permKey] = el.checked;
-      });
-      (state.employees || []).forEach((emp) => {
-        if (emp.role === "cashier") {
-          emp.permissions = { ...state.settings.permissions };
-        }
-      });
-      addAuditLog("تحديث صلاحيات الكاشير", "تم حفظ الصلاحيات بواسطة المالك", true);
-      saveState();
-      renderAll();
-      showToast("تم حفظ صلاحيات الكاشير");
-    });
-
-    document.getElementById("saveShiftSecurityBtn")?.addEventListener("click", () => {
-      state.settings.shiftConfig.requireShiftEnabled = document.getElementById("cfgRequireShift").checked;
-      state.settings.shiftConfig.hideShiftTotalFromCashier = document.getElementById("cfgHideShiftTotal").checked;
-      state.settings.shiftConfig.hideShiftInvoicesFromCashier = document.getElementById("cfgHideShiftInvoices").checked;
-      addAuditLog("تحديث إدارة الشيفتات", state.settings.shiftConfig.requireShiftEnabled ? "الشيفت إلزامي" : "الشيفت اختياري", true);
-      saveState();
-      renderAll();
-      showToast("تم حفظ إعدادات الشيفتات");
-    });
-
-    document.getElementById("saveBranchesSubBtn")?.addEventListener("click", () => {
-      const mode = document.getElementById("cfgEditionMode").value;
-      state.editionMode = mode;
-
-      document.querySelectorAll(".branch-name-input").forEach((inp) => {
-        const br = state.branches.find((b) => b.id === inp.dataset.branchId);
-        if (br && inp.value.trim()) br.name = inp.value.trim();
+  function bindSettingsEvents(subTab) {
+    if (subTab === "profile") {
+      document.getElementById("saveProfileBtn")?.addEventListener("click", () => {
+        state.profile.ownerName = document.getElementById("profOwnerName").value.trim() || "المالك";
+        state.profile.businessName = document.getElementById("profBizName").value.trim() || "C.Nopel";
+        state.profile.email = document.getElementById("profEmail").value.trim();
+        addAuditLog("تحديث بيانات الحساب", state.profile.businessName, true);
+        saveState();
+        renderAll();
+        showToast("تم حفظ معلومات الحساب");
       });
 
-      document.querySelectorAll(".branch-unlock-toggle").forEach((chk, idx) => {
-        const br = state.branches.find((b) => b.id === chk.dataset.branchId);
-        if (br) br.unlockedForClient = idx === 0 ? true : chk.checked;
+      document.getElementById("subEnabledToggle")?.addEventListener("change", (e) => {
+        state.subscription.enabledForClient = e.target.checked;
+        saveState();
+        renderAll();
       });
 
-      const enabledSub = document.getElementById("cfgSubEnabled").checked;
-      const cycle = document.getElementById("cfgSubCycle").value;
-      const prevCycle = state.subscription.billingCycle;
-      state.subscription.enabledForClient = enabledSub;
-      state.subscription.billingCycle = cycle;
-
-      if (enabledSub && prevCycle !== cycle) {
+      document.getElementById("subCycleSelect")?.addEventListener("change", (e) => {
+        state.subscription.billingCycle = e.target.value;
         state.subscription.expiresAt =
-          cycle === "calendar_month"
+          e.target.value === "end_of_month"
             ? getEndOfCurrentMonthTimestamp(Date.now())
             : addThirtyDaysTimestamp(Date.now());
-      }
+        saveState();
+        renderAll();
+        showToast("تم تحديث دورة الاشتراك");
+      });
 
-      const allowed = getAvailableBranchesForCurrentMode();
-      if (!allowed.some((b) => b.id === state.activeBranchId)) {
-        state.activeBranchId = allowed[0].id;
-      }
+      document.getElementById("saveBranchesBtn")?.addEventListener("click", () => {
+        document.querySelectorAll(".branch-name-input").forEach((inp) => {
+          const idx = Number(inp.dataset.brIdx);
+          if (state.branches[idx]) {
+            state.branches[idx].name = inp.value.trim() || `الفرع ${idx + 1}`;
+          }
+        });
+        document.querySelectorAll(".branch-client-chk").forEach((chk) => {
+          const idx = Number(chk.dataset.brIdx);
+          if (state.branches[idx]) {
+            state.branches[idx].unlockedForClient = chk.checked;
+          }
+        });
+        addAuditLog("تحديث الفروع", "تم حفظ أسماء وصلاحيات الفروع", true);
+        saveState();
+        renderAll();
+        showToast("تم حفظ بيانات الفروع");
+      });
 
-      addAuditLog("تحديث الفروع والاشتراك", mode === "owner_system" ? "نسخة المالك" : "نسخة عميل", true);
-      saveState();
-      renderAll();
-      showToast("تم حفظ الفروع والاشتراك");
-    });
+      document.getElementById("activeBranchSelect")?.addEventListener("change", (e) => {
+        state.activeBranchId = e.target.value;
+        saveLocalAuth();
+        lastCloudHash = "";
+        pullFromFirebase(true);
+        renderAll();
+        showToast("تم التبديل إلى الفرع المحدد");
+      });
+    } else if (subTab === "employees") {
+      document.getElementById("btnAddEmployee")?.addEventListener("click", () => {
+        openSubModal(`
+          <div class="modal-header">
+            <h3>إضافة موظف كاشير</h3>
+            <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <input id="newEmpName" class="input" placeholder="اسم الموظف (مثال: أحمد كاشير)" />
+            <input id="newEmpPin" class="input" placeholder="الرقم السري PIN (مثال: 2222)" value="2222" />
+            <button type="button" class="btn btn-primary" id="saveNewEmpBtn">حفظ الموظف</button>
+          </div>
+        `);
 
-    document.getElementById("btnRenewSubNow")?.addEventListener("click", () => {
-      state.subscription.billingCycle = document.getElementById("cfgSubCycle").value;
-      renewClientSubscription();
-    });
+        document.getElementById("saveNewEmpBtn").onclick = () => {
+          const name = document.getElementById("newEmpName").value.trim();
+          const pin = (document.getElementById("newEmpPin").value || "").trim() || "2222";
+          if (!name) return;
+          state.employees.push({
+            id: "emp-" + Date.now(),
+            name,
+            role: "cashier",
+            pin,
+            permissions: { ...DEFAULT_PERMISSIONS }
+          });
+          addAuditLog("إضافة موظف", `${name} (PIN: ${pin})`, true);
+          saveState();
+          closeSubModal();
+          renderAll();
+          showToast("تم إضافة الموظف بنجاح");
+        };
+      });
+    } else if (subTab === "permissions") {
+      document.querySelectorAll(".perm-toggle-chk").forEach((chk) => {
+        chk.onchange = () => {
+          const key = chk.dataset.permKey;
+          state.settings.permissions[key] = chk.checked;
+          state.employees.forEach((emp) => {
+            if (emp.role !== "owner") {
+              if (!emp.permissions) emp.permissions = { ...DEFAULT_PERMISSIONS };
+              emp.permissions[key] = chk.checked;
+            }
+          });
+          addAuditLog("تعديل صلاحيات الكاشير", `${key}: ${chk.checked ? "مفعّل" : "مقفول"}`, true);
+          saveState();
+        };
+      });
+    } else if (subTab === "billing") {
+      document.getElementById("cfgRoundToFive")?.addEventListener("change", (e) => {
+        state.settings.billing.roundToFive = e.target.checked;
+        saveState();
+        renderAll();
+      });
+      document.getElementById("cfgStopAtFixedEnd")?.addEventListener("change", (e) => {
+        state.settings.billing.allowOvertimeOnFixed = e.target.checked;
+        saveState();
+        renderAll();
+      });
+      document.getElementById("cfgAllowDiscount")?.addEventListener("change", (e) => {
+        state.settings.billing.allowDiscount = e.target.checked;
+        saveState();
+        renderAll();
+      });
+      document.getElementById("cfgPrepaid")?.addEventListener("change", (e) => {
+        state.settings.billing.prepaidEnabled = e.target.checked;
+        saveState();
+        renderAll();
+      });
+      document.getElementById("cfgGamePricing")?.addEventListener("change", (e) => {
+        state.settings.billing.gamePricingEnabled = e.target.checked;
+        saveState();
+        renderAll();
+      });
+    } else if (subTab === "shifts_cfg") {
+      document.getElementById("cfgRequireShift")?.addEventListener("change", (e) => {
+        state.settings.shiftConfig.requireShiftEnabled = e.target.checked;
+        saveState();
+        renderAll();
+      });
+      document.getElementById("cfgHideShiftTotal")?.addEventListener("change", (e) => {
+        state.settings.shiftConfig.hideShiftTotalFromCashier = e.target.checked;
+        saveState();
+        renderAll();
+      });
+      document.getElementById("cfgHideShiftInvoices")?.addEventListener("change", (e) => {
+        state.settings.shiftConfig.hideShiftInvoicesFromCashier = e.target.checked;
+        saveState();
+        renderAll();
+      });
+    } else if (subTab === "qr_cfg") {
+      document.getElementById("cfgQrEnabled")?.addEventListener("change", (e) => {
+        state.settings.qr.enabled = e.target.checked;
+        saveState();
+        renderAll();
+      });
+    } else if (subTab === "invoice_cfg") {
+      document.getElementById("cfgInvCustom")?.addEventListener("change", (e) => {
+        state.settings.invoice.customEnabled = e.target.checked;
+        saveState();
+      });
+      document.getElementById("saveInvoiceCfgBtn")?.addEventListener("click", () => {
+        state.settings.invoice.customEnabled = Boolean(document.getElementById("cfgInvCustom")?.checked);
+        state.settings.invoice.shopName = document.getElementById("cfgInvShopName").value.trim();
+        state.settings.invoice.invoiceFooterNote = document.getElementById("cfgInvFooter").value.trim();
+        saveState();
+        showToast("تم حفظ إعدادات الفاتورة");
+      });
+    } else if (subTab === "appearance") {
+      document.getElementById("customColorPicker")?.addEventListener("input", (e) => {
+        const hex = e.target.value;
+        const pal = derivePaletteFromHex(hex);
+        state.appearance.themeId = "custom";
+        state.appearance.primaryColor = hex;
+        state.appearance.primaryHoverColor = hex;
+        state.appearance.bgMain = pal.bgMain;
+        state.appearance.bgSurface = pal.bgSurface;
+        state.appearance.bgCard = pal.bgCard;
+        state.appearance.bgInput = pal.bgInput;
+        applyThemeAndWallpaper();
+        saveState();
+      });
 
-    document.getElementById("btnResetThemeColor")?.addEventListener("click", () => {
-      selectThemePreset("royal-purple");
-    });
+      document.getElementById("cfgOwnerWpEnabled")?.addEventListener("change", (e) => {
+        state.appearance.ownerOnlyWallpaperEnabled = e.target.checked;
+        applyThemeAndWallpaper();
+        saveState();
+      });
 
-    const strengthSlider = document.getElementById("cfgWallpaperStrength");
-    if (strengthSlider) {
-      strengthSlider.oninput = (e) => {
+      document.getElementById("ownerWallpaperFileInput")?.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.appearance.ownerOnlyWallpaperDataUrl = String(reader.result || "");
+          state.appearance.ownerOnlyWallpaperEnabled = true;
+          applyThemeAndWallpaper();
+          saveState();
+          renderAll();
+          showToast("تم تعيين خلفية المالك بنجاح");
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById("ownerWallpaperStrength")?.addEventListener("input", (e) => {
         const val = Number(e.target.value || 50);
         state.appearance.wallpaperStrength = val;
         const lbl = document.getElementById("wpStrengthLabel");
         if (lbl) lbl.textContent = `${val}%`;
         applyThemeAndWallpaper();
-      };
-    }
-
-    document.getElementById("btnRemoveWallpaper")?.addEventListener("click", () => {
-      state.appearance.ownerOnlyWallpaperDataUrl = "";
-      state.appearance.ownerOnlyWallpaperEnabled = false;
-      saveState();
-      renderAll();
-      showToast("تمت إزالة الخلفية");
-    });
-
-    document.getElementById("saveAppearanceBtn")?.addEventListener("click", () => {
-      const pickedColor = document.getElementById("cfgCustomPrimaryColor").value;
-      if (pickedColor) {
-        const derived = derivePaletteFromHex(pickedColor);
-        state.appearance.primaryColor = pickedColor;
-        state.appearance.primaryHoverColor = pickedColor;
-        state.appearance.bgMain = derived.bgMain;
-        state.appearance.bgSurface = derived.bgSurface;
-        state.appearance.bgCard = derived.bgCard;
-        state.appearance.bgInput = derived.bgInput;
-      }
-      state.appearance.ownerOnlyWallpaperEnabled = document.getElementById("cfgWallpaperEnabled").checked;
-      if (strengthSlider) state.appearance.wallpaperStrength = Number(strengthSlider.value || 50);
-
-      const fileInput = document.getElementById("cfgWallpaperFile");
-      const file = fileInput && fileInput.files && fileInput.files[0];
-
-      const finalizeSave = () => {
-        addAuditLog("تحديث الألوان والخلفية", "تم حفظ المظهر الجديد", true);
         saveState();
-        renderAll();
-        showToast("تم حفظ الألوان والخلفية وتطبيقها فوراً");
-      };
-
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const img = new Image();
-          img.onload = () => {
-            const canvas = document.createElement("canvas");
-            const maxDim = 960;
-            let w = img.width;
-            let h = img.height;
-            if (w > maxDim || h > maxDim) {
-              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-              else { w = Math.round((w * maxDim) / h); h = maxDim; }
-            }
-            canvas.width = w;
-            canvas.height = h;
-            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-            state.appearance.ownerOnlyWallpaperDataUrl = canvas.toDataURL("image/jpeg", 0.72);
-            state.appearance.ownerOnlyWallpaperEnabled = true;
-            finalizeSave();
-          };
-          img.src = String(reader.result || "");
-        };
-        reader.readAsDataURL(file);
-      } else {
-        finalizeSave();
-      }
-    });
-
-    document.getElementById("saveBillingBtn")?.addEventListener("click", () => {
-      state.settings.billing.roundToFive = document.getElementById("cfgRoundFive").checked;
-      state.settings.billing.allowOvertimeOnFixed = document.getElementById("cfgOvertimeFixed").checked;
-      state.settings.billing.allowDiscount = document.getElementById("cfgAllowDiscount").checked;
-      state.settings.billing.prepaidEnabled = document.getElementById("cfgPrepaidEnabled").checked;
-      state.settings.billing.gamePricingEnabled = document.getElementById("cfgGamePricing").checked;
-      addAuditLog("تحديث إعدادات الحسابات", "تم حفظ إعدادات الحسابات", true);
-      saveState();
-      renderAll();
-      showToast("تم حفظ إعدادات الحسابات");
-    });
-
-    document.getElementById("saveQrBtn")?.addEventListener("click", () => {
-      state.settings.qr.enabled = document.getElementById("cfgQrEnabled").checked;
-      addAuditLog("تحديث إعداد QR", state.settings.qr.enabled ? "تم التفعيل" : "تم الإيقاف", true);
-      saveState();
-      renderAll();
-      showToast("تم حفظ إعداد QR");
-    });
-
-    document.getElementById("saveInvoiceBtn")?.addEventListener("click", () => {
-      state.settings.invoice.customEnabled = document.getElementById("cfgInvCustom").checked;
-      state.settings.invoice.shopName = document.getElementById("cfgShopName").value.trim() || "Ozil PS 2";
-      state.settings.invoice.invoiceFooterNote = document.getElementById("cfgInvNote").value.trim();
-      addAuditLog("تحديث تخصيص الفاتورة", state.settings.invoice.shopName, true);
-      saveState();
-      renderAll();
-      showToast("تم حفظ بيانات الفاتورة");
-    });
-
-    document.getElementById("saveVenueBtn")?.addEventListener("click", () => {
-      state.settings.venue.venueName = document.getElementById("cfgVenueName").value.trim();
-      state.settings.venue.address = document.getElementById("cfgVenueAddr").value.trim();
-      state.settings.venue.storeOrMapUrl = document.getElementById("cfgVenueUrl").value.trim();
-      state.settings.venue.extraNotes = document.getElementById("cfgVenueExtraNotes").value.trim();
-
-      const checkedFeats = [];
-      document.querySelectorAll(".venue-feat-chk:checked").forEach((c) => checkedFeats.push(c.value));
-      state.settings.venue.features = checkedFeats;
-
-      const photoInput = document.getElementById("cfgVenuePhotoInput");
-      const files = photoInput && photoInput.files ? Array.from(photoInput.files) : [];
-
-      const finishVenueSave = () => {
-        addAuditLog("تحديث بيانات المكان", state.settings.venue.venueName || "تم الحفظ", true);
-        saveState();
-        renderAll();
-        showToast("تم حفظ بيانات وصور المكان");
-      };
-
-      if (files.length === 0) {
-        finishVenueSave();
-        return;
-      }
-
-      let processed = 0;
-      files.slice(0, 4).forEach((f) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const img = new Image();
-          img.onload = () => {
-            const canvas = document.createElement("canvas");
-            const maxDim = 720;
-            let w = img.width;
-            let h = img.height;
-            if (w > maxDim || h > maxDim) {
-              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-              else { w = Math.round((w * maxDim) / h); h = maxDim; }
-            }
-            canvas.width = w;
-            canvas.height = h;
-            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-            if (!Array.isArray(state.settings.venue.photos)) state.settings.venue.photos = [];
-            state.settings.venue.photos.push(canvas.toDataURL("image/jpeg", 0.68));
-            processed++;
-            if (processed >= Math.min(files.length, 4)) finishVenueSave();
-          };
-          img.src = String(reader.result || "");
-        };
-        reader.readAsDataURL(f);
       });
-    });
+    } else if (subTab === "venue_cfg") {
+      document.getElementById("cfgVenueVis")?.addEventListener("change", (e) => {
+        state.settings.venue.visibilityEnabled = e.target.checked;
+        saveState();
+      });
+      document.getElementById("saveVenueCfgBtn")?.addEventListener("click", () => {
+        state.settings.venue.visibilityEnabled = Boolean(document.getElementById("cfgVenueVis")?.checked);
+        state.settings.venue.venueName = document.getElementById("cfgVenueName").value.trim();
+        state.settings.venue.address = document.getElementById("cfgVenueAddr").value.trim();
+        state.settings.venue.storeOrMapUrl = document.getElementById("cfgVenueUrl").value.trim();
+        state.settings.venue.extraNotes = document.getElementById("cfgVenueNotes").value.trim();
+        saveState();
+        showToast("تم حفظ بيانات المكان");
+      });
+    }
   }
 
-  function removeVenuePhoto(idx) {
-    if (!Array.isArray(state.settings.venue.photos)) return;
-    state.settings.venue.photos.splice(idx, 1);
-    saveState();
-    renderAll();
-    showToast("تم حذف الصورة");
-  }
-
-  function openEmployeeEditorModal(empId) {
-    const existing = empId ? (state.employees || []).find((e) => e.id === empId) : null;
+  function openEditEmployeeModal(empId) {
+    const emp = state.employees.find((e) => e.id === empId);
+    if (!emp) return;
     openSubModal(`
       <div class="modal-header">
-        <h3>${existing ? `تعديل موظف — ${existing.name}` : "إضافة موظف جديد"}</h3>
+        <h3>تعديل الموظف — ${emp.name}</h3>
         <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px;">
-        <div>
-          <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;">اسم الموظف</label>
-          <input id="empEditName" class="input" placeholder="مثال: أحمد / عمر" value="${existing ? existing.name : ""}" />
-        </div>
-        <div>
-          <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;">الدور</label>
-          <select id="empEditRole" class="select">
-            <option value="cashier" ${(!existing || existing.role === "cashier") ? "selected" : ""}>🛡️ كاشير</option>
-            <option value="owner" ${(existing && existing.role === "owner") ? "selected" : ""}>👑 مالك</option>
-          </select>
-        </div>
-        <div>
-          <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;">الرقم السري للدخول (PIN)</label>
-          <input id="empEditPin" class="input" placeholder="مثال: 1122" value="${existing ? existing.pin : ""}" />
-        </div>
-        <button type="button" class="btn btn-primary" id="saveEmpEditorBtn">حفظ الموظف</button>
+        <input id="editEmpNameInput" class="input" value="${emp.name}" />
+        <input id="editEmpPinInput" class="input" value="${emp.pin}" placeholder="الرقم السري PIN" />
+        <button type="button" class="btn btn-primary" id="saveEditEmpBtn">حفظ</button>
       </div>
     `);
-
-    document.getElementById("saveEmpEditorBtn").onclick = () => {
-      const name = document.getElementById("empEditName").value.trim();
-      const pin = document.getElementById("empEditPin").value.trim();
-      const role = document.getElementById("empEditRole").value;
-      if (!name || !pin) {
-        showToast("يرجى كتابة الاسم والرقم السري");
-        return;
-      }
-      if (existing) {
-        existing.name = name;
-        existing.pin = pin;
-        existing.role = role;
-        addAuditLog("تعديل موظف", name, true);
-      } else {
-        state.employees.push({
-          id: "emp-" + Date.now(),
-          name,
-          role,
-          pin,
-          permissions: { ...state.settings.permissions }
-        });
-        addAuditLog("إضافة موظف جديد", name, true);
-      }
+    document.getElementById("saveEditEmpBtn").onclick = () => {
+      emp.name = document.getElementById("editEmpNameInput").value.trim() || emp.name;
+      emp.pin = (document.getElementById("editEmpPinInput").value || "").trim() || emp.pin;
+      addAuditLog("تعديل بيانات موظف", `${emp.name} (PIN: ${emp.pin})`, true);
       saveState();
       closeSubModal();
       renderAll();
-      showToast("تم حفظ بيانات الموظف");
+      showToast("تم تحديث بيانات الموظف");
     };
   }
 
-  function deleteEmployeeItem(empId) {
-    if (empId === "emp-owner") return;
-    const idx = (state.employees || []).findIndex((e) => e.id === empId);
-    if (idx === -1) return;
+  function deleteEmployee(empId) {
+    const idx = state.employees.findIndex((e) => e.id === empId);
+    if (idx === -1 || state.employees[idx].role === "owner") return;
     const removed = state.employees[idx];
     state.employees.splice(idx, 1);
     addAuditLog("حذف موظف", removed.name, true);
     saveState();
     renderAll();
-    showToast(`تم حذف ${removed.name}`);
+    showToast("تم حذف الموظف");
   }
 
-  function selectThemePreset(presetId) {
-    const preset = THEME_PRESETS.find((t) => t.id === presetId) || THEME_PRESETS[0];
+  function applyThemePreset(themeId) {
+    const preset = THEME_PRESETS.find((t) => t.id === themeId);
+    if (!preset) return;
     state.appearance.themeId = preset.id;
     state.appearance.primaryColor = preset.primary;
     state.appearance.primaryHoverColor = preset.hover;
@@ -4116,257 +3956,439 @@
     state.appearance.bgSurface = preset.bgSurface;
     state.appearance.bgCard = preset.bgCard;
     state.appearance.bgInput = preset.bgInput;
+    applyThemeAndWallpaper();
     saveState();
     renderAll();
-    showToast(`تم تغيير لون التطبيق إلى: ${preset.name}`);
+    showToast(`تم تطبيق ثيم ${preset.name}`);
   }
 
-  function renderAlertsAndHeader() {
+  function renewClientSubscription() {
+    const now = Date.now();
+    state.subscription.expiresAt =
+      state.subscription.billingCycle === "end_of_month"
+        ? getEndOfCurrentMonthTimestamp(now)
+        : addThirtyDaysTimestamp(now);
+    addAuditLog("تجديد اشتراك العميل", `حتى ${new Date(state.subscription.expiresAt).toLocaleDateString("ar-EG")}`, true);
+    saveState();
+    renderAll();
+    showToast("تم تجديد الاشتراك بنجاح");
+  }
+
+  function toggleEditionMode() {
+    if (!isOwner()) {
+      showToast("تبديل النسخة متاح للمالك فقط");
+      return;
+    }
+    state.editionMode = state.editionMode === "owner_system" ? "client_license" : "owner_system";
+    if (state.editionMode === "client_license") {
+      const allowed = getAvailableBranchesForCurrentMode();
+      if (!allowed.some((b) => b.id === state.activeBranchId)) {
+        state.activeBranchId = allowed[0].id;
+      }
+    }
+    addAuditLog("تبديل وضع النسخة", state.editionMode === "owner_system" ? "نظام المالك" : "نسخة العميل", true);
     applyThemeAndWallpaper();
-    updateNetworkIndicator();
+    saveState();
+    closeDrawer();
+    renderAll();
+    showToast(state.editionMode === "owner_system" ? "تم التفعيل: نظام المالك" : "تم التفعيل: نسخة العميل");
+  }
 
-    const busyUnits = state.units.filter((u) => Boolean(u.session));
-    const activeUnitsEl = document.getElementById("activeUnitsCount");
-    if (activeUnitsEl) activeUnitsEl.textContent = String(busyUnits.length);
-
-    const activeBr = state.branches.find((b) => b.id === state.activeBranchId) || state.branches[0];
-    const brName = activeBr ? activeBr.name : "Ozil PS 2";
-    const branchLabelEl = document.getElementById("activeBranchNameLabel");
-    if (branchLabelEl) branchLabelEl.textContent = brName;
-
-    const pageTitles = {
-      home: "الرئيسية",
-      manage_devices: "الأجهزة",
-      manage_tables: "الترابيزات",
-      manage_rooms: "الغرف",
-      manage_cafe: "كافيه",
-      buffet: "البوفيه والمخزون",
-      shifts: "الشيفت",
-      reports: "التقارير",
-      audit: "سجل المراقبة",
-      settings: "الإعدادات"
-    };
-    const topTitleEl = document.getElementById("topPageBranchTitle");
-    if (topTitleEl) {
-      topTitleEl.textContent = `${pageTitles[state.activeMainTab] || "الرئيسية"} — ${brName}`;
-    }
-
-    const lastInvoice = getLastClosedInvoice();
-    const floatingBtn = document.getElementById("floatingInvoiceBtn");
-    if (floatingBtn) {
-      if (lastInvoice && state.activeMainTab === "home") {
-        floatingBtn.classList.remove("hidden");
-        floatingBtn.innerHTML = `<span>🧾 الفاتورة</span><span class="floating-count">${lastInvoice.unitName || "✓"}</span>`;
-        floatingBtn.onclick = () => openLastClosedInvoiceModal(lastInvoice);
-      } else {
-        floatingBtn.classList.add("hidden");
-      }
-    }
-
+  function renderDrawer() {
     const emp = getCurrentEmployee();
-    const roleBadge = document.getElementById("activeRoleBadge");
-    if (roleBadge) {
-      roleBadge.textContent = emp ? `${emp.name} (${isOwner() ? "مالك" : "كاشير"})` : (isOwner() ? "المالك" : "كاشير");
+    const activeBranch = state.branches.find((b) => b.id === state.activeBranchId) || state.branches[0];
+    const pendingQrCount = state.qrOrders.filter((o) => o.status === "pending").length;
+
+    const badgeEl = document.getElementById("drawerRoleBadge");
+    if (badgeEl) {
+      badgeEl.textContent = isOwner()
+        ? `👑 ${emp.name} (${activeBranch ? activeBranch.name : ""})`
+        : `👤 ${emp.name} (${activeBranch ? activeBranch.name : ""})`;
     }
 
-    const qrBtn = document.getElementById("btnQrInboxDrawer");
-    const pendingQr = state.qrOrders.filter((o) => o.status === "pending").length;
+    const modeBtn = document.getElementById("drawerEditionModeBtn");
+    if (modeBtn) {
+      if (!isOwner()) {
+        modeBtn.classList.add("hidden");
+      } else {
+        modeBtn.classList.remove("hidden");
+        modeBtn.textContent =
+          state.editionMode === "owner_system"
+            ? "🔄 التبديل إلى: نسخة العميل"
+            : "👑 العودة إلى: نظام المالك";
+      }
+    }
+
+    const navItems = [
+      { id: "home", label: "🏠 الرئيسية", perm: "page_home" },
+      { id: "manage_devices", label: "🎮 الأجهزة", perm: "page_devices" },
+      { id: "manage_tables", label: "🏓 الترابيزات", perm: "page_tables" },
+      { id: "manage_rooms", label: "🚪 الغرف", perm: "page_rooms" },
+      { id: "manage_cafe", label: "☕ طاولات الكافيه", perm: "page_cafe" },
+      { id: "buffet", label: "🛒 البوفيه والمخزون", perm: "page_buffet" },
+      { id: "reports", label: "📊 التقارير المالية", perm: "page_reports" },
+      { id: "shifts", label: "🕒 الشيفت", perm: "page_shifts" },
+      { id: "audit", label: "🛡️ سجل المراقبة", perm: "page_audit" },
+      { id: "settings", label: "⚙️ الإعدادات", perm: "page_settings", ownerOnly: true }
+    ];
+
+    const navContainer = document.getElementById("drawerNavList");
+    if (navContainer) {
+      navContainer.innerHTML = navItems
+        .map((item) => {
+          if (item.ownerOnly && !isOwner()) return "";
+          const allowed = item.ownerOnly ? isOwner() : hasPerm(item.perm);
+          const active = state.activeMainTab === item.id;
+          return `
+            <button type="button" class="drawer-item ${active ? "active" : ""} ${allowed ? "" : "locked"}"
+              onclick="window.navigateMainTab('${item.id}')">
+              <span>${item.label}</span>
+              <span>${allowed ? (active ? "●" : "") : "??"}</span>
+            </button>
+          `;
+        })
+        .join("");
+    }
+
+    const qrBtn = document.getElementById("drawerQrBtn");
     if (qrBtn) {
-      if (state.settings.qr.enabled) {
-        qrBtn.classList.remove("hidden");
-        const pendingQrEl = document.getElementById("pendingQrCount");
-        if (pendingQrEl) pendingQrEl.textContent = String(pendingQr);
+      qrBtn.classList.toggle("hidden", !state.settings.qr.enabled);
+      qrBtn.textContent = `📱 طلبات QR (${pendingQrCount})`;
+    }
+  }
+
+  function renderHeaderAndFooter() {
+    const activeBranch = state.branches.find((b) => b.id === state.activeBranchId) || state.branches[0];
+    const branchBtn = document.getElementById("headerBranchBtn");
+    if (branchBtn) {
+      branchBtn.textContent = activeBranch ? activeBranch.name : "الفرع";
+    }
+
+    const pendingQrCount = state.qrOrders.filter((o) => o.status === "pending").length;
+    const qrBadge = document.getElementById("headerQrBadge");
+    if (qrBadge) {
+      if (state.settings.qr.enabled && pendingQrCount > 0) {
+        qrBadge.textContent = `QR (${pendingQrCount})`;
+        qrBadge.classList.remove("hidden");
       } else {
-        qrBtn.classList.add("hidden");
+        qrBadge.classList.add("hidden");
       }
     }
 
-    const expiredUnits = busyUnits.filter((u) => computeSessionBreakdown(u).isExpired);
-    const alertArea = document.getElementById("alertBannerArea");
-    if (alertArea) {
-      if (expiredUnits.length > 0) {
-        alertArea.innerHTML = expiredUnits
-          .map(
-            (u) => `
-            <div class="alert-banner">
-              <span>⏳ انتهى الوقت المحدد على <strong>${u.name}</strong></span>
-              <div style="display:flex;gap:6px;">
-                <button type="button" class="btn btn-warn" onclick="window.openExtendTimeDialog('${u.id}')">+ تمديد</button>
-                <button type="button" class="btn btn-primary" onclick="window.openSessionModal('${u.id}')">الفاتورة</button>
-              </div>
-            </div>
-          `
-          )
-          .join("");
+    const activeShift = state.activeShift;
+    const reqShift = Boolean(state.settings.shiftConfig && state.settings.shiftConfig.requireShiftEnabled);
+    const shiftPill = document.getElementById("footerShiftPill");
+    if (shiftPill) {
+      if (activeShift) {
+        shiftPill.textContent = `🕒 الشيفت: مفتوح (${activeShift.openedByName || ""})`;
+        shiftPill.style.color = "#4ade80";
+      } else if (reqShift) {
+        shiftPill.textContent = "⛔ يجب فتح شيفت أولاً";
+        shiftPill.style.color = "#f87171";
       } else {
-        alertArea.innerHTML = "";
+        shiftPill.textContent = "🕒 الشيفت: مقفول";
+        shiftPill.style.color = "#94a3b8";
       }
     }
 
-    document.querySelectorAll(".drawer-item").forEach((item) => {
-      const sameView = item.dataset.view === state.activeMainTab;
-      item.classList.toggle("active", sameView);
+    const lastInv = getLastClosedInvoice();
+    const lastInvBtn = document.getElementById("footerLastInvoiceBtn");
+    if (lastInvBtn) {
+      lastInvBtn.disabled = false;
+      lastInvBtn.style.opacity = lastInv ? "1" : "0.75";
+      lastInvBtn.title = lastInv
+        ? `آخر فاتورة: ${lastInv.unitName || ""} (${formatMoney(lastInv.total || 0)} ج.م)`
+        : "عرض آخر فاتورة مغلقة";
+    }
+
+    const navMap = {
+      home: "navHomeBtn",
+      manage_devices: "navDevicesBtn",
+      buffet: "navBuffetBtn",
+      shifts: "navShiftsBtn"
+    };
+    Object.entries(navMap).forEach(([tabKey, btnId]) => {
+      const btn = document.getElementById(btnId);
+      if (btn) btn.classList.toggle("active", state.activeMainTab === tabKey);
     });
   }
 
   function renderAll() {
-    renderAlertsAndHeader();
-    if (!state.isLoggedIn) {
-      openLoginModal(true, false);
-    }
-    const main = document.getElementById("mainContent");
-    if (!main) return;
-    if (state.activeMainTab === "home") renderHomeView(main);
-    else if (state.activeMainTab.startsWith("manage_")) renderManageUnitsView(main, state.activeMainTab);
-    else if (state.activeMainTab === "buffet") renderBuffetView(main);
-    else if (state.activeMainTab === "shifts") renderShiftsView(main);
-    else if (state.activeMainTab === "reports") renderReportsView(main);
-    else if (state.activeMainTab === "audit") renderAuditView(main);
-    else if (state.activeMainTab === "settings") renderSettingsView(main);
+    applyThemeAndWallpaper();
+    renderHeaderAndFooter();
+    renderDrawer();
+    updateNetworkIndicator();
+
+    const mainContainer = document.getElementById("mainViewContainer");
+    if (!mainContainer) return;
+
+    const tab = state.activeMainTab || "home";
+    if (tab === "home") renderHomeView(mainContainer);
+    else if (["manage_devices", "manage_tables", "manage_rooms", "manage_cafe"].includes(tab)) {
+      renderManageUnitsView(mainContainer, tab);
+    } else if (tab === "buffet") renderBuffetView(mainContainer);
+    else if (tab === "reports") renderReportsView(mainContainer);
+    else if (tab === "shifts") renderShiftsView(mainContainer);
+    else if (tab === "audit") renderAuditView(mainContainer);
+    else if (tab === "settings") renderSettingsView(mainContainer);
+    else renderHomeView(mainContainer);
   }
 
-  setInterval(() => {
+  function navigateMainTab(tabName) {
+    closeDrawer();
+    if (tabName === "settings" && !isOwner()) {
+      showToast("الإعدادات متاحة للمالك فقط");
+      return;
+    }
+    const permMap = {
+      home: "page_home",
+      manage_devices: "page_devices",
+      manage_tables: "page_tables",
+      manage_rooms: "page_rooms",
+      manage_cafe: "page_cafe",
+      buffet: "page_buffet",
+      reports: "page_reports",
+      shifts: "page_shifts",
+      audit: "page_audit",
+      settings: "page_settings"
+    };
+    const reqPerm = permMap[tabName];
+    if (reqPerm && !hasPerm(reqPerm)) {
+      showToast("هذه الصفحة مقفولة على الكاشير من قِبل المالك");
+      return;
+    }
+    state.activeMainTab = tabName;
+    saveState();
+    renderAll();
+  }
+
+  function setUnitFilter(cat) {
+    state.activeUnitFilter = cat;
+    renderAll();
+  }
+
+  function setBuffetViewFilter(cat) {
+    state.buffetCategoryFilter = cat;
+    renderAll();
+  }
+
+  function setSettingsSubTab(subTab) {
+    state.activeSettingsTab = subTab;
+    renderAll();
+  }
+
+  function setReportMode(mode) {
+    state.reportFilterMode = mode;
+    renderAll();
+  }
+
+  function setShiftDateFilter(dateIso) {
+    state.shiftHistoryDateFilter = dateIso;
+    renderAll();
+  }
+
+  function openSubModal(htmlContent) {
+    const sub = document.getElementById("subModal");
+    const box = document.getElementById("subModalBox");
+    if (!sub || !box) return;
+    box.innerHTML = htmlContent;
+    sub.classList.remove("hidden");
+  }
+
+  function closeSubModal() {
+    const sub = document.getElementById("subModal");
+    if (sub) sub.classList.add("hidden");
+  }
+
+  function tickLiveClocks() {
     const now = Date.now();
-    let needsBannerRefresh = false;
+    if (isClientSubscriptionExpired(now) && state.activeMainTab === "home") {
+      renderAll();
+      return;
+    }
+
+    let needFullRerender = false;
 
     state.units.forEach((u) => {
       if (!u.session) return;
       const bd = computeSessionBreakdown(u, now);
-      const key = u.session.sessionKey || `${u.id}_${u.session.startedAt}_${u.session.fixedMinutes}`;
+      const sKey = u.session.sessionKey || `${u.id}_${u.session.startedAt}`;
 
-      if (
-        bd.isFixed &&
-        typeof bd.remainingFixedSec === "number" &&
-        bd.remainingFixedSec <= 10 &&
-        bd.remainingFixedSec > 0
-      ) {
-        if (!warnedTenSecSessions.has(key)) {
-          warnedTenSecSessions.add(key);
-          playTenSecLoudAlert(Math.min(10, bd.remainingFixedSec));
-          showToast(`⏰ تنبيه: باقي 10 ثواني على انتهاء وقت ${u.name}!`);
+      if (bd.isFixed && bd.remainingFixedSec !== null) {
+        if (bd.remainingFixedSec <= 10 && bd.remainingFixedSec > 0 && !warnedTenSecSessions.has(sKey)) {
+          warnedTenSecSessions.add(sKey);
+          playTenSecLoudAlert(10);
+          showToast(`⚠️ تنبيه: تبقى 10 ثوانٍ على انتهاء وقت ${u.name}!`);
+        }
+
+        if (bd.remainingFixedSec <= 0 && !expiredNotifiedSessions.has(sKey)) {
+          expiredNotifiedSessions.add(sKey);
+          if (!warnedTenSecSessions.has(sKey)) {
+            warnedTenSecSessions.add(sKey);
+            playTenSecLoudAlert(10);
+          }
+          if (state.settings.billing.allowOvertimeOnFixed) {
+            showToast(`⏳ انتهى الوقت المحدد لـ ${u.name} — تم تثبيت العدّاد والفاتورة`);
+            needFullRerender = true;
+          } else {
+            showToast(`⏳ انتهى الوقت المحدد لـ ${u.name}`);
+          }
         }
       }
-
-      if (bd.isFixed && bd.isExpired && !expiredNotifiedSessions.has(key)) {
-        expiredNotifiedSessions.add(key);
-        showToast(`⏹️ انتهى الوقت المحدد على ${u.name} وتوقف العداد`);
-        needsBannerRefresh = true;
-      }
-
-      const clockEl = document.querySelector(`.live-card-clock[data-unit-id="${u.id}"]`);
-      if (clockEl) clockEl.textContent = formatClock(bd.displayElapsedSec);
-
-      const hourglassEl = document.querySelector(`.live-card-hourglass[data-unit-id="${u.id}"]`);
-      if (hourglassEl && bd.isFixed) {
-        hourglassEl.textContent = `⏳ ${bd.remainingMinutesCeil} د`;
-      }
-
-      if (state.activeSessionUnitId === u.id) {
-        const modalClock = document.getElementById("liveModalClock");
-        const modalTotal = document.getElementById("liveModalTotalBadge");
-        const modalRem = document.getElementById("liveModalRemainingBadge");
-        const modalHg = document.getElementById("modalHourglassBadge");
-        if (modalClock) modalClock.textContent = formatClock(bd.displayElapsedSec);
-        if (modalTotal) modalTotal.textContent = `${formatMoney(bd.total)} ج.م`;
-        if (modalRem) modalRem.textContent = `${formatMoney(bd.remainingDue)} ج.م`;
-        if (modalHg && bd.isFixed) modalHg.textContent = `⏳ ${bd.remainingMinutesCeil} د`;
-      }
     });
 
-    if (needsBannerRefresh) {
-      renderAlertsAndHeader();
-    }
-  }, 1000);
-
-  document.getElementById("btnMenuDrawer")?.addEventListener("click", openDrawer);
-  document.getElementById("btnCloseDrawer")?.addEventListener("click", closeDrawer);
-  document.getElementById("drawerBackdrop")?.addEventListener("click", closeDrawer);
-
-  document.querySelectorAll(".drawer-item").forEach((item) => {
-    item.addEventListener("click", () => {
-      state.activeMainTab = item.dataset.view;
-      if (item.dataset.filter) state.activeUnitFilter = item.dataset.filter;
-      saveLocalAuth();
-      closeDrawer();
+    if (needFullRerender) {
       renderAll();
-    });
-  });
-
-  document.getElementById("btnSwitchBranchModal")?.addEventListener("click", () => {
-    closeDrawer();
-    openLoginModal(false, true);
-  });
-
-  document.getElementById("btnLogoutSystem")?.addEventListener("click", logoutSystem);
-
-  document.getElementById("btnRefreshApp")?.addEventListener("click", () => {
-    if (!navigator.onLine) {
-      updateNetworkIndicator("offline");
-      showToast("أنت في وضع الأوفلاين — البيانات محفوظة محلياً");
+      if (state.activeSessionUnitId) {
+        const activeU = state.units.find((x) => x.id === state.activeSessionUnitId);
+        if (activeU && activeU.session) openSessionModal(activeU.id);
+      }
       return;
     }
-    pushToFirebase().then(() => pullFromFirebase(true));
-    showToast("تم التحديث والمزامنة");
+
+    document.querySelectorAll(".live-card-clock").forEach((el) => {
+      const uid = el.dataset.unitId;
+      const u = state.units.find((x) => x.id === uid);
+      if (u && u.session) {
+        const bd = computeSessionBreakdown(u, now);
+        el.textContent = formatClock(bd.displayElapsedSec);
+      }
+    });
+
+    document.querySelectorAll(".live-card-hourglass").forEach((el) => {
+      const uid = el.dataset.unitId;
+      const u = state.units.find((x) => x.id === uid);
+      if (u && u.session) {
+        const bd = computeSessionBreakdown(u, now);
+        if (bd.isFixed) el.textContent = `⏳ ${bd.remainingMinutesCeil} د`;
+      }
+    });
+
+    if (state.activeSessionUnitId) {
+      const u = state.units.find((x) => x.id === state.activeSessionUnitId);
+      if (u && u.session) {
+        const bd = computeSessionBreakdown(u, now);
+        const modalClock = document.getElementById("liveModalClock");
+        if (modalClock) modalClock.textContent = formatClock(bd.displayElapsedSec);
+        const modalTotal = document.getElementById("liveModalTotalBadge");
+        if (modalTotal) modalTotal.textContent = `${formatMoney(bd.total)} ج.م`;
+        const modalRem = document.getElementById("liveModalRemainingBadge");
+        if (modalRem) modalRem.textContent = `${formatMoney(bd.remainingDue)} ج.م`;
+        const modalHg = document.getElementById("modalHourglassBadge");
+        if (modalHg && bd.isFixed) modalHg.textContent = `⏳ ${bd.remainingMinutesCeil} د`;
+      }
+    }
+  }
+
+  function wireStaticEvents() {
+    document.getElementById("openDrawerBtn")?.addEventListener("click", openDrawer);
+    document.getElementById("closeDrawerBtn")?.addEventListener("click", closeDrawer);
+    document.getElementById("drawerBackdrop")?.addEventListener("click", closeDrawer);
+    document.getElementById("drawerEditionModeBtn")?.addEventListener("click", toggleEditionMode);
+    document.getElementById("drawerLogoutBtn")?.addEventListener("click", logoutSystem);
+    document.getElementById("drawerQrBtn")?.addEventListener("click", () => {
+      closeDrawer();
+      openQrModal(null);
+    });
+
+    document.getElementById("headerBranchBtn")?.addEventListener("click", () => openLoginModal(false, true));
+    document.getElementById("headerQrBadge")?.addEventListener("click", () => openQrModal(null));
+
+    document.getElementById("navHomeBtn")?.addEventListener("click", () => navigateMainTab("home"));
+    document.getElementById("navDevicesBtn")?.addEventListener("click", () => navigateMainTab("manage_devices"));
+    document.getElementById("navBuffetBtn")?.addEventListener("click", () => navigateMainTab("buffet"));
+    document.getElementById("navShiftsBtn")?.addEventListener("click", () => navigateMainTab("shifts"));
+
+    document.getElementById("footerLastInvoiceBtn")?.addEventListener("click", () => {
+      const lastInv = getLastClosedInvoice();
+      if (!lastInv) {
+        showToast("لا توجد فاتورة مغلقة لعرضها بعد");
+        return;
+      }
+      openLastClosedInvoiceModal(lastInv);
+    });
+
+    document.getElementById("sessionModal")?.addEventListener("click", (e) => {
+      if (e.target.id === "sessionModal") closeSessionModal();
+    });
+    document.getElementById("startSessionModal")?.addEventListener("click", (e) => {
+      if (e.target.id === "startSessionModal") closeStartSessionModal();
+    });
+    document.getElementById("addBuffetModal")?.addEventListener("click", (e) => {
+      if (e.target.id === "addBuffetModal") closeAddBuffetModal();
+    });
+    document.getElementById("currentInvoiceModal")?.addEventListener("click", (e) => {
+      if (e.target.id === "currentInvoiceModal") closeCurrentInvoiceModal();
+    });
+    document.getElementById("qrModal")?.addEventListener("click", (e) => {
+      if (e.target.id === "qrModal") closeQrModal();
+    });
+    document.getElementById("subModal")?.addEventListener("click", (e) => {
+      if (e.target.id === "subModal") closeSubModal();
+    });
+  }
+
+  Object.assign(window, {
+    openStartSessionModal,
+    closeStartSessionModal,
+    setStartDraftField,
+    confirmStartSessionFromModal,
+    startSession,
+    switchSessionMode,
+    addGameToSession,
+    openExtendTimeDialog,
+    openTransferDialog,
+    openChangeTimeDialog,
+    addBuffetItemToSession,
+    changeSessionBuffetQty,
+    removeSessionBuffetItem,
+    confirmPaymentAndClose,
+    cancelSession,
+    openSessionModal,
+    closeSessionModal,
+    setPaymentMethod,
+    openCurrentInvoiceModal,
+    closeCurrentInvoiceModal,
+    openLastClosedInvoiceModal,
+    closeLastClosedInvoiceModal,
+    openAddBuffetModal,
+    closeAddBuffetModal,
+    setBuffetFilter,
+    pickBuffetProduct,
+    openQrModal,
+    closeQrModal,
+    approveQrOrder,
+    rejectQrOrder,
+    openLoginModal,
+    closeLoginModal,
+    logoutSystem,
+    navigateMainTab,
+    setUnitFilter,
+    setBuffetViewFilter,
+    setSettingsSubTab,
+    setReportMode,
+    setShiftDateFilter,
+    openSubModal,
+    closeSubModal,
+    openUnitEditorModal,
+    toggleUnitMaintenance,
+    deleteUnitItem,
+    deleteBuffetCatalogItem,
+    openStockAdjustModal,
+    openNewShift,
+    closeCurrentShift,
+    openEditEmployeeModal,
+    deleteEmployee,
+    applyThemePreset,
+    renewClientSubscription,
+    toggleEditionMode
   });
 
-  document.getElementById("btnQrInboxDrawer")?.addEventListener("click", () => {
-    closeDrawer();
-    openQrModal(null);
-  });
-
-  window.openSubModal = (html) => {
-    document.getElementById("subModalBox").innerHTML = html;
-    document.getElementById("subModal").classList.remove("hidden");
-  };
-  window.closeSubModal = () => document.getElementById("subModal").classList.add("hidden");
-  window.closeLoginModal = closeLoginModal;
-  window.navigateMainTab = (tab) => { state.activeMainTab = tab; renderAll(); };
-  window.setUnitFilter = (cat) => { state.activeUnitFilter = cat; renderAll(); };
-  window.setBuffetViewFilter = (cat) => { state.buffetCategoryFilter = cat; renderAll(); };
-  window.setSettingsTab = (tabId) => { state.activeSettingsTab = tabId; renderAll(); };
-  window.setShiftDateFilter = (d) => { state.shiftHistoryDateFilter = d; renderAll(); };
-  window.setReportMode = (m) => { state.reportFilterMode = m; renderAll(); };
-  window.selectThemePreset = selectThemePreset;
-  window.renewClientSubscription = renewClientSubscription;
-  window.openStartSessionModal = openStartSessionModal;
-  window.closeStartSessionModal = closeStartSessionModal;
-  window.setStartDraftField = setStartDraftField;
-  window.confirmStartSessionFromModal = confirmStartSessionFromModal;
-  window.startSession = startSession;
-  window.openSessionModal = openSessionModal;
-  window.closeSessionModal = closeSessionModal;
-  window.switchSessionMode = switchSessionMode;
-  window.addGameToSession = addGameToSession;
-  window.openExtendTimeDialog = openExtendTimeDialog;
-  window.openTransferDialog = openTransferDialog;
-  window.openChangeTimeDialog = openChangeTimeDialog;
-  window.openAddBuffetModal = openAddBuffetModal;
-  window.closeAddBuffetModal = closeAddBuffetModal;
-  window.setBuffetFilter = setBuffetFilter;
-  window.pickBuffetProduct = pickBuffetProduct;
-  window.changeSessionBuffetQty = changeSessionBuffetQty;
-  window.removeSessionBuffetItem = removeSessionBuffetItem;
-  window.openCurrentInvoiceModal = openCurrentInvoiceModal;
-  window.closeCurrentInvoiceModal = closeCurrentInvoiceModal;
-  window.setPaymentMethod = setPaymentMethod;
-  window.confirmPaymentAndClose = confirmPaymentAndClose;
-  window.cancelSession = cancelSession;
-  window.openLastClosedInvoiceModal = openLastClosedInvoiceModal;
-  window.closeLastClosedInvoiceModal = closeLastClosedInvoiceModal;
-  window.openQrModal = openQrModal;
-  window.closeQrModal = closeQrModal;
-  window.approveQrOrder = approveQrOrder;
-  window.rejectQrOrder = rejectQrOrder;
-  window.openUnitEditorModal = openUnitEditorModal;
-  window.toggleUnitMaintenance = toggleUnitMaintenance;
-  window.deleteUnitItem = deleteUnitItem;
-  window.deleteBuffetCatalogItem = deleteBuffetCatalogItem;
-  window.openStockAdjustModal = openStockAdjustModal;
-  window.openNewShift = openNewShift;
-  window.closeCurrentShift = closeCurrentShift;
-  window.openEmployeeEditorModal = openEmployeeEditorModal;
-  window.deleteEmployeeItem = deleteEmployeeItem;
-  window.removeVenuePhoto = removeVenuePhoto;
-
+  wireStaticEvents();
   renderAll();
+  setInterval(tickLiveClocks, 1000);
+
+  if (!state.isLoggedIn) {
+    openLoginModal(true, false);
+  }
 })();
