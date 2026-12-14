@@ -10,7 +10,6 @@
     { id: "cyan-neon", name: "سماوي عصري", primary: "#0891b2", hover: "#0e7490" }
   ];
 
-  // حساب نهاية الشهر الفعلي بالأيام (28 / 30 / 31)
   function getEndOfCurrentMonthTimestamp(fromTs = Date.now()) {
     const d = new Date(fromTs);
     return new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999).getTime();
@@ -21,39 +20,34 @@
   }
 
   const DEFAULT_STATE = {
-    // وضع النسخة: "owner_system" (نسختك الخاصة مدى الحياة) أو "client_license" (نسخة مباعة لعميل باشتراك وفروع محددة)
     editionMode: "owner_system",
-    currentRole: "owner", // "owner" | "cashier"
+    currentRole: "owner",
     activeMainTab: "home",
     activeUnitFilter: "الكل",
     activeSettingsTab: "permissions",
     buffetCategoryFilter: "الكل",
     buffetSearchQuery: "",
     activeSessionUnitId: null,
-    selectedPaymentMethod: "cash", // "cash" | "instapay"
+    selectedPaymentMethod: "cash",
     activeBranchId: "br-1",
 
-    // حتى 4 فروع كحد أقصى
     branches: [
-      { id: "br-1", name: "الفرع الأول (Ozil PS 2)", unlockedForClient: true },
+      { id: "br-1", name: "Ozil PS 2", unlockedForClient: true },
       { id: "br-2", name: "الفرع الثاني", unlockedForClient: false },
       { id: "br-3", name: "الفرع الثالث", unlockedForClient: false },
       { id: "br-4", name: "الفرع الرابع", unlockedForClient: false }
     ],
 
-    // إعدادات الاشتراك للعملاء (النسخة الخاصة بالمالك لا تُقفل أبداً)
     subscription: {
       enabledForClient: false,
-      billingCycle: "30_days", // "30_days" | "calendar_month"
+      billingCycle: "30_days",
       expiresAt: addThirtyDaysTimestamp(Date.now())
     },
 
-    // مظهر التطبيق والألوان والخلفيات
     appearance: {
       themeId: "royal-purple",
       primaryColor: "#7c3aed",
       primaryHoverColor: "#6d28d9",
-      // صورة الخلفية تظهر عند المالك والكاشير في نسختك فقط ولا تنتقل للعملاء
       ownerOnlyWallpaperDataUrl: "",
       ownerOnlyWallpaperEnabled: false
     },
@@ -84,9 +78,7 @@
         prepaidEnabled: true,
         gamePricingEnabled: true
       },
-      qr: {
-        enabled: true
-      },
+      qr: { enabled: true },
       invoice: {
         customEnabled: false,
         shopName: "C.Nopel Lounge",
@@ -148,37 +140,16 @@
         branches: Array.isArray(parsed.branches) && parsed.branches.length > 0
           ? parsed.branches.slice(0, 4)
           : structuredClone(DEFAULT_STATE.branches),
-        subscription: {
-          ...structuredClone(DEFAULT_STATE.subscription),
-          ...(parsed.subscription || {})
-        },
-        appearance: {
-          ...structuredClone(DEFAULT_STATE.appearance),
-          ...(parsed.appearance || {})
-        },
+        subscription: { ...structuredClone(DEFAULT_STATE.subscription), ...(parsed.subscription || {}) },
+        appearance: { ...structuredClone(DEFAULT_STATE.appearance), ...(parsed.appearance || {}) },
         settings: {
           ...structuredClone(DEFAULT_STATE.settings),
           ...(parsed.settings || {}),
-          permissions: {
-            ...structuredClone(DEFAULT_STATE.settings.permissions),
-            ...((parsed.settings && parsed.settings.permissions) || {})
-          },
-          billing: {
-            ...structuredClone(DEFAULT_STATE.settings.billing),
-            ...((parsed.settings && parsed.settings.billing) || {})
-          },
-          qr: {
-            ...structuredClone(DEFAULT_STATE.settings.qr),
-            ...((parsed.settings && parsed.settings.qr) || {})
-          },
-          invoice: {
-            ...structuredClone(DEFAULT_STATE.settings.invoice),
-            ...((parsed.settings && parsed.settings.invoice) || {})
-          },
-          venue: {
-            ...structuredClone(DEFAULT_STATE.settings.venue),
-            ...((parsed.settings && parsed.settings.venue) || {})
-          }
+          permissions: { ...structuredClone(DEFAULT_STATE.settings.permissions), ...((parsed.settings && parsed.settings.permissions) || {}) },
+          billing: { ...structuredClone(DEFAULT_STATE.settings.billing), ...((parsed.settings && parsed.settings.billing) || {}) },
+          qr: { ...structuredClone(DEFAULT_STATE.settings.qr), ...((parsed.settings && parsed.settings.qr) || {}) },
+          invoice: { ...structuredClone(DEFAULT_STATE.settings.invoice), ...((parsed.settings && parsed.settings.invoice) || {}) },
+          venue: { ...structuredClone(DEFAULT_STATE.settings.venue), ...((parsed.settings && parsed.settings.venue) || {}) }
         }
       };
     } catch {
@@ -199,7 +170,6 @@
     return Boolean(state.settings.permissions[permKey]);
   }
 
-  // نسخة المالك لا تُقفل أبداً، بينما نسخة العميل تُقفل إذا انتهت مدة الاشتراك ولم يتم التجديد
   function isClientSubscriptionExpired(nowTs = Date.now()) {
     if (state.editionMode !== "client_license") return false;
     if (!state.subscription.enabledForClient) return false;
@@ -220,7 +190,6 @@
     root.style.setProperty("--primary", appCfg.primaryColor || "#7c3aed");
     root.style.setProperty("--primary-hover", appCfg.primaryHoverColor || "#6d28d9");
 
-    // الخلفية تظهر عند المالك والكاشير في نسختك فقط ولا تظهر في نسخ العملاء
     const showOwnerWallpaper =
       state.editionMode === "owner_system" &&
       appCfg.ownerOnlyWallpaperEnabled &&
@@ -233,6 +202,16 @@
       document.body.classList.remove("has-custom-wallpaper");
       root.style.removeProperty("--custom-wallpaper-url");
     }
+  }
+
+  function openDrawer() {
+    document.getElementById("sideDrawer")?.classList.add("open");
+    document.getElementById("drawerBackdrop")?.classList.remove("hidden");
+  }
+
+  function closeDrawer() {
+    document.getElementById("sideDrawer")?.classList.remove("open");
+    document.getElementById("drawerBackdrop")?.classList.add("hidden");
   }
 
   function addAuditLog(action, details) {
@@ -275,33 +254,20 @@
 
   function roundTimeAmount(amount) {
     if (amount <= 0) return 0;
-    if (!state.settings.billing.roundToFive) {
-      return Number(amount.toFixed(2));
-    }
+    if (!state.settings.billing.roundToFive) return Number(amount.toFixed(2));
     return Math.ceil(amount / 5) * 5;
   }
 
   function getRateForMode(unit, mode) {
-    if (mode === "multi") return Number(unit.multiRate || 0);
-    return Number(unit.singleRate || 0);
+    return mode === "multi" ? Number(unit.multiRate || 0) : Number(unit.singleRate || 0);
   }
 
   function computeSessionBreakdown(unit, nowTs = Date.now()) {
     const s = unit.session;
     if (!s) {
       return {
-        elapsedSec: 0,
-        billableSec: 0,
-        isFixed: false,
-        fixedSec: 0,
-        isExpired: false,
-        timeCost: 0,
-        gameCount: 0,
-        gameCost: 0,
-        buffetCost: 0,
-        discount: 0,
-        subtotal: 0,
-        total: 0
+        elapsedSec: 0, billableSec: 0, isFixed: false, fixedSec: 0, isExpired: false,
+        timeCost: 0, gameCount: 0, gameCost: 0, buffetCost: 0, discount: 0, subtotal: 0, total: 0
       };
     }
 
@@ -327,9 +293,7 @@
       const segPause = seg.pausedSec || 0;
       const durSec = Math.max(0, (segEnd - segStart) / 1000 - segPause);
       const ratePerHour = getRateForMode(unit, seg.mode);
-      if (ratePerHour > 0) {
-        rawTimeCost += (durSec / 3600) * ratePerHour;
-      }
+      if (ratePerHour > 0) rawTimeCost += (durSec / 3600) * ratePerHour;
     }
 
     if (isFixed && !state.settings.billing.allowOvertimeOnFixed && fixedSec > 0) {
@@ -349,18 +313,8 @@
     const total = Math.max(0, subtotal - discount);
 
     return {
-      elapsedSec: rawElapsedSec,
-      billableSec: billableTotalSec,
-      isFixed,
-      fixedSec,
-      isExpired,
-      timeCost,
-      gameCount,
-      gameCost,
-      buffetCost,
-      discount,
-      subtotal,
-      total
+      elapsedSec: rawElapsedSec, billableSec: billableTotalSec, isFixed, fixedSec, isExpired,
+      timeCost, gameCount, gameCost, buffetCost, discount, subtotal, total
     };
   }
 
@@ -485,8 +439,8 @@
         <h3>تأكيد نقل الحجز</h3>
         <button class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
-      <p style="margin-bottom:10px;font-size:0.9rem;">
-        نقل الجلسة من <strong>${sourceUnit.name}</strong> (المدة: ${formatClock(bd.elapsedSec)} — الإجمالي الحالي: <strong>${bd.total} ج.م</strong>).
+      <p style="margin-bottom:10px;font-size:0.88rem;">
+        نقل الجلسة من <strong>${sourceUnit.name}</strong> (المدة: ${formatClock(bd.elapsedSec)} — الإجمالي: <strong>${bd.total} ج.م</strong>).
       </p>
       <label style="display:block;font-weight:700;margin-bottom:6px;">اختر الجهاز / الترابيزة الجديدة:</label>
       <select id="transferTargetSelect" class="select" style="margin-bottom:14px;">
@@ -615,9 +569,7 @@
     } else if (delta < 0) {
       if (prod) prod.stock = Number(prod.stock) + 1;
       item.qty -= 1;
-      if (item.qty <= 0) {
-        unit.session.buffetItems.splice(idx, 1);
-      }
+      if (item.qty <= 0) unit.session.buffetItems.splice(idx, 1);
     }
 
     addAuditLog("تعديل كمية بوفيه", `${item.name} في ${unit.name} (${delta > 0 ? "+1" : "-1"})`);
@@ -723,7 +675,7 @@
 
     const buffetRowsHtml =
       !s.buffetItems || s.buffetItems.length === 0
-        ? `<div style="color:var(--text-muted);font-size:0.88rem;padding:8px 0;">لا يوجد بوفيه بعد</div>`
+        ? `<div style="color:var(--text-muted);font-size:0.86rem;padding:6px 0;">لا يوجد بوفيه بعد</div>`
         : s.buffetItems
             .map((item) => {
               const lineTotal = item.price * item.qty;
@@ -731,20 +683,16 @@
                 <div class="buffet-item-row">
                   <div>
                     <strong>${item.name}</strong>
-                    <div style="font-size:0.8rem;color:var(--text-muted);">${item.qty} × ${item.price} ج.م = ${lineTotal} ج.م</div>
+                    <div style="font-size:0.78rem;color:var(--text-muted);">${item.qty} × ${item.price} ج.م = ${lineTotal} ج.م</div>
                   </div>
-                  <div class="qty-controls">
+                  <div style="display:flex;gap:5px;">
                     <button class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', 1)">+</button>
                     ${
                       item.qty > 1
                         ? `<button class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', -1)">-</button>`
-                        : `<button class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.removeSessionBuffetItem('${unit.id}', '${item.id}')">✕</button>`
-                    }
-                    ${
-                      item.qty > 1
-                        ? `<button class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.removeSessionBuffetItem('${unit.id}', '${item.id}')">✕</button>`
                         : ""
                     }
+                    <button class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.removeSessionBuffetItem('${unit.id}', '${item.id}')">✕</button>
                   </div>
                 </div>
               `;
@@ -756,11 +704,11 @@
         <div class="buffet-box" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
           <div>
             <strong>سعر الجيم</strong>
-            <div style="font-size:0.82rem;color:var(--text-muted);">
-              عدد الألعاب: <strong>${bd.gameCount}</strong> — إجمالي الجيم: <strong>${bd.gameCost} ج.م</strong>
+            <div style="font-size:0.8rem;color:var(--text-muted);">
+              عدد الألعاب: <strong>${bd.gameCount}</strong> — الإجمالي: <strong>${bd.gameCost} ج.م</strong>
             </div>
           </div>
-          <div class="qty-controls">
+          <div style="display:flex;gap:6px;">
             <button class="btn btn-primary ${hasPerm("can_add_game") ? "" : "btn-disabled"}" onclick="window.addGameToSession('${unit.id}', 1)">+1 جيم</button>
             ${
               bd.gameCount > 0
@@ -776,17 +724,17 @@
     box.innerHTML = `
       <div class="modal-header">
         <div>
-          <div style="font-size:0.82rem;color:var(--text-muted);">الفاتورة</div>
-          <h2 style="font-size:1.25rem;">${unit.name}</h2>
-          <div style="font-size:0.84rem;color:var(--text-muted);margin-top:2px;">
-            بدأ الساعة ${formatTimeOnly(s.startedAt)}
+          <div style="font-size:0.8rem;color:var(--text-muted);">الفاتورة</div>
+          <h2 style="font-size:1.2rem;">${unit.name}</h2>
+          <div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;">
+            بدأ ${formatTimeOnly(s.startedAt)}
             ${s.paused ? ` • <span style="color:#fde68a;">متوقف مؤقتاً</span>` : ""}
-            ${bd.isFixed ? ` • <span style="color:#c4b5fd;">وقت محدد (${s.fixedMinutes} د)</span>` : ""}
+            ${bd.isFixed ? ` • <span style="color:#c4b5fd;">محدد (${s.fixedMinutes} د)</span>` : ""}
           </div>
         </div>
         <div style="text-align:left;">
-          <div id="liveModalClock" style="font-size:1.35rem;font-weight:800;font-variant-numeric:tabular-nums;">${formatClock(bd.elapsedSec)}</div>
-          <span class="status-tag active">${s.mode === "multi" ? "ملتي" : "سنجل"}</span>
+          <div id="liveModalClock" style="font-size:1.25rem;font-weight:800;font-variant-numeric:tabular-nums;">${formatClock(bd.elapsedSec)}</div>
+          <span class="unit-cat-pill">${s.mode === "multi" ? "ملتي" : "سنجل"}</span>
           <button class="icon-btn" style="margin-right:6px;" onclick="window.closeSessionModal()">✕</button>
         </div>
       </div>
@@ -812,7 +760,7 @@
         <div style="font-weight:800;margin-bottom:6px;">البوفيه</div>
         <div id="sessionBuffetList">${buffetRowsHtml}</div>
         <button class="btn btn-primary ${hasPerm("can_add_buffet") ? "" : "btn-disabled"}"
-          style="width:100%;margin-top:10px;" onclick="window.openAddBuffetModal('${unit.id}')">
+          style="width:100%;margin-top:9px;" onclick="window.openAddBuffetModal('${unit.id}')">
           + أضف بوفيه
         </button>
       </div>
@@ -822,7 +770,7 @@
           <strong>عرض الفاتورة الحالية</strong>
           <strong style="color:#c4b5fd;" id="liveModalTotalBadge">${bd.total} ج.م</strong>
         </div>
-        <div class="pay-method-grid" style="margin-top:10px;margin-bottom:0;">
+        <div class="pay-method-grid" style="margin-top:9px;margin-bottom:0;">
           <button class="pay-btn ${state.selectedPaymentMethod === "cash" ? "active" : ""}"
             onclick="window.setPaymentMethod('${unit.id}', 'cash')">كاش</button>
           <button class="pay-btn ${state.selectedPaymentMethod === "instapay" ? "active" : ""}"
@@ -861,13 +809,13 @@
 
     const buffetDetailHtml =
       !s.buffetItems || s.buffetItems.length === 0
-        ? `<div style="color:var(--text-muted);font-size:0.88rem;">لا يوجد بوفيه مضاف</div>`
+        ? `<div style="color:var(--text-muted);font-size:0.86rem;">لا يوجد بوفيه مضاف</div>`
         : s.buffetItems
             .map(
               (item) => `
               <div class="buffet-item-row">
                 <div><strong>${item.name}</strong> × ${item.qty}</div>
-                <div style="display:flex;align-items:center;gap:8px;">
+                <div style="display:flex;align-items:center;gap:6px;">
                   <strong>${item.price * item.qty} ج.م</strong>
                   <button class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', 1);window.openCurrentInvoiceModal('${unit.id}')">+</button>
                   <button class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', -1);window.openCurrentInvoiceModal('${unit.id}')">-</button>
@@ -882,7 +830,7 @@
       <div class="modal-header">
         <div>
           <h3>الفاتورة الحالية</h3>
-          <div style="font-size:0.84rem;color:var(--text-muted);">
+          <div style="font-size:0.82rem;color:var(--text-muted);">
             ${invCfg.customEnabled ? `<strong>${invCfg.shopName}</strong> • ` : ""}${unit.name} • بدأ ${formatTimeOnly(s.startedAt)}
           </div>
         </div>
@@ -908,18 +856,9 @@
       </div>
 
       <div class="invoice-summary-box">
-        <div class="summary-line">
-          <span>اللعب</span>
-          <strong>${bd.timeCost + bd.gameCost} ج.م</strong>
-        </div>
-        <div class="summary-line">
-          <span>البوفيه</span>
-          <strong>${bd.buffetCost} ج.م</strong>
-        </div>
-        <div class="summary-line total">
-          <span>الإجمالي</span>
-          <span>${bd.total} ج.م</span>
-        </div>
+        <div class="summary-line"><span>اللعب</span><strong>${bd.timeCost + bd.gameCost} ج.م</strong></div>
+        <div class="summary-line"><span>البوفيه</span><strong>${bd.buffetCost} ج.م</strong></div>
+        <div class="summary-line total"><span>الإجمالي</span><span>${bd.total} ج.م</span></div>
         <div class="summary-line">
           <span>طريقة الدفع</span>
           <strong>${state.selectedPaymentMethod === "instapay" ? "إنستاباي" : "كاش"}</strong>
@@ -928,7 +867,7 @@
 
       ${
         invCfg.customEnabled && invCfg.invoiceFooterNote
-          ? `<div style="text-align:center;font-size:0.84rem;color:var(--text-muted);margin-bottom:10px;">${invCfg.invoiceFooterNote}</div>`
+          ? `<div style="text-align:center;font-size:0.82rem;color:var(--text-muted);margin-bottom:10px;">${invCfg.invoiceFooterNote}</div>`
           : ""
       }
 
@@ -974,8 +913,7 @@
         ${cats
           .map((c) => {
             const label = c === "الكل" ? "الكل" : `${c} (${counts[c] || 0})`;
-            return `<button class="filter-chip ${state.buffetCategoryFilter === c ? "active" : ""}"
-              onclick="window.setBuffetFilter('${unitId}', '${c}')">${label}</button>`;
+            return `<button class="filter-chip ${state.buffetCategoryFilter === c ? "active" : ""}" onclick="window.setBuffetFilter('${unitId}', '${c}')">${label}</button>`;
           })
           .join("")}
       </div>
@@ -987,14 +925,13 @@
           .map((item) => {
             const isOut = Number(item.stock) <= 0;
             return `
-              <div class="catalog-card ${isOut ? "sold-out" : ""}"
-                ${isOut ? "" : `onclick="window.pickBuffetProduct('${unitId}', '${item.id}')"`}>
+              <div class="catalog-card ${isOut ? "sold-out" : ""}" ${isOut ? "" : `onclick="window.pickBuffetProduct('${unitId}', '${item.id}')"`}>
                 <div style="font-weight:800;">${item.name}</div>
                 <div style="color:#c4b5fd;font-weight:700;margin-top:4px;">${item.price} ج.م</div>
                 ${
                   isOut
                     ? `<span class="sold-out-badge">نفذ</span>`
-                    : `<div style="font-size:0.76rem;color:var(--text-muted);margin-top:4px;">متاح: ${item.stock}</div>`
+                    : `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">متاح: ${item.stock}</div>`
                 }
               </div>
             `;
@@ -1025,7 +962,6 @@
     addBuffetItemToSession(unitId, prodId);
     openAddBuffetModal(unitId);
   }
-
   function openQrModal(unitId = null) {
     if (!state.settings.qr.enabled) {
       showToast("الطلب بالكود (QR) متوقف من الإعدادات");
@@ -1041,18 +977,18 @@
         <div class="modal-header">
           <div>
             <h3>الطلب بالكود (QR) — ${unit ? unit.name : ""}</h3>
-            <div style="font-size:0.82rem;color:var(--text-muted);">يمسح العميل الكود ويطلب من مكانه، ثم يوافق الموظف على الطلب</div>
+            <div style="font-size:0.8rem;color:var(--text-muted);">يمسح العميل الكود ويطلب من مكانه، ثم يوافق الموظف على الطلب</div>
           </div>
           <button class="icon-btn" onclick="window.closeQrModal()">✕</button>
         </div>
 
-        <label style="display:block;font-weight:700;margin-bottom:6px;">اختر صنفاً ليطلبه العميل من مكانه:</label>
+        <label style="display:block;font-weight:700;margin-bottom:6px;">اختر صنفاً ليطلبه العميل:</label>
         <select id="qrProdSelect" class="select" style="margin-bottom:10px;">
           ${availableProducts.map((p) => `<option value="${p.id}">${p.name} — ${p.price} ج.م (متاح ${p.stock})</option>`).join("")}
         </select>
 
         <label style="display:block;font-weight:700;margin-bottom:6px;">الكمية</label>
-        <input id="qrQtyInput" type="number" min="1" value="1" class="input" style="margin-bottom:12px;" />
+        <input id="qrQtyInput" type="number" min="1" max="20" class="input" value="1" style="margin-bottom:12px;" />
 
         <button class="btn btn-primary" style="width:100%;" id="submitCustomerQrBtn">إرسال طلب العميل عبر QR</button>
       `;
@@ -1152,7 +1088,6 @@
     openQrModal();
   }
 
-  // نافذة تسجيل الدخول / اختيار الفرع مع رسم ذراع بلايستيشن صغير أسفل C.Nopel
   function openLoginModal() {
     const allowedBranches = getAvailableBranchesForCurrentMode();
     if (!allowedBranches.some((b) => b.id === state.activeBranchId)) {
@@ -1162,29 +1097,12 @@
     const box = document.getElementById("loginModalBox");
     box.innerHTML = `
       <div class="modal-header">
-        <div class="login-brand-block">
-          <span class="brand-chip">C.Nopel</span>
-          <div class="ps-controller-badge" aria-hidden="true">
-            <svg viewBox="0 0 64 36" width="28" height="16" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path
-                d="M17.5 8C11.5 8 7 13.5 5.5 23.5C4.7 28.8 8.2 32 12.2 31.2C15.4 30.6 17.5 28 19.6 25.4H44.4C46.5 28 48.6 30.6 51.8 31.2C55.8 32 59.3 28.8 58.5 23.5C57 13.5 52.5 8 46.5 8C42.5 8 39.8 10.2 37.5 12H26.5C24.2 10.2 21.5 8 17.5 8Z"
-                stroke="currentColor"
-                stroke-width="2.6"
-                stroke-linejoin="round"
-              />
-              <path d="M16.5 15.5V22.5M13 19H20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
-              <circle cx="45.5" cy="16.5" r="1.8" fill="currentColor" />
-              <circle cx="49.5" cy="19.5" r="1.8" fill="currentColor" />
-              <circle cx="45.5" cy="22.5" r="1.8" fill="currentColor" />
-              <circle cx="41.5" cy="19.5" r="1.8" fill="currentColor" />
-            </svg>
-          </div>
+        <div>
+          <strong style="font-size:1.1rem;">C.Nopel</strong>
+          <div style="font-size:0.8rem;color:var(--text-muted);">تسجيل الدخول واختيار الفرع</div>
         </div>
         <button class="icon-btn" onclick="window.closeLoginModal()">✕</button>
       </div>
-
-      <h3 style="margin-bottom:4px;">تسجيل الدخول إلى النظام</h3>
-      <p class="setting-desc" style="margin-bottom:12px;">اختر الفرع والمستخدم وأدخل الرقم السري</p>
 
       <label style="display:block;font-weight:700;margin-bottom:6px;">الفرع</label>
       <select id="loginBranchSelect" class="select" style="margin-bottom:10px;">
@@ -1200,23 +1118,10 @@
       </select>
 
       <label style="display:block;font-weight:700;margin-bottom:6px;">الرقم السري (PIN)</label>
-      <input id="loginPinInput" type="password" class="input" placeholder="••••••" style="margin-bottom:12px;" />
-
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-        <label style="display:flex;align-items:center;gap:6px;font-size:0.86rem;cursor:pointer;">
-          <input type="checkbox" id="loginRememberCheck" checked />
-          <span>حفظ الباسورد</span>
-        </label>
-        <button type="button" class="mini-btn" id="clearSavedLoginBtn">مسح المحفوظ</button>
-      </div>
+      <input id="loginPinInput" type="password" class="input" placeholder="••••" style="margin-bottom:14px;" />
 
       <button class="btn btn-primary" style="width:100%;" id="submitLoginBtn">دخول</button>
     `;
-
-    document.getElementById("clearSavedLoginBtn").onclick = () => {
-      document.getElementById("loginPinInput").value = "";
-      showToast("تم مسح الرقم السري المحفوظ");
-    };
 
     document.getElementById("submitLoginBtn").onclick = () => {
       state.activeBranchId = document.getElementById("loginBranchSelect").value;
@@ -1265,30 +1170,26 @@
     const filteredUnits = state.units.filter(
       (u) => state.activeUnitFilter === "الكل" || u.category === state.activeUnitFilter
     );
+    const busyCount = state.units.filter((u) => Boolean(u.session)).length;
 
     const cardsHtml = filteredUnits
       .map((u) => {
         const isBusy = Boolean(u.session);
         const bd = computeSessionBreakdown(u);
-        const rateLabel =
+        const ratesText =
           Number(u.singleRate || 0) === 0 && Number(u.multiRate || 0) === 0
-            ? `0 ج.م/س`
-            : `${u.singleRate} ج.م/س`;
+            ? `0 ج.م`
+            : `👤 ${u.singleRate} ج.م &nbsp; 👥 ${u.multiRate} ج.م`;
 
         return `
           <div class="unit-card ${isBusy ? "busy" : ""} ${bd.isExpired ? "expired-alert" : ""}">
             <div class="unit-top">
-              <div>
-                <div class="unit-cat">${u.category}</div>
-                <div class="unit-name">${u.name}</div>
-              </div>
-              <span class="status-tag ${isBusy ? "active" : "free"}">${isBusy ? "نشط" : "متاح"}</span>
+              <span class="unit-cat-pill">${u.category}</span>
+              <span class="status-dot-indicator ${isBusy ? "busy" : ""}"></span>
             </div>
 
-            <div class="unit-meta">
-              <span>السعر</span>
-              <strong>${rateLabel}</strong>
-            </div>
+            <div class="unit-name">${u.name}</div>
+            <div class="unit-rates-row">${ratesText}</div>
 
             ${
               isBusy
@@ -1298,11 +1199,10 @@
                       <span>${u.session.mode === "multi" ? "ملتي" : "سنجل"}</span>
                       <span class="live-card-clock" data-unit-id="${u.id}">${formatClock(bd.elapsedSec)}</span>
                     </div>
-                    <div style="display:flex;justify-content:space-between;margin-top:4px;font-size:0.84rem;color:#c4b5fd;">
-                      <span>الحساب الحالي</span>
+                    <div style="display:flex;justify-content:space-between;margin-top:3px;color:#c4b5fd;">
+                      <span>الإجمالي</span>
                       <strong class="live-card-total" data-unit-id="${u.id}">${bd.total} ج.م</strong>
                     </div>
-                    ${bd.isExpired ? `<div style="color:#fca5a5;font-size:0.78rem;font-weight:800;margin-top:4px;">انتهى الوقت المحدد</div>` : ""}
                   </div>
                 `
                 : ""
@@ -1311,13 +1211,12 @@
             <div class="unit-actions">
               ${
                 isBusy
-                  ? `<button class="btn btn-primary" style="flex:1;" onclick="window.openSessionModal('${u.id}')">فتح الفاتورة</button>`
-                  : `<button class="btn btn-success ${hasPerm("can_start_session") ? "" : "btn-disabled"}"
-                      style="flex:1;" onclick="window.startSession('${u.id}')">بدء جلسة</button>`
+                  ? `<button class="start-gradient-btn" onclick="window.openSessionModal('${u.id}')">الفاتورة ◀</button>`
+                  : `<button class="start-gradient-btn ${hasPerm("can_start_session") ? "" : "btn-disabled"}" onclick="window.startSession('${u.id}')">ابدأ الحجز ▶</button>`
               }
               ${
                 state.settings.qr.enabled
-                  ? `<button class="btn" onclick="window.openQrModal('${u.id}')">QR</button>`
+                  ? `<button class="qr-mini-btn" onclick="window.openQrModal('${u.id}')">QR</button>`
                   : ""
               }
             </div>
@@ -1339,6 +1238,17 @@
           })
           .join("")}
       </div>
+
+      <div class="status-strip-center">
+        <div class="status-pill-muted">
+          ${busyCount > 0 ? `🟢 يوجد ${busyCount} حجوزات نشطة حالياً` : "• لا يوجد حجوزات"}
+        </div>
+      </div>
+
+      <div class="section-header-line">
+        <span>${state.activeUnitFilter} (${filteredUnits.length})</span>
+      </div>
+
       <div class="units-grid">${cardsHtml}</div>
     `;
   }
@@ -1349,51 +1259,65 @@
       return;
     }
 
+    const lowStockItems = state.buffetCatalog.filter((p) => Number(p.stock) <= 5);
+    const lowStockBanner =
+      lowStockItems.length > 0
+        ? `<div class="low-stock-banner">⚠️ مخزون منخفض / نافذ: ${lowStockItems.map((i) => i.name).join(" ، ")}</div>`
+        : "";
+
+    const cats = ["الكل", "مشروبات", "وجبات", "أخرى"];
+    const filtered = state.buffetCatalog.filter(
+      (p) => state.buffetCategoryFilter === "الكل" || p.category === state.buffetCategoryFilter
+    );
+
     container.innerHTML = `
-      <div class="panel">
-        <div class="panel-title">
-          <span>إدارة البوفيه والمخزون</span>
-          ${isOwner() ? `<button class="btn btn-primary" id="btnAddNewCatalogItem">+ صنف جديد</button>` : ""}
+      ${lowStockBanner}
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div>
+          <strong style="font-size:1.1rem;">المنتجات</strong>
+          <div style="font-size:0.78rem;color:var(--text-muted);">${state.buffetCatalog.length} منتج مسجل</div>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>الصنف</th>
-                <th>القسم</th>
-                <th>السعر</th>
-                <th>المخزون</th>
-                <th>الحالة</th>
-                ${isOwner() ? "<th>تعديل المخزون</th>" : ""}
-              </tr>
-            </thead>
-            <tbody>
-              ${state.buffetCatalog
-                .map((p) => {
-                  const isOut = Number(p.stock) <= 0;
-                  return `
-                    <tr>
-                      <td><strong>${p.name}</strong></td>
-                      <td>${p.category}</td>
-                      <td>${p.price} ج.م</td>
-                      <td>${p.stock}</td>
-                      <td>${isOut ? `<span class="sold-out-badge">نفذ</span>` : `<span class="status-tag active">متاح</span>`}</td>
-                      ${
-                        isOwner()
-                          ? `<td>
-                              <button class="mini-btn" onclick="window.adjustCatalogStock('${p.id}', 5)">+5</button>
-                              <button class="mini-btn" onclick="window.adjustCatalogStock('${p.id}', 1)">+1</button>
-                              <button class="mini-btn" onclick="window.adjustCatalogStock('${p.id}', -1)">-1</button>
-                            </td>`
-                          : ""
-                      }
-                    </tr>
-                  `;
-                })
-                .join("")}
-            </tbody>
-          </table>
-        </div>
+        ${isOwner() ? `<button class="btn btn-primary" id="btnAddNewCatalogItem">+ إضافة منتج</button>` : ""}
+      </div>
+
+      <div class="filter-row">
+        ${cats
+          .map(
+            (c) => `<button class="filter-chip ${state.buffetCategoryFilter === c ? "active" : ""}"
+              onclick="window.setBuffetViewFilter('${c}')">${c}</button>`
+          )
+          .join("")}
+      </div>
+
+      <div class="buffet-cards-grid">
+        ${filtered
+          .map((p) => {
+            const isOut = Number(p.stock) <= 0;
+            return `
+              <div class="buffet-prod-card">
+                <div class="unit-top">
+                  <span class="unit-cat-pill">${p.category}</span>
+                  ${isOut ? `<span class="sold-out-badge">نفذ</span>` : ""}
+                </div>
+                <div class="unit-name">${p.name}</div>
+                <div style="font-size:1.05rem;font-weight:800;color:#fff;">${p.price} ج.م</div>
+                <div style="font-size:0.8rem;color:${isOut ? "#fca5a5" : "#4ade80"};font-weight:700;">
+                  ${p.stock} قطعة
+                </div>
+                ${
+                  isOwner()
+                    ? `<div style="display:flex;gap:5px;margin-top:auto;">
+                        <button class="mini-btn" style="flex:1;" onclick="window.adjustCatalogStock('${p.id}', 1)">+1</button>
+                        <button class="mini-btn" style="flex:1;" onclick="window.adjustCatalogStock('${p.id}', 5)">+5</button>
+                        <button class="mini-btn" style="flex:1;" onclick="window.adjustCatalogStock('${p.id}', -1)">-1</button>
+                      </div>`
+                    : ""
+                }
+              </div>
+            `;
+          })
+          .join("")}
       </div>
     `;
 
@@ -1425,13 +1349,7 @@
           const stock = Math.max(0, Number(document.getElementById("newProdStock").value || 0));
           if (!name) return;
 
-          state.buffetCatalog.push({
-            id: "b-" + Date.now(),
-            name,
-            category,
-            price,
-            stock
-          });
+          state.buffetCatalog.push({ id: "b-" + Date.now(), name, category, price, stock });
           addAuditLog("إضافة صنف بوفيه", `${name} — ${price} ج.م (مخزون ${stock})`);
           saveState();
           closeSubModal();
@@ -1458,35 +1376,44 @@
     }
 
     const invoices = state.currentShift.closedInvoices || [];
-    const cashSum = invoices
-      .filter((i) => i.paymentMethod === "cash")
-      .reduce((s, i) => s + Number(i.total || 0), 0);
-    const instapaySum = invoices
-      .filter((i) => i.paymentMethod === "instapay")
-      .reduce((s, i) => s + Number(i.total || 0), 0);
+    const playSum = invoices.reduce((s, i) => s + Number(i.timeCost || 0) + Number(i.gameCost || 0), 0);
+    const buffetSum = invoices.reduce((s, i) => s + Number(i.buffetCost || 0), 0);
+    const cashSum = invoices.filter((i) => i.paymentMethod === "cash").reduce((s, i) => s + Number(i.total || 0), 0);
+    const instapaySum = invoices.filter((i) => i.paymentMethod === "instapay").reduce((s, i) => s + Number(i.total || 0), 0);
     const totalSum = cashSum + instapaySum;
 
     container.innerHTML = `
+      <div class="grid-2" style="margin-bottom:14px;">
+        <div class="unit-card" style="align-items:center;text-align:center;">
+          <span style="font-size:1.3rem;">🎮</span>
+          <div style="font-size:1.3rem;font-weight:800;color:#60a5fa;">${invoices.length}</div>
+          <div style="font-size:0.78rem;color:var(--text-muted);">عدد الحجوزات</div>
+        </div>
+        <div class="unit-card" style="align-items:center;text-align:center;">
+          <span style="font-size:1.3rem;">⏱️</span>
+          <div style="font-size:1.3rem;font-weight:800;color:#4ade80;">${playSum} ج.م</div>
+          <div style="font-size:0.78rem;color:var(--text-muted);">إيرادات اللعب</div>
+        </div>
+        <div class="unit-card" style="align-items:center;text-align:center;">
+          <span style="font-size:1.3rem;">🧃</span>
+          <div style="font-size:1.3rem;font-weight:800;color:#fbbf24;">${buffetSum} ج.م</div>
+          <div style="font-size:0.78rem;color:var(--text-muted);">إيرادات البوفيه</div>
+        </div>
+        <div class="unit-card" style="align-items:center;text-align:center;">
+          <span style="font-size:1.3rem;">💰</span>
+          <div style="font-size:1.3rem;font-weight:800;color:#c084fc;">${totalSum} ج.م</div>
+          <div style="font-size:0.78rem;color:var(--text-muted);">إجمالي الشيفت</div>
+        </div>
+      </div>
+
       <div class="panel">
         <div class="panel-title">
-          <span>ملخص الشيفت الحالي</span>
+          <span>طرق الدفع وإغلاق الشيفت</span>
           <button class="btn btn-danger ${hasPerm("can_close_shift") ? "" : "btn-disabled"}"
             onclick="window.closeCurrentShift()">إغلاق الشيفت</button>
         </div>
-        <div class="grid-3">
-          <div class="unit-card">
-            <div class="unit-cat">إجمالي الكاش</div>
-            <div style="font-size:1.25rem;font-weight:800;color:#86efac;">${cashSum} ج.م</div>
-          </div>
-          <div class="unit-card">
-            <div class="unit-cat">إجمالي إنستاباي</div>
-            <div style="font-size:1.25rem;font-weight:800;color:#c4b5fd;">${instapaySum} ج.م</div>
-          </div>
-          <div class="unit-card">
-            <div class="unit-cat">الإجمالي الكلي (${invoices.length} فاتورة)</div>
-            <div style="font-size:1.25rem;font-weight:800;">${totalSum} ج.م</div>
-          </div>
-        </div>
+        <div class="summary-line"><span>💵 كاش</span><strong>${cashSum} ج.م</strong></div>
+        <div class="summary-line"><span>📱 إنستاباي</span><strong>${instapaySum} ج.م</strong></div>
       </div>
 
       <div class="panel">
@@ -1495,18 +1422,18 @@
           <table>
             <thead>
               <tr>
-                <th>رقم الفاتورة</th>
-                <th>الجهاز / المكان</th>
+                <th>الفاتورة</th>
+                <th>المكان</th>
                 <th>اللعب</th>
                 <th>البوفيه</th>
-                <th>طريقة الدفع</th>
+                <th>الدفع</th>
                 <th>الإجمالي</th>
               </tr>
             </thead>
             <tbody>
               ${
                 invoices.length === 0
-                  ? `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);">لا توجد فواتير مغلقة بعد في هذا الشيفت</td></tr>`
+                  ? `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);">لا توجد فواتير مغلقة بعد</td></tr>`
                   : invoices
                       .map(
                         (inv) => `
@@ -1624,10 +1551,10 @@
       { id: "permissions", label: "صلاحيات الكاشير" },
       { id: "branches_sub", label: "الفروع والاشتراك" },
       { id: "appearance", label: "الألوان والخلفية" },
-      { id: "billing", label: "التحكم وحساب الإجمالي" },
-      { id: "qr", label: "الطلب بالكود (QR)" },
-      { id: "invoice", label: "تخصيص الفاتورة" },
-      { id: "venue", label: "المكان والظهور" }
+      { id: "billing", label: "الحسابات والإجمالي" },
+      { id: "qr", label: "الطلب بالكود" },
+      { id: "invoice", label: "الفاتورة" },
+      { id: "venue", label: "المكان" }
     ];
 
     const permItems = [
@@ -1652,7 +1579,7 @@
     if (state.activeSettingsTab === "permissions") {
       bodyHtml = `
         <div class="panel">
-          <div class="panel-title"><span>صلاحيات الكاشير (يتحكم فيها المالك فقط)</span></div>
+          <div class="panel-title"><span>صلاحيات الكاشير</span></div>
           ${permItems
             .map(([key, title, desc]) => {
               const checked = state.settings.permissions[key] ? "checked" : "";
@@ -1680,10 +1607,6 @@
       bodyHtml = `
         <div class="panel">
           <div class="panel-title"><span>إدارة الفروع (حتى 4 فروع)</span></div>
-          <p class="setting-desc" style="margin-bottom:10px;">
-            اختر وضع النسخة: <strong>نسختي الخاصة (مدى الحياة بدون قفل)</strong> أو <strong>نسخة مباعة لعميل</strong> بحيث يظهر للعميل فقط الفروع المفتوحة له.
-          </p>
-
           <label style="display:block;font-weight:700;margin-bottom:6px;">نوع النسخة</label>
           <select id="cfgEditionMode" class="select" style="margin-bottom:12px;">
             <option value="owner_system" ${state.editionMode === "owner_system" ? "selected" : ""}>نسختي الخاصة (لا تُقفل أبداً)</option>
@@ -1697,7 +1620,7 @@
               <div class="setting-row">
                 <div>
                   <div class="setting-title">${br.name}</div>
-                  <div class="setting-desc">تفعيل هذا الفرع ضمن الفروع المتاحة للعميل</div>
+                  <div class="setting-desc">تفعيل هذا الفرع للعميل</div>
                 </div>
                 <label class="switch">
                   <input type="checkbox" class="branch-unlock-toggle" data-branch-id="${br.id}"
@@ -1709,11 +1632,11 @@
             )
             .join("")}
 
-          <div class="panel-title" style="margin-top:16px;"><span>اشتراك العميل (30 يوماً أو أيام الشهر)</span></div>
+          <div class="panel-title" style="margin-top:14px;"><span>اشتراك العميل</span></div>
           <div class="setting-row">
             <div>
-              <div class="setting-title">تفعيل القفل التلقائي عند انتهاء مدة اشتراك العميل</div>
-              <div class="setting-desc">تاريخ الانتهاء الحالي: <strong>${expDateText}</strong> (نسختك الخاصة لا تُقفل أبداً).</div>
+              <div class="setting-title">تفعيل القفل عند انتهاء اشتراك العميل</div>
+              <div class="setting-desc">ينتهي بتاريخ: <strong>${expDateText}</strong></div>
             </div>
             <label class="switch">
               <input type="checkbox" id="cfgSubEnabled" ${sub.enabledForClient ? "checked" : ""} />
@@ -1730,11 +1653,11 @@
               </select>
             </div>
             <div style="display:flex;align-items:flex-end;">
-              <button type="button" class="btn btn-success" style="width:100%;" id="btnRenewSubNow">تجديد الاشتراك الآن</button>
+              <button type="button" class="btn btn-success" style="width:100%;" id="btnRenewSubNow">تجديد الاشتراك</button>
             </div>
           </div>
 
-          <button class="btn btn-primary" style="width:100%;margin-top:14px;" id="saveBranchesSubBtn">حفظ الفروع والاشتراك</button>
+          <button class="btn btn-primary" style="width:100%;margin-top:12px;" id="saveBranchesSubBtn">حفظ الفروع والاشتراك</button>
         </div>
       `;
     } else if (state.activeSettingsTab === "appearance") {
@@ -1742,13 +1665,11 @@
       bodyHtml = `
         <div class="panel">
           <div class="panel-title"><span>تغيير لون التطبيق بالكامل</span></div>
-          <p class="setting-desc">اختر اللون المناسب للتطبيق أو حدد لوناً مخصصاً ليُطبّق فوراً على الواجهة.</p>
-
           <div class="theme-swatches-grid">
             ${THEME_PRESETS.map(
               (t) => `
               <div class="theme-swatch-card ${appCfg.primaryColor === t.primary ? "active" : ""}"
-                data-primary="${t.primary}" data-hover="${t.hover}" onclick="window.selectThemePreset('${t.primary}', '${t.hover}')">
+                onclick="window.selectThemePreset('${t.primary}', '${t.hover}')">
                 <span class="swatch-dot" style="background:${t.primary};"></span>
                 <span>${t.name}</span>
               </div>
@@ -1759,31 +1680,26 @@
           <div class="grid-2" style="margin-top:12px;">
             <div>
               <label style="display:block;font-weight:700;margin-bottom:6px;">لون مخصص</label>
-              <input id="cfgCustomPrimaryColor" type="color" class="input" style="height:44px;padding:4px;" value="${appCfg.primaryColor || "#7c3aed"}" />
+              <input id="cfgCustomPrimaryColor" type="color" class="input" style="height:42px;padding:4px;" value="${appCfg.primaryColor || "#7c3aed"}" />
             </div>
             <div style="display:flex;align-items:flex-end;">
-              <button type="button" class="btn" style="width:100%;" id="btnResetThemeColor">استعادة اللون الافتراضي</button>
+              <button type="button" class="btn" style="width:100%;" id="btnResetThemeColor">اللون الافتراضي</button>
             </div>
           </div>
 
-          <div class="panel-title" style="margin-top:18px;"><span>صورة خلفية نسختك والكاشير الخاص بك</span></div>
+          <div class="panel-title" style="margin-top:16px;"><span>خلفية نسختك والكاشير</span></div>
           <div class="setting-row">
             <div>
-              <div class="setting-title">تفعيل صورة الخلفية على نسختك والكاشير الخاص بك فقط</div>
-              <div class="setting-desc">تظهر عندك وعند الكاشير التابع لنظامك، ولا تنتقل إلى نسخ العملاء الآخرين.</div>
+              <div class="setting-title">تفعيل صورة الخلفية لنسختك فقط</div>
+              <div class="setting-desc">تظهر عندك وعند الكاشير التابع لنظامك ولا تنتقل للعملاء.</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="cfgWallpaperEnabled" ${appCfg.ownerOnlyWallpaperEnabled ? "checked" : ""} />
               <span class="slider"></span>
             </label>
           </div>
-
-          <div style="margin-top:8px;">
-            <label style="display:block;font-weight:700;margin-bottom:6px;">اختيار صورة خلفية</label>
-            <input id="cfgWallpaperFile" type="file" accept="image/*" class="input" />
-          </div>
-
-          <button class="btn btn-primary" style="width:100%;margin-top:14px;" id="saveAppearanceBtn">حفظ الألوان والخلفية</button>
+          <input id="cfgWallpaperFile" type="file" accept="image/*" class="input" />
+          <button class="btn btn-primary" style="width:100%;margin-top:12px;" id="saveAppearanceBtn">حفظ الألوان والخلفية</button>
         </div>
       `;
     } else if (state.activeSettingsTab === "billing") {
@@ -1794,37 +1710,34 @@
           <div class="setting-row">
             <div>
               <div class="setting-title">تقريب حساب الحجز لأقرب 5 جنيه</div>
-              <div class="setting-desc">يُطبق على حساب الوقت فقط دون التأثير على البوفيه.</div>
+              <div class="setting-desc">يُطبق على الوقت فقط دون البوفيه.</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="cfgRoundFive" ${b.roundToFive ? "checked" : ""} />
               <span class="slider"></span>
             </label>
           </div>
-
           <div class="setting-row">
             <div>
               <div class="setting-title">حساب الوقت الإضافي في الوقت المحدد</div>
-              <div class="setting-desc">لو مقفول — لو الحجز بوقت محدد خلص وقته، الحساب يقف عند الوقت المحدد ومش بيتحسب أي وقت بعده. التمديد بيتحسب في الحالتين. التغييرات تُطبق فور الحفظ.</div>
+              <div class="setting-desc">عند الإيقاف يتوقف الحساب بمجرد انتهاء الوقت المحدد.</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="cfgOvertimeFixed" ${b.allowOvertimeOnFixed ? "checked" : ""} />
               <span class="slider"></span>
             </label>
           </div>
-
           <div class="setting-row">
             <div>
               <div class="setting-title">التسعير بسعر الجيم</div>
-              <div class="setting-desc">تفعيل إضافة وحساب سعر الجيم واللعب بسعر ساعة 0 عند الحاجة.</div>
+              <div class="setting-desc">تفعيل إضافة وحساب سعر الجيم داخل الفاتورة.</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="cfgGamePricing" ${b.gamePricingEnabled ? "checked" : ""} />
               <span class="slider"></span>
             </label>
           </div>
-
-          <button class="btn btn-primary" style="width:100%;margin-top:8px;" id="saveBillingBtn">حفظ الإعدادات</button>
+          <button class="btn btn-primary" style="width:100%;margin-top:8px;" id="saveBillingBtn">حفظ التغييرات</button>
         </div>
       `;
     } else if (state.activeSettingsTab === "qr") {
@@ -1834,14 +1747,14 @@
           <div class="setting-row">
             <div>
               <div class="setting-title">تفعيل الطلب بالكود</div>
-              <div class="setting-desc">عند التفعيل، يظهر زر "QR" في صفحات الأجهزة والترابيزات والغرف والكافيه — يمسحه العميل ويطلب من مكانه، وبعدين الموظف يوافق على الطلب.</div>
+              <div class="setting-desc">يظهر زر QR في كروت الأجهزة ليطلب العميل من مكانه.</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="cfgQrEnabled" ${state.settings.qr.enabled ? "checked" : ""} />
               <span class="slider"></span>
             </label>
           </div>
-          <button class="btn btn-primary" style="width:100%;margin-top:8px;" id="saveQrBtn">حفظ الإعدادات</button>
+          <button class="btn btn-primary" style="width:100%;margin-top:8px;" id="saveQrBtn">حفظ التغييرات</button>
         </div>
       `;
     } else if (state.activeSettingsTab === "invoice") {
@@ -1852,7 +1765,7 @@
           <div class="setting-row">
             <div>
               <div class="setting-title">تخصيص بيانات الفاتورة</div>
-              <div class="setting-desc">عند التفعيل، يمكنك تغيير اسم المحل ونص الفاتورة اللي بيظهر في الطباعة والتقارير والشيفتات. عند الإيقاف، تُستخدم الفاتورة الافتراضية.</div>
+              <div class="setting-desc">تغيير اسم المحل وعبارة الترحيب في الفاتورة.</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="cfgInvCustom" ${inv.customEnabled ? "checked" : ""} />
@@ -1869,18 +1782,18 @@
               <input id="cfgInvNote" class="input" value="${inv.invoiceFooterNote || ""}" />
             </div>
           </div>
-          <button class="btn btn-primary" style="width:100%;margin-top:12px;" id="saveInvoiceBtn">حفظ الإعدادات</button>
+          <button class="btn btn-primary" style="width:100%;margin-top:12px;" id="saveInvoiceBtn">حفظ التغييرات</button>
         </div>
       `;
     } else if (state.activeSettingsTab === "venue") {
       const v = state.settings.venue;
       bodyHtml = `
         <div class="panel">
-          <div class="panel-title"><span>ربط بيانات وموقع المكان</span></div>
+          <div class="panel-title"><span>بيانات المكان</span></div>
           <div class="setting-row">
             <div>
-              <div class="setting-title">تفعيل بيانات المكان والظهور</div>
-              <div class="setting-desc">حفظ بيانات المكان ورابط الموقع/المنصة لتكون جاهزة ومفعّلة داخل النظام.</div>
+              <div class="setting-title">تفعيل بيانات المكان</div>
+              <div class="setting-desc">حفظ بيانات المكان ورابط الموقع داخل النظام.</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="cfgVenueVis" ${v.visibilityEnabled ? "checked" : ""} />
@@ -1898,10 +1811,10 @@
             </div>
           </div>
           <div style="margin-top:10px;">
-            <label style="display:block;font-weight:700;margin-bottom:6px;">رابط الموقع / صفحة المنصة</label>
+            <label style="display:block;font-weight:700;margin-bottom:6px;">رابط الموقع / الخريطة</label>
             <input id="cfgVenueUrl" class="input" placeholder="https://..." value="${v.storeOrMapUrl || ""}" />
           </div>
-          <button class="btn btn-primary" style="width:100%;margin-top:12px;" id="saveVenueBtn">حفظ الإعدادات</button>
+          <button class="btn btn-primary" style="width:100%;margin-top:12px;" id="saveVenueBtn">حفظ التغييرات</button>
         </div>
       `;
     }
@@ -1918,159 +1831,131 @@
       ${bodyHtml}
     `;
 
-    const savePermsBtn = document.getElementById("savePermissionsBtn");
-    if (savePermsBtn) {
-      savePermsBtn.onclick = () => {
-        document.querySelectorAll(".perm-toggle").forEach((el) => {
-          state.settings.permissions[el.dataset.permKey] = el.checked;
-        });
-        addAuditLog("تحديث صلاحيات الكاشير", "تم حفظ الصلاحيات بواسطة المالك");
+    document.getElementById("savePermissionsBtn")?.addEventListener("click", () => {
+      document.querySelectorAll(".perm-toggle").forEach((el) => {
+        state.settings.permissions[el.dataset.permKey] = el.checked;
+      });
+      addAuditLog("تحديث صلاحيات الكاشير", "تم حفظ الصلاحيات بواسطة المالك");
+      saveState();
+      renderAll();
+      showToast("تم حفظ صلاحيات الكاشير");
+    });
+
+    document.getElementById("saveBranchesSubBtn")?.addEventListener("click", () => {
+      const mode = document.getElementById("cfgEditionMode").value;
+      state.editionMode = mode;
+
+      document.querySelectorAll(".branch-unlock-toggle").forEach((chk, idx) => {
+        const br = state.branches.find((b) => b.id === chk.dataset.branchId);
+        if (br) br.unlockedForClient = idx === 0 ? true : chk.checked;
+      });
+
+      const enabledSub = document.getElementById("cfgSubEnabled").checked;
+      const cycle = document.getElementById("cfgSubCycle").value;
+      const prevCycle = state.subscription.billingCycle;
+      state.subscription.enabledForClient = enabledSub;
+      state.subscription.billingCycle = cycle;
+
+      if (enabledSub && prevCycle !== cycle) {
+        state.subscription.expiresAt =
+          cycle === "calendar_month"
+            ? getEndOfCurrentMonthTimestamp(Date.now())
+            : addThirtyDaysTimestamp(Date.now());
+      }
+
+      const allowed = getAvailableBranchesForCurrentMode();
+      if (!allowed.some((b) => b.id === state.activeBranchId)) {
+        state.activeBranchId = allowed[0].id;
+      }
+
+      addAuditLog("تحديث الفروع والاشتراك", mode === "owner_system" ? "نسخة المالك" : "نسخة عميل");
+      saveState();
+      renderAll();
+      showToast("تم حفظ الفروع والاشتراك");
+    });
+
+    document.getElementById("btnRenewSubNow")?.addEventListener("click", () => {
+      state.subscription.billingCycle = document.getElementById("cfgSubCycle").value;
+      renewClientSubscription();
+    });
+
+    document.getElementById("btnResetThemeColor")?.addEventListener("click", () => {
+      state.appearance.primaryColor = "#7c3aed";
+      state.appearance.primaryHoverColor = "#6d28d9";
+      saveState();
+      renderAll();
+      showToast("تمت استعادة اللون الافتراضي");
+    });
+
+    document.getElementById("saveAppearanceBtn")?.addEventListener("click", () => {
+      const pickedColor = document.getElementById("cfgCustomPrimaryColor").value;
+      if (pickedColor) {
+        state.appearance.primaryColor = pickedColor;
+        state.appearance.primaryHoverColor = pickedColor;
+      }
+      state.appearance.ownerOnlyWallpaperEnabled = document.getElementById("cfgWallpaperEnabled").checked;
+
+      const fileInput = document.getElementById("cfgWallpaperFile");
+      const file = fileInput && fileInput.files && fileInput.files[0];
+
+      const finalizeSave = () => {
+        addAuditLog("تحديث الألوان والخلفية", "تم حفظ المظهر الجديد");
         saveState();
         renderAll();
-        showToast("تم حفظ صلاحيات الكاشير وتطبيقها");
+        showToast("تم حفظ الألوان والخلفية وتطبيقها فوراً");
       };
-    }
 
-    const saveBranchesSubBtn = document.getElementById("saveBranchesSubBtn");
-    if (saveBranchesSubBtn) {
-      saveBranchesSubBtn.onclick = () => {
-        const mode = document.getElementById("cfgEditionMode").value;
-        state.editionMode = mode;
-
-        document.querySelectorAll(".branch-unlock-toggle").forEach((chk, idx) => {
-          const br = state.branches.find((b) => b.id === chk.dataset.branchId);
-          if (br) br.unlockedForClient = idx === 0 ? true : chk.checked;
-        });
-
-        const enabledSub = document.getElementById("cfgSubEnabled").checked;
-        const cycle = document.getElementById("cfgSubCycle").value;
-        const prevCycle = state.subscription.billingCycle;
-        state.subscription.enabledForClient = enabledSub;
-        state.subscription.billingCycle = cycle;
-
-        if (enabledSub && prevCycle !== cycle) {
-          state.subscription.expiresAt =
-            cycle === "calendar_month"
-              ? getEndOfCurrentMonthTimestamp(Date.now())
-              : addThirtyDaysTimestamp(Date.now());
-        }
-
-        const allowed = getAvailableBranchesForCurrentMode();
-        if (!allowed.some((b) => b.id === state.activeBranchId)) {
-          state.activeBranchId = allowed[0].id;
-        }
-
-        addAuditLog("تحديث الفروع والاشتراك", mode === "owner_system" ? "نسخة المالك" : "نسخة عميل");
-        saveState();
-        renderAll();
-        showToast("تم حفظ إعدادات الفروع والاشتراك");
-      };
-    }
-
-    const renewSubBtn = document.getElementById("btnRenewSubNow");
-    if (renewSubBtn) {
-      renewSubBtn.onclick = () => {
-        const cycle = document.getElementById("cfgSubCycle").value;
-        state.subscription.billingCycle = cycle;
-        renewClientSubscription();
-      };
-    }
-
-    const resetThemeBtn = document.getElementById("btnResetThemeColor");
-    if (resetThemeBtn) {
-      resetThemeBtn.onclick = () => {
-        state.appearance.primaryColor = "#7c3aed";
-        state.appearance.primaryHoverColor = "#6d28d9";
-        saveState();
-        renderAll();
-        showToast("تمت استعادة اللون الافتراضي");
-      };
-    }
-
-    const saveAppBtn = document.getElementById("saveAppearanceBtn");
-    if (saveAppBtn) {
-      saveAppBtn.onclick = () => {
-        const pickedColor = document.getElementById("cfgCustomPrimaryColor").value;
-        if (pickedColor) {
-          state.appearance.primaryColor = pickedColor;
-          state.appearance.primaryHoverColor = pickedColor;
-        }
-        state.appearance.ownerOnlyWallpaperEnabled = document.getElementById("cfgWallpaperEnabled").checked;
-
-        const fileInput = document.getElementById("cfgWallpaperFile");
-        const file = fileInput && fileInput.files && fileInput.files[0];
-
-        const finalizeSave = () => {
-          addAuditLog("تحديث الألوان والخلفية", "تم حفظ المظهر الجديد");
-          saveState();
-          renderAll();
-          showToast("تم حفظ الألوان والخلفية وتطبيقها فوراً");
-        };
-
-        if (file) {
-          const reader = new FileReader();
-          reader.onload = () => {
-            state.appearance.ownerOnlyWallpaperDataUrl = String(reader.result || "");
-            state.appearance.ownerOnlyWallpaperEnabled = true;
-            finalizeSave();
-          };
-          reader.readAsDataURL(file);
-        } else {
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.appearance.ownerOnlyWallpaperDataUrl = String(reader.result || "");
+          state.appearance.ownerOnlyWallpaperEnabled = true;
           finalizeSave();
-        }
-      };
-    }
+        };
+        reader.readAsDataURL(file);
+      } else {
+        finalizeSave();
+      }
+    });
 
-    const saveBillingBtn = document.getElementById("saveBillingBtn");
-    if (saveBillingBtn) {
-      saveBillingBtn.onclick = () => {
-        state.settings.billing.roundToFive = document.getElementById("cfgRoundFive").checked;
-        state.settings.billing.allowOvertimeOnFixed = document.getElementById("cfgOvertimeFixed").checked;
-        state.settings.billing.gamePricingEnabled = document.getElementById("cfgGamePricing").checked;
-        addAuditLog("تحديث إعدادات الحساب", "تم حفظ إعدادات الوقت والإجمالي والجيم");
-        saveState();
-        renderAll();
-        showToast("تم حفظ إعدادات الحساب وتطبيقها فوراً");
-      };
-    }
+    document.getElementById("saveBillingBtn")?.addEventListener("click", () => {
+      state.settings.billing.roundToFive = document.getElementById("cfgRoundFive").checked;
+      state.settings.billing.allowOvertimeOnFixed = document.getElementById("cfgOvertimeFixed").checked;
+      state.settings.billing.gamePricingEnabled = document.getElementById("cfgGamePricing").checked;
+      addAuditLog("تحديث إعدادات الحساب", "تم حفظ إعدادات الوقت والإجمالي");
+      saveState();
+      renderAll();
+      showToast("تم حفظ إعدادات الحساب");
+    });
 
-    const saveQrBtn = document.getElementById("saveQrBtn");
-    if (saveQrBtn) {
-      saveQrBtn.onclick = () => {
-        state.settings.qr.enabled = document.getElementById("cfgQrEnabled").checked;
-        addAuditLog("تحديث إعداد QR", state.settings.qr.enabled ? "تم التفعيل" : "تم الإيقاف");
-        saveState();
-        renderAll();
-        showToast("تم حفظ إعداد الطلب بالكود (QR)");
-      };
-    }
+    document.getElementById("saveQrBtn")?.addEventListener("click", () => {
+      state.settings.qr.enabled = document.getElementById("cfgQrEnabled").checked;
+      addAuditLog("تحديث إعداد QR", state.settings.qr.enabled ? "تم التفعيل" : "تم الإيقاف");
+      saveState();
+      renderAll();
+      showToast("تم حفظ إعداد QR");
+    });
 
-    const saveInvoiceBtn = document.getElementById("saveInvoiceBtn");
-    if (saveInvoiceBtn) {
-      saveInvoiceBtn.onclick = () => {
-        state.settings.invoice.customEnabled = document.getElementById("cfgInvCustom").checked;
-        state.settings.invoice.shopName = document.getElementById("cfgShopName").value.trim() || "C.Nopel";
-        state.settings.invoice.invoiceFooterNote = document.getElementById("cfgInvNote").value.trim();
-        addAuditLog("تحديث تخصيص الفاتورة", state.settings.invoice.shopName);
-        saveState();
-        renderAll();
-        showToast("تم حفظ بيانات الفاتورة");
-      };
-    }
+    document.getElementById("saveInvoiceBtn")?.addEventListener("click", () => {
+      state.settings.invoice.customEnabled = document.getElementById("cfgInvCustom").checked;
+      state.settings.invoice.shopName = document.getElementById("cfgShopName").value.trim() || "C.Nopel";
+      state.settings.invoice.invoiceFooterNote = document.getElementById("cfgInvNote").value.trim();
+      addAuditLog("تحديث تخصيص الفاتورة", state.settings.invoice.shopName);
+      saveState();
+      renderAll();
+      showToast("تم حفظ بيانات الفاتورة");
+    });
 
-    const saveVenueBtn = document.getElementById("saveVenueBtn");
-    if (saveVenueBtn) {
-      saveVenueBtn.onclick = () => {
-        state.settings.venue.visibilityEnabled = document.getElementById("cfgVenueVis").checked;
-        state.settings.venue.venueName = document.getElementById("cfgVenueName").value.trim();
-        state.settings.venue.address = document.getElementById("cfgVenueAddr").value.trim();
-        state.settings.venue.storeOrMapUrl = document.getElementById("cfgVenueUrl").value.trim();
-        addAuditLog("تحديث بيانات المكان", state.settings.venue.venueName || "تم الحفظ");
-        saveState();
-        renderAll();
-        showToast("تم حفظ بيانات المكان");
-      };
-    }
+    document.getElementById("saveVenueBtn")?.addEventListener("click", () => {
+      state.settings.venue.visibilityEnabled = document.getElementById("cfgVenueVis").checked;
+      state.settings.venue.venueName = document.getElementById("cfgVenueName").value.trim();
+      state.settings.venue.address = document.getElementById("cfgVenueAddr").value.trim();
+      state.settings.venue.storeOrMapUrl = document.getElementById("cfgVenueUrl").value.trim();
+      addAuditLog("تحديث بيانات المكان", state.settings.venue.venueName || "تم الحفظ");
+      saveState();
+      renderAll();
+      showToast("تم حفظ بيانات المكان");
+    });
   }
 
   function selectThemePreset(primary, hover) {
@@ -2088,27 +1973,51 @@
     document.getElementById("activeUnitsCount").textContent = String(busyUnits.length);
 
     const activeBr = state.branches.find((b) => b.id === state.activeBranchId) || state.branches[0];
-    document.getElementById("activeBranchNameLabel").textContent = activeBr ? activeBr.name : "الفرع الأول";
+    const brName = activeBr ? activeBr.name : "Ozil PS 2";
+    document.getElementById("activeBranchNameLabel").textContent = brName;
+
+    const pageTitles = {
+      home: "لوحة الكاشير",
+      buffet: "البوفيه والمخزون",
+      shifts: "الشيفتات والتقارير",
+      audit: "سجل المراقبة",
+      settings: "الإعدادات"
+    };
+    const topTitleEl = document.getElementById("topPageBranchTitle");
+    if (topTitleEl) {
+      topTitleEl.textContent = `${pageTitles[state.activeMainTab] || "لوحة الكاشير"} — ${brName}`;
+    }
+
+    const floatingBtn = document.getElementById("floatingInvoiceBtn");
+    if (floatingBtn) {
+      if (busyUnits.length > 0) {
+        floatingBtn.classList.remove("hidden");
+        document.getElementById("floatingActiveCount").textContent = String(busyUnits.length);
+        floatingBtn.onclick = () => openSessionModal(busyUnits[0].id);
+      } else {
+        floatingBtn.classList.add("hidden");
+      }
+    }
 
     const roleBadge = document.getElementById("activeRoleBadge");
     const nextRoleLabel = document.getElementById("nextRoleLabel");
     if (isOwner()) {
       roleBadge.textContent = "المالك";
-      roleBadge.classList.remove("cashier");
       nextRoleLabel.textContent = "كاشير";
     } else {
       roleBadge.textContent = "كاشير";
-      roleBadge.classList.add("cashier");
       nextRoleLabel.textContent = "مالك";
     }
 
-    const qrBtn = document.getElementById("btnQrInbox");
+    const qrBtn = document.getElementById("btnQrInboxDrawer");
     const pendingQr = state.qrOrders.filter((o) => o.status === "pending").length;
-    if (state.settings.qr.enabled) {
-      qrBtn.classList.remove("hidden");
-      document.getElementById("pendingQrCount").textContent = String(pendingQr);
-    } else {
-      qrBtn.classList.add("hidden");
+    if (qrBtn) {
+      if (state.settings.qr.enabled) {
+        qrBtn.classList.remove("hidden");
+        document.getElementById("pendingQrCount").textContent = String(pendingQr);
+      } else {
+        qrBtn.classList.add("hidden");
+      }
     }
 
     const expiredUnits = busyUnits.filter((u) => computeSessionBreakdown(u).isExpired);
@@ -2128,8 +2037,10 @@
       alertArea.innerHTML = "";
     }
 
-    document.querySelectorAll(".nav-tab").forEach((tab) => {
-      tab.classList.toggle("active", tab.dataset.view === state.activeMainTab);
+    document.querySelectorAll(".drawer-item").forEach((item) => {
+      const sameView = item.dataset.view === state.activeMainTab;
+      const sameFilter = !item.dataset.filter || item.dataset.filter === state.activeUnitFilter;
+      item.classList.toggle("active", sameView && sameFilter);
     });
   }
 
@@ -2162,51 +2073,55 @@
     });
   }, 1000);
 
-  document.getElementById("btnSwitchRole").onclick = () => {
+  document.getElementById("btnMenuDrawer")?.addEventListener("click", openDrawer);
+  document.getElementById("btnCloseDrawer")?.addEventListener("click", closeDrawer);
+  document.getElementById("drawerBackdrop")?.addEventListener("click", closeDrawer);
+
+  document.querySelectorAll(".drawer-item").forEach((item) => {
+    item.addEventListener("click", () => {
+      state.activeMainTab = item.dataset.view;
+      if (item.dataset.filter) state.activeUnitFilter = item.dataset.filter;
+      saveState();
+      closeDrawer();
+      renderAll();
+    });
+  });
+
+  document.getElementById("btnSwitchRole")?.addEventListener("click", () => {
     state.currentRole = isOwner() ? "cashier" : "owner";
     if (!isOwner() && state.activeMainTab === "settings") {
       state.activeMainTab = "home";
     }
     saveState();
+    closeDrawer();
     renderAll();
     showToast(`تم التبديل إلى وضع: ${isOwner() ? "المالك" : "الكاشير"}`);
-  };
+  });
 
-  document.getElementById("btnOpenLoginModal").onclick = () => openLoginModal();
+  document.getElementById("btnOpenLoginModal")?.addEventListener("click", () => {
+    closeDrawer();
+    openLoginModal();
+  });
 
-  document.getElementById("btnRefreshApp").onclick = () => {
+  document.getElementById("btnRefreshApp")?.addEventListener("click", () => {
     renderAll();
     showToast("تم التحديث");
-  };
+  });
 
-  document.getElementById("btnQrInbox").onclick = () => openQrModal(null);
-
-  document.querySelectorAll(".nav-tab").forEach((tab) => {
-    tab.onclick = () => {
-      state.activeMainTab = tab.dataset.view;
-      saveState();
-      renderAll();
-    };
+  document.getElementById("btnQrInboxDrawer")?.addEventListener("click", () => {
+    closeDrawer();
+    openQrModal(null);
   });
 
   window.openSubModal = (html) => {
     document.getElementById("subModalBox").innerHTML = html;
     document.getElementById("subModal").classList.remove("hidden");
   };
-
-  window.closeSubModal = () => {
-    document.getElementById("subModal").classList.add("hidden");
-  };
-
+  window.closeSubModal = () => document.getElementById("subModal").classList.add("hidden");
   window.closeLoginModal = closeLoginModal;
-  window.setUnitFilter = (cat) => {
-    state.activeUnitFilter = cat;
-    renderAll();
-  };
-  window.setSettingsTab = (tabId) => {
-    state.activeSettingsTab = tabId;
-    renderAll();
-  };
+  window.setUnitFilter = (cat) => { state.activeUnitFilter = cat; renderAll(); };
+  window.setBuffetViewFilter = (cat) => { state.buffetCategoryFilter = cat; renderAll(); };
+  window.setSettingsTab = (tabId) => { state.activeSettingsTab = tabId; renderAll(); };
   window.selectThemePreset = selectThemePreset;
   window.renewClientSubscription = renewClientSubscription;
   window.startSession = startSession;
