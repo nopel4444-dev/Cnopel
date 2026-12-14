@@ -246,6 +246,7 @@
     unshiftedInvoices: [],
     closedShiftsHistory: [],
     auditLogs: [],
+    lastClosedInvoice: null,
     pendingCloudPush: false
   };
 
@@ -257,6 +258,7 @@
   let activeBuffetPickUnitId = null;
   let activeBuffetPickProdId = null;
   let activeBuffetPickQty = 1;
+  let lastClosedInvoiceSession = null;
   const warnedTenSecSessions = new Set();
   const expiredNotifiedSessions = new Set();
   let sharedAudioCtx = null;
@@ -307,6 +309,7 @@
       ...parsed,
       activeShift: parsed.activeShift !== undefined ? parsed.activeShift : null,
       unshiftedInvoices: Array.isArray(parsed.unshiftedInvoices) ? parsed.unshiftedInvoices : [],
+      lastClosedInvoice: parsed.lastClosedInvoice || null,
       profile: { ...structuredClone(DEFAULT_STATE.profile), ...(parsed.profile || {}) },
       employees: Array.isArray(parsed.employees) && parsed.employees.length > 0
         ? parsed.employees
@@ -340,6 +343,9 @@
       }));
     }
     merged.pendingCloudPush = Boolean(parsed.pendingCloudPush);
+    if (merged.lastClosedInvoice) {
+      lastClosedInvoiceSession = merged.lastClosedInvoice;
+    }
     return merged;
   }
 
@@ -389,7 +395,8 @@
       activeShift: restState.activeShift,
       unshiftedInvoices: restState.unshiftedInvoices,
       closedShiftsHistory: restState.closedShiftsHistory,
-      auditLogs: restState.auditLogs
+      auditLogs: restState.auditLogs,
+      lastClosedInvoice: restState.lastClosedInvoice
     };
   }
 
@@ -456,7 +463,8 @@
         employees: payload.employees,
         profile: payload.profile,
         settings: payload.settings,
-        appearance: payload.appearance
+        appearance: payload.appearance,
+        lastClosedInvoice: payload.lastClosedInvoice
       });
       const res = await fetch(`${DB_ROOT}/cnopel_sync_${branchKey}.json`, {
         method: "PUT",
@@ -524,7 +532,8 @@
         employees: cloud.employees,
         profile: cloud.profile,
         settings: cloud.settings,
-        appearance: cloud.appearance
+        appearance: cloud.appearance,
+        lastClosedInvoice: cloud.lastClosedInvoice
       });
       if (incomingHash !== lastCloudHash || forceRender) {
         lastCloudHash = incomingHash;
@@ -537,9 +546,11 @@
         const keepModalUnit = state.activeSessionUnitId;
         const keepPay = state.selectedPaymentMethod;
         const keepBranch = state.activeBranchId;
+        const keepLocalLastClosed = lastClosedInvoiceSession;
 
         state = mergeLoadedState({
           ...cloud,
+          lastClosedInvoice: keepLocalLastClosed || cloud.lastClosedInvoice || null,
           pendingCloudPush: false,
           isLoggedIn: keepLoggedIn,
           currentRole: keepRole,
@@ -1442,7 +1453,9 @@
     renderAll();
     if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
   }
-    function getLastClosedInvoice() {
+      function getLastClosedInvoice() {
+    if (lastClosedInvoiceSession) return lastClosedInvoiceSession;
+    if (state.lastClosedInvoice) return state.lastClosedInvoice;
     const all = getAllHistoricalInvoices();
     return all.length > 0 ? all[0] : null;
   }
@@ -1593,6 +1606,9 @@
       remainingDue: roundMoney(bd.remainingDue),
       paymentMethod: state.selectedPaymentMethod
     };
+
+    lastClosedInvoiceSession = structuredClone(inv);
+    state.lastClosedInvoice = structuredClone(inv);
 
     if (state.activeShift) {
       if (!Array.isArray(state.activeShift.closedInvoices)) state.activeShift.closedInvoices = [];
@@ -1995,7 +2011,10 @@
           if (ok) {
             activeBuffetPickProdId = null;
             activeBuffetPickQty = 1;
-            renderBuffetCatalogGrid(unitId);
+            const addModal = document.getElementById("addBuffetModal");
+            if (addModal && !addModal.classList.contains("hidden")) {
+              renderBuffetCatalogGrid(unitId);
+            }
           }
         };
 
@@ -2778,7 +2797,7 @@
       };
     }
   }
-    function openStockAdjustModal(prodId) {
+      function openStockAdjustModal(prodId) {
     if (!hasPerm("can_manage_stock")) return;
     const prod = state.buffetCatalog.find((p) => p.id === prodId);
     if (!prod) return;
@@ -2899,6 +2918,11 @@
           ` : ""}
         </div>
       `;
+    }
+
+    if (!isOwner() && !active) {
+      container.innerHTML = activeBoxHtml;
+      return;
     }
 
     const filterDate = state.shiftHistoryDateFilter || new Date().toISOString().slice(0, 10);
