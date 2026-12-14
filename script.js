@@ -29,9 +29,9 @@ const DEF_DB = {
     { id: 101, name: 'طاولة كافيه 1', status: 'free', orders: [] }
   ],
   products: [
-    { id: 1, name: 'بيبسي', cat: 'مشروبات', price: 15, stock: 12, min: 5 },
-    { id: 2, name: 'شيبسي', cat: 'سناكس', price: 10, stock: 3, min: 5 },
-    { id: 3, name: 'قهوة تركي', cat: 'ساخن', price: 20, stock: 15, min: 4 }
+    { id: 1, name: 'بيبسي', cat: 'مشروبات', price: 15, stock: 12, min: 5, sold: 0 },
+    { id: 2, name: 'شيبسي', cat: 'سناكس', price: 10, stock: 3, min: 5, sold: 0 },
+    { id: 3, name: 'قهوة تركي', cat: 'ساخن', price: 20, stock: 15, min: 4, sold: 0 }
   ],
   expenses: [],
   invoices: [],
@@ -67,6 +67,8 @@ let selPlayMode = 'single';
 let selTimeMode = 'open';
 let invTarget = null;
 let invPayMethod = 'cash';
+let repMode = 'day';
+let repSelectedDay = new Date().toISOString().slice(0, 10);
 let repCustomRange = null;
 let isSyncingNow = false;
 
@@ -115,7 +117,7 @@ function updateNetStatusUI() {
     dot.style.color = '#38bdf8';
   } else {
     dot.textContent = '● متصل';
-    dot.style.color = '';
+    dot.style.color = '#22c55e';
   }
 }
 
@@ -554,14 +556,41 @@ function calcBufPrice(orders) {
   return orders.reduce((sum, o) => sum + (Number(o.price || 0) * Number(o.qty || 1)), 0);
 }
 
-function setFlt(f, btn) {
+function setFlt(f) {
   dashFilter = f;
-  document.querySelectorAll('#sec-dash .flt').forEach(b => b.classList.remove('active'));
-  if (btn) btn.classList.add('active');
   renderDash();
 }
 
+function renderDashFilters() {
+  const wrap = document.getElementById('dashFilters');
+  if (!wrap) return;
+  const allCnt = db.stations.length;
+  const devCnt = db.stations.filter(s => s.type === 'device').length;
+  const tblCnt = db.stations.filter(s => s.type === 'table').length;
+  const romCnt = db.stations.filter(s => s.type === 'room').length;
+
+  const items = [
+    { key: 'all', label: `الكل (${allCnt})` },
+    { key: 'device', label: `🎮 أجهزة (${devCnt})` },
+    { key: 'table', label: `🏓 ترابيزات (${tblCnt})` },
+    { key: 'room', label: `🛋️ غرف (${romCnt})` }
+  ];
+
+  wrap.innerHTML = items.map(it => `
+    <button type="button" class="flt ${dashFilter === it.key ? 'active' : ''}" onclick="setFlt('${it.key}')">${it.label}</button>
+  `).join('');
+
+  const subEl = document.getElementById('dashSubTitle');
+  if (subEl) {
+    if (dashFilter === 'device') subEl.textContent = `أجهزة (${devCnt})`;
+    else if (dashFilter === 'table') subEl.textContent = `ترابيزات (${tblCnt})`;
+    else if (dashFilter === 'room') subEl.textContent = `غرف (${romCnt})`;
+    else subEl.textContent = `الكل (${allCnt})`;
+  }
+}
+
 function renderDash() {
+  renderDashFilters();
   const grid = document.getElementById('grid');
   if (!grid) return;
   const list = db.stations.filter(s => dashFilter === 'all' || s.type === dashFilter);
@@ -574,7 +603,7 @@ function renderDash() {
     const single = st.pSingle || 30;
     const multi = st.pMulti || 40;
     const model = st.model || (st.type === 'device' ? 'PS4' : '');
-    const modeTxt = busy && st.session ? (st.session.mode === 'multi' ? 'م ا ل ت ي' : 'سنجل') : '';
+    const modeTxt = busy && st.session ? (st.session.mode === 'multi' ? '👥' : '👤') : '';
     const timeTxt = busy && st.session ? fmtDur(getElapsedMs(st)) : '';
     return `
       <div class="card station-card ${busy ? 'busy' : 'free'}" onclick="${busy ? `openInv(${st.id})` : `openStart(${st.id})`}">
@@ -585,9 +614,9 @@ function renderDash() {
         <div>
           ${busy
             ? `<div class="green big">${timeTxt}</div><small class="muted">${modeTxt}</small>`
-            : `<div class="station-rates">
-                 <span>👤 ${single} ج.م</span>
-                 <span>👥 م ا ل ت ي: ${multi} ج.م</span>
+            : `<div class="rate-cols">
+                 <div class="rate-box"><span class="rate-lbl">👤</span><span class="rate-val">${single} ج.م</span></div>
+                 <div class="rate-box"><span class="rate-lbl">👥</span><span class="rate-val">${multi} ج.م</span></div>
                </div>
                <button type="button" class="btn-purple full mt" onclick="event.stopPropagation(); openStart(${st.id})">ابدأ الحجز ▶</button>`}
         </div>
@@ -629,6 +658,15 @@ function selTime(t) {
 
 function confirmStart() {
   if (!startTarget) return;
+
+  if (db.settings && db.settings.forceShift && !db.activeShift) {
+    closeM('mStart');
+    showToast('يجب فتح شيفت أولاً قبل بدء أي حجز', true);
+    const shfNav = Array.from(document.querySelectorAll('.side-nav .nav-item')).find(b => b.textContent.includes('الشيفت'));
+    go('shf', shfNav || null);
+    return;
+  }
+
   const mins = Number(document.getElementById('sMins').value || 60);
   startTarget.status = 'busy';
   startTarget.session = {
@@ -638,7 +676,8 @@ function confirmStart() {
     limitMins: selTimeMode === 'fixed' ? mins : null,
     pausedAt: null,
     pausedMs: 0,
-    orders: []
+    orders: [],
+    shiftId: db.activeShift ? db.activeShift.id : null
   };
   closeM('mStart');
   renderDash();
@@ -804,13 +843,20 @@ function removeOrder(idx) {
 
 function payInv() {
   if (!invTarget || !invTarget.session) return;
+  const orders = invTarget.session.orders || [];
+  orders.forEach(o => {
+    const prod = db.products.find(p => p.id === o.id);
+    if (prod) prod.sold = Number(prod.sold || 0) + Number(o.qty || 1);
+  });
+
   const timeCost = calcTimePrice(invTarget);
-  const bufCost = calcBufPrice(invTarget.session.orders || []);
+  const bufCost = calcBufPrice(orders);
   const disc = Number(document.getElementById('iDisc').value || 0);
   const total = Math.max(0, timeCost + bufCost - disc);
 
   db.invoices.unshift({
     id: Date.now(),
+    shiftId: db.activeShift ? db.activeShift.id : (invTarget.session.shiftId || null),
     station: invTarget.name,
     type: invTarget.type,
     playCost: timeCost,
@@ -818,6 +864,7 @@ function payInv() {
     discount: disc,
     total,
     payMethod: invPayMethod,
+    orders,
     createdAt: new Date().toISOString()
   });
 
@@ -825,6 +872,8 @@ function payInv() {
   invTarget.session = null;
   closeM('mInv');
   renderDash();
+  renderReports();
+  renderShifts();
   saveDB();
   showToast(`تم تحصيل ${total} ج.م وإنهاء الجلسة ✓`);
 }
@@ -849,7 +898,16 @@ function renderManage() {
           <strong>${s.name}</strong>
           ${s.model ? `<span class="tag">${s.model}</span>` : ''}
         </div>
-        <div class="muted mt">سنجل: ${s.pSingle || 30} ج.م • م ا ل ت ي: ${s.pMulti || 40} ج.م</div>
+        <div class="manage-rate-cols">
+          <div class="manage-rate-item">
+            <span class="rate-lbl">سنجل</span>
+            <span class="rate-val">${s.pSingle || 30} ج.م/س</span>
+          </div>
+          <div class="manage-rate-item">
+            <span class="rate-lbl">ملتي</span>
+            <span class="rate-val">${s.pMulti || 40} ج.م/س</span>
+          </div>
+        </div>
       </div>
       <div class="row gap">
         <button type="button" onclick="editStation(${s.id})" class="icon-btn">✏️</button>
@@ -865,7 +923,7 @@ function addStation() {
     <input type="text" id="stName" placeholder="الاسم (مثال: جهاز 8)">
     <input type="text" id="stModel" value="${mngType === 'device' ? 'PS4' : ''}" placeholder="النوع / الموديل (مثال: PS4 أو PS5)">
     <input type="number" id="stSingle" value="30" placeholder="سعر السنجل">
-    <input type="number" id="stMulti" value="40" placeholder="سعر م ا ل ت ي">
+    <input type="number" id="stMulti" value="40" placeholder="سعر الملتي">
   `;
   document.getElementById('fSubmit').onclick = () => {
     const name = (document.getElementById('stName').value || '').trim();
@@ -1007,7 +1065,8 @@ function addProd() {
       cat: (document.getElementById('prCat').value || 'عام').trim(),
       price: Number(document.getElementById('prPrice').value || 0),
       stock: Number(document.getElementById('prStock').value || 0),
-      min: 3
+      min: 3,
+      sold: 0
     });
     closeM('mForm');
     renderBuf();
@@ -1108,13 +1167,35 @@ function renderExp() {
 }
 
 function setRepToday() {
+  repMode = 'day';
   repCustomRange = null;
+  document.getElementById('btnRepDay').classList.add('active');
+  document.getElementById('btnRepCustom').classList.remove('active');
+  document.getElementById('repDayBar').classList.remove('hidden');
   document.getElementById('repFilterBox').classList.add('hidden');
+  const dayInp = document.getElementById('rSingleDay');
+  if (dayInp) dayInp.value = repSelectedDay;
+  renderReports();
+}
+
+function setRepSingleDay(val) {
+  if (!val) return;
+  repSelectedDay = val;
+  repMode = 'day';
+  repCustomRange = null;
   renderReports();
 }
 
 function toggleRepBox() {
-  document.getElementById('repFilterBox').classList.toggle('hidden');
+  repMode = 'custom';
+  document.getElementById('btnRepCustom').classList.add('active');
+  document.getElementById('btnRepDay').classList.remove('active');
+  document.getElementById('repDayBar').classList.add('hidden');
+  document.getElementById('repFilterBox').classList.remove('hidden');
+  const df = document.getElementById('rDateFrom');
+  const dt = document.getElementById('rDateTo');
+  if (df && !df.value) df.value = repSelectedDay;
+  if (dt && !dt.value) dt.value = repSelectedDay;
 }
 
 function applyRepFilter() {
@@ -1122,29 +1203,87 @@ function applyRepFilter() {
   const tf = document.getElementById('rTimeFrom').value || '00:00';
   const dt = document.getElementById('rDateTo').value;
   const tt = document.getElementById('rTimeTo').value || '23:59';
-  if (!df || !dt) return showToast('اختر التاريخ', true);
+  if (!df || !dt) return showToast('اختر التاريخ والوقت', true);
+  repMode = 'custom';
   repCustomRange = {
-    from: new Date(`${df}T${tf}`).getTime(),
-    to: new Date(`${dt}T${tt}`).getTime()
+    from: new Date(`${df}T${tf}:00`).getTime(),
+    to: new Date(`${dt}T${tt}:59`).getTime()
   };
   renderReports();
+  showToast('تم تحديث التقرير للنطاق المحدد ✓');
 }
 
 function renderReports() {
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
+  const dayInp = document.getElementById('rSingleDay');
+  if (dayInp && !dayInp.value) dayInp.value = repSelectedDay;
+
   const items = db.invoices.filter(inv => {
     const t = new Date(inv.createdAt || Date.now()).getTime();
-    if (repCustomRange) return t >= repCustomRange.from && t <= repCustomRange.to;
-    return t >= startOfDay.getTime();
+    if (repMode === 'custom' && repCustomRange) {
+      return t >= repCustomRange.from && t <= repCustomRange.to;
+    }
+    const start = new Date(`${repSelectedDay}T00:00:00`).getTime();
+    const end = new Date(`${repSelectedDay}T23:59:59`).getTime();
+    return t >= start && t <= end;
   });
+
   const play = items.reduce((s, i) => s + Number(i.playCost || 0), 0);
   const buf = items.reduce((s, i) => s + Number(i.bufCost || 0), 0);
   const tot = items.reduce((s, i) => s + Number(i.total || 0), 0);
+
   document.getElementById('repCount').textContent = items.length;
   document.getElementById('repPlay').textContent = `${play} ج.م`;
   document.getElementById('repBuf').textContent = `${buf} ج.م`;
   document.getElementById('repTot').textContent = `${tot} ج.م`;
+
+  const srcEl = document.getElementById('repBySource');
+  const payEl = document.getElementById('repByPay');
+  const topBufEl = document.getElementById('repTopBuf');
+
+  if (!items.length) {
+    srcEl.className = 'muted mt';
+    srcEl.textContent = 'لا توجد بيانات لهذا اليوم';
+    payEl.className = 'muted mt';
+    payEl.textContent = 'لا توجد بيانات لهذا اليوم';
+    topBufEl.className = 'muted mt';
+    topBufEl.textContent = 'لا توجد بيانات لهذا اليوم';
+    return;
+  }
+
+  const byType = { device: 0, table: 0, room: 0 };
+  const byPay = { cash: 0, insta: 0 };
+  const prodCount = {};
+
+  items.forEach(i => {
+    const tp = i.type || 'device';
+    byType[tp] = (byType[tp] || 0) + Number(i.total || 0);
+    const pm = i.payMethod === 'insta' ? 'insta' : 'cash';
+    byPay[pm] = (byPay[pm] || 0) + Number(i.total || 0);
+    if (Array.isArray(i.orders)) {
+      i.orders.forEach(o => {
+        prodCount[o.name] = (prodCount[o.name] || 0) + Number(o.qty || 1);
+      });
+    }
+  });
+
+  srcEl.className = 'stack mt';
+  srcEl.innerHTML = `
+    <div class="row"><span>أجهزة</span><b>${byType.device} ج.م</b></div>
+    <div class="row"><span>ترابيزات</span><b>${byType.table} ج.م</b></div>
+    <div class="row"><span>غرف</span><b>${byType.room} ج.م</b></div>
+  `;
+
+  payEl.className = 'stack mt';
+  payEl.innerHTML = `
+    <div class="row"><span>💵 كاش</span><b>${byPay.cash} ج.م</b></div>
+    <div class="row"><span>📱 إنستا باي</span><b>${byPay.insta} ج.م</b></div>
+  `;
+
+  const sortedProds = Object.entries(prodCount).sort((a, b) => b[1] - a[1]);
+  topBufEl.className = 'stack mt';
+  topBufEl.innerHTML = sortedProds.length
+    ? sortedProds.map(([name, qty]) => `<div class="row"><span>${name}</span><b>${qty} قطعة</b></div>`).join('')
+    : '<div class="muted">لا توجد مبيعات بوفيه مسجلة</div>';
 }
 
 function setBokFlt(f, btn) {
@@ -1195,29 +1334,95 @@ function renderBookings() {
 
 function renderShifts() {
   const box = document.getElementById('shfBox');
+  const isCashier = currentUser && currentUser.role !== 'مالك';
+  const hideTot = isCashier && db.settings && db.settings.hideShiftTotal;
+  const hideInv = isCashier && db.settings && db.settings.hideInvoices;
+
   if (db.activeShift) {
-    box.innerHTML = `<h3>الشيفت مفتوح</h3><button type="button" onclick="closeShift()" class="btn-outline mt">إغلاق الشيفت</button>`;
+    const shfInvs = db.invoices.filter(inv => inv.shiftId === db.activeShift.id);
+    const shfSum = shfInvs.reduce((acc, i) => acc + Number(i.total || 0), 0);
+    const openedTime = db.activeShift.startAt ? new Date(db.activeShift.startAt).toLocaleTimeString('ar-EG') : '';
+    const invRows = hideInv
+      ? '<div class="muted mt">قائمة الفواتير التفصيلية مخفية عن الكاشير</div>'
+      : (shfInvs.length ? shfInvs.map(inv => `
+          <div class="row card mt">
+            <span>${inv.station}</span>
+            <b>${inv.total} ج.م</b>
+          </div>
+        `).join('') : '<div class="muted mt">لا توجد فواتير مسجلة في هذا الشيفت بعد</div>');
+
+    box.innerHTML = `
+      <span class="tag green">الشيفت مفتوح</span>
+      <h3 class="mt">${db.activeShift.openedBy || 'المالك'}</h3>
+      <small class="muted">بدأ الساعة: ${openedTime}</small>
+      <div class="grid-2 mt">
+        <div class="card center">
+          <small class="muted">عدد فواتير الشيفت</small>
+          <div class="big purple mt">${hideInv ? '•••' : shfInvs.length}</div>
+        </div>
+        <div class="card center">
+          <small class="muted">إجمالي الشيفت الحالي</small>
+          <div class="big green mt">${hideTot ? 'مخفي' : `${shfSum} ج.م`}</div>
+        </div>
+      </div>
+      <div class="mt">${invRows}</div>
+      <button type="button" onclick="closeShift()" class="btn-outline full mt">إغلاق الشيفت</button>
+    `;
   } else {
-    box.innerHTML = `<h3>لا يوجد شيفت مفتوح</h3><button type="button" onclick="openShift()" class="btn-purple mt">فتح شيفت جديد</button>`;
+    const reqTxt = db.settings && db.settings.forceShift
+      ? '<small class="amber mt" style="display:block;">نظام الشيفتات مفعّل: يجب فتح شيفت قبل بدء أي حجز</small>'
+      : '<small class="muted mt" style="display:block;">يمكنك فتح شيفت لتتبع جلسات وفواتير الوردية</small>';
+    box.innerHTML = `
+      <span class="tag">لا يوجد شيفت مفتوح</span>
+      <h3 class="mt">ابدأ شيفت جديد</h3>
+      ${reqTxt}
+      <button type="button" onclick="openShift()" class="btn-purple full mt">فتح شيفت جديد</button>
+    `;
   }
+
   document.getElementById('shfDate').textContent = new Date().toLocaleDateString('ar-EG');
-  document.getElementById('shfList').innerHTML = db.shifts.map(s => `
-    <div class="card row"><span>${s.openedBy || 'المالك'}</span><span>${s.status || 'مغلق'}</span></div>
-  `).join('');
+  document.getElementById('shfList').innerHTML = db.shifts.length ? db.shifts.map(s => {
+    const listInv = db.invoices.filter(inv => inv.shiftId === s.id);
+    const sum = s.total !== undefined ? s.total : listInv.reduce((a, b) => a + Number(b.total || 0), 0);
+    return `
+      <div class="card row">
+        <div>
+          <strong>${s.openedBy || 'المالك'}</strong>
+          <div class="muted">${s.startAt ? new Date(s.startAt).toLocaleTimeString('ar-EG') : ''}</div>
+        </div>
+        <div style="text-align:left;">
+          <span class="tag">${s.status || 'مغلق'}</span>
+          <div class="mt"><b>${hideTot ? 'مخفي' : `${sum} ج.م`}</b></div>
+        </div>
+      </div>
+    `;
+  }).join('') : '<div class="muted">لا توجد شيفتات سابقة</div>';
 }
 
 function openShift() {
-  db.activeShift = { id: Date.now(), openedBy: (currentUser && currentUser.name) || 'المالك', startAt: Date.now() };
+  db.activeShift = {
+    id: Date.now(),
+    openedBy: (currentUser && currentUser.name) || 'المالك',
+    startAt: Date.now()
+  };
   renderShifts();
   saveDB();
+  showToast('تم فتح الشيفت ✓');
 }
 
 function closeShift() {
   if (!db.activeShift) return;
-  db.shifts.unshift(Object.assign({}, db.activeShift, { endAt: Date.now(), status: 'مغلق' }));
+  const shfInvs = db.invoices.filter(inv => inv.shiftId === db.activeShift.id);
+  const total = shfInvs.reduce((s, i) => s + Number(i.total || 0), 0);
+  db.shifts.unshift(Object.assign({}, db.activeShift, {
+    endAt: Date.now(),
+    status: 'مغلق',
+    total
+  }));
   db.activeShift = null;
   renderShifts();
   saveDB();
+  showToast('تم إغلاق الشيفت وحفظ الحساب ✓');
 }
 
 function setTab(tab, btn) {
@@ -1375,7 +1580,8 @@ function saveAllSet() {
     recNote: document.getElementById('recNote').value
   };
   saveDB();
-  showToast('تم حفظ الإعدادات ✓');
+  renderShifts();
+  showToast('تم حفظ الإعدادات وتفعيلها ✓');
 }
 
 function renderAll() {
