@@ -226,7 +226,22 @@
   let isPushingCloud = false;
   let lastLocalMutationTs = 0;
   const warnedTenSecSessions = new Set();
+  const expiredNotifiedSessions = new Set();
   let sharedAudioCtx = null;
+
+  function unlockAudioContext() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+      if (sharedAudioCtx.state === "suspended") {
+        sharedAudioCtx.resume();
+      }
+    } catch {}
+  }
+
+  document.addEventListener("pointerdown", unlockAudioContext, { passive: true });
+  document.addEventListener("keydown", unlockAudioContext, { passive: true });
 
   function playTenSecLoudAlert() {
     try {
@@ -236,21 +251,21 @@
       if (sharedAudioCtx.state === "suspended") sharedAudioCtx.resume();
 
       const now = sharedAudioCtx.currentTime;
-      const notes = [1046.5, 1318.5, 1046.5, 1567.98];
+      const notes = [1046.5, 1396.91, 1046.5, 1567.98, 1396.91, 1760.0];
       notes.forEach((freq, idx) => {
         const osc = sharedAudioCtx.createOscillator();
         const gain = sharedAudioCtx.createGain();
         osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+        osc.frequency.setValueAtTime(freq, now + idx * 0.16);
 
-        gain.gain.setValueAtTime(0.001, now + idx * 0.14);
-        gain.gain.exponentialRampToValueAtTime(0.55, now + idx * 0.14 + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.13);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.16);
+        gain.gain.exponentialRampToValueAtTime(0.85, now + idx * 0.16 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.15);
 
         osc.connect(gain);
         gain.connect(sharedAudioCtx.destination);
-        osc.start(now + idx * 0.14);
-        osc.stop(now + idx * 0.14 + 0.135);
+        osc.start(now + idx * 0.16);
+        osc.stop(now + idx * 0.16 + 0.155);
       });
     } catch {}
   }
@@ -632,7 +647,8 @@
     const s = unit.session;
     if (!s) {
       return {
-        elapsedSec: 0, billableSec: 0, isFixed: false, fixedSec: 0, remainingFixedSec: null, isExpired: false,
+        elapsedSec: 0, displayElapsedSec: 0, billableSec: 0, isFixed: false, fixedSec: 0,
+        remainingFixedSec: null, remainingMinutesCeil: 0, isExpired: false,
         timeCost: 0, gameCount: 0, gameCost: 0, buffetCost: 0, discount: 0,
         prepaidAmount: 0, subtotal: 0, total: 0, remainingDue: 0
       };
@@ -642,12 +658,23 @@
     const isFixed = s.timeType === "fixed" && Number(s.fixedMinutes || 0) > 0;
     const fixedSec = isFixed ? Number(s.fixedMinutes) * 60 : 0;
     const remainingFixedSec = isFixed ? Math.max(0, fixedSec - rawElapsedSec) : null;
+    const remainingMinutesCeil = isFixed ? Math.max(0, Math.ceil(remainingFixedSec / 60)) : 0;
     const isExpired = isFixed && rawElapsedSec >= fixedSec;
+    const allowOvertime = Boolean(state.settings.billing.allowOvertimeOnFixed);
 
     let billableTotalSec = rawElapsedSec;
-    if (isFixed && !state.settings.billing.allowOvertimeOnFixed) {
+    if (isFixed && !allowOvertime) {
       billableTotalSec = Math.min(rawElapsedSec, fixedSec);
     }
+
+    // إيقاف عداد العرض عند نهاية الوقت المحدد إذا كان التمديد التلقائي مقفولاً
+    const displayElapsedSec = (isFixed && !allowOvertime)
+      ? Math.min(rawElapsedSec, fixedSec)
+      : rawElapsedSec;
+
+    const effectiveEndTs = (isFixed && !allowOvertime)
+      ? Math.min(nowTs, s.startedAt + fixedSec * 1000)
+      : nowTs;
 
     let rawTimeCost = 0;
     const segments = Array.isArray(s.segments) && s.segments.length > 0
@@ -656,19 +683,14 @@
 
     for (let i = 0; i < segments.length; i++) {
       const seg = segments[i];
-      const segStart = seg.at;
+      const segStart = Math.min(seg.at, effectiveEndTs);
       const isLast = i + 1 === segments.length;
-      const segEnd = isLast ? nowTs : segments[i + 1].at;
+      const segEnd = isLast ? effectiveEndTs : Math.min(segments[i + 1].at, effectiveEndTs);
       const durSec = Math.max(0, (segEnd - segStart) / 1000);
       const ratePerHour = getRateForMode(unit, seg.mode);
       if (ratePerHour > 0) {
         rawTimeCost += (durSec / 3600) * ratePerHour;
       }
-    }
-
-    if (isFixed && !state.settings.billing.allowOvertimeOnFixed && fixedSec > 0 && rawElapsedSec > fixedSec) {
-      const ratio = fixedSec / Math.max(1, rawElapsedSec);
-      rawTimeCost = rawTimeCost * ratio;
     }
 
     const timeCost = roundTimeAmount(rawTimeCost);
@@ -686,9 +708,23 @@
     const remainingDue = Math.max(0, total - prepaidAmount);
 
     return {
-      elapsedSec: rawElapsedSec, billableSec: billableTotalSec, isFixed, fixedSec, remainingFixedSec, isExpired,
-      timeCost, gameCount, gameCost, buffetCost, discount, prepaidAmount,
-      subtotal, total, remainingDue
+      elapsedSec: rawElapsedSec,
+      displayElapsedSec,
+      billableSec: billableTotalSec,
+      isFixed,
+      fixedSec,
+      remainingFixedSec,
+      remainingMinutesCeil,
+      isExpired,
+      timeCost,
+      gameCount,
+      gameCost,
+      buffetCost,
+      discount,
+      prepaidAmount,
+      subtotal,
+      total,
+      remainingDue
     };
   }
 
@@ -702,6 +738,7 @@
   };
 
   function openStartSessionModal(unitId) {
+    unlockAudioContext();
     if (isClientSubscriptionExpired()) {
       showToast("انتهت فترة الاشتراك — يرجى التجديد للمتابعة");
       return;
@@ -771,14 +808,14 @@
       <div class="start-choice-grid" style="${showGameOpt ? "grid-template-columns:repeat(3,1fr);" : ""}">
         <button type="button" class="start-choice-card ${d.mode === "single" ? "active" : ""}"
           onclick="window.setStartDraftField('mode', 'single')">
-          <div style="font-size:1.3rem;">👤</div>
+          <div style="font-size:1.3rem;">👥</div>
           <div style="font-weight:800;margin-top:3px;">سنجل</div>
           <div style="font-size:0.76rem;color:#60a5fa;margin-top:2px;">${unit.singleRate} ج.م/س</div>
         </button>
 
         <button type="button" class="start-choice-card ${d.mode === "multi" ? "active" : ""}"
           onclick="window.setStartDraftField('mode', 'multi')">
-          <div style="font-size:1.3rem;">👥</div>
+          <div style="font-size:1.3rem;">👥👥</div>
           <div style="font-weight:800;margin-top:3px;">ملتي</div>
           <div style="font-size:0.76rem;color:#60a5fa;margin-top:2px;">${unit.multiRate} ج.م/س</div>
         </button>
@@ -878,6 +915,7 @@
   }
 
   function confirmStartSessionFromModal() {
+    unlockAudioContext();
     const d = pendingStartDraft;
     const unit = state.units.find((u) => u.id === d.unitId);
     if (!unit) return;
@@ -901,6 +939,7 @@
   }
 
   function startSession(unitId, options = {}) {
+    unlockAudioContext();
     if (isClientSubscriptionExpired()) {
       showToast("انتهت فترة الاشتراك — يرجى التجديد للمتابعة");
       return;
@@ -916,6 +955,7 @@
     const now = Date.now();
     const sessionKey = `${unit.id}_${now}`;
     warnedTenSecSessions.delete(sessionKey);
+    expiredNotifiedSessions.delete(sessionKey);
 
     const initialMode = options.mode === "multi" ? "multi" : "single";
     const timeType = options.timeType || "open";
@@ -953,7 +993,7 @@
     const unit = state.units.find((u) => u.id === unitId);
     if (!unit || !unit.session) return;
     if (unit.session.mode === newMode) {
-      showToast(`الجهاز يعمل بالفعل على نمط ${newMode === "multi" ? "ملتي" : "سنجل"}`);
+      showToast(`الجهاز يعمل بالفعل على نمط ${newMode === "multi" ? "ملتي 👥👥" : "سنجل 👥"}`);
       return;
     }
 
@@ -967,7 +1007,7 @@
     saveState();
     renderAll();
     if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
-    showToast(`تم التحويل إلى ${newMode === "multi" ? "ملتي 👥" : "سنجل 👤"} — الحساب يكمل بالسعر الجديد`);
+    showToast(`تم التحويل إلى ${newMode === "multi" ? "👥👥" : "👥"} — الحساب يكمل بالسعر الجديد`);
   }
 
   function addGameToSession(unitId, delta = 1) {
@@ -1013,7 +1053,10 @@
     document.getElementById("confirmExtendTimeBtn").onclick = () => {
       const addMins = Math.max(1, Number(document.getElementById("extendMinsInput").value || 0));
       unit.session.fixedMinutes = Number(unit.session.fixedMinutes || 0) + addMins;
-      if (unit.session.sessionKey) warnedTenSecSessions.delete(unit.session.sessionKey);
+      if (unit.session.sessionKey) {
+        warnedTenSecSessions.delete(unit.session.sessionKey);
+        expiredNotifiedSessions.delete(unit.session.sessionKey);
+      }
       addAuditLog("تمديد وقت محدد", `${unit.name} (+${addMins} د -> الإجمالي ${unit.session.fixedMinutes} د)`);
       saveState();
       closeSubModal();
@@ -1045,7 +1088,7 @@
         <button class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
       <p style="margin-bottom:10px;font-size:0.88rem;">
-        نقل الجلسة من <strong>${sourceUnit.name}</strong> (المدة: ${formatClock(bd.elapsedSec)} — الإجمالي: <strong>${bd.total} ج.م</strong>).
+        نقل الجلسة من <strong>${sourceUnit.name}</strong> (المدة: ${formatClock(bd.displayElapsedSec)} — الإجمالي: <strong>${bd.total} ج.م</strong>).
       </p>
       <label style="display:block;font-weight:700;margin-bottom:6px;">اختر الجهاز / الترابيزة الجديدة:</label>
       <select id="transferTargetSelect" class="select" style="margin-bottom:14px;">
@@ -1123,7 +1166,10 @@
     document.getElementById("saveTimeChangeBtn").onclick = () => {
       s.timeType = sel.value;
       s.fixedMinutes = sel.value === "fixed" ? Math.max(1, Number(document.getElementById("changeFixedMinutes").value || 60)) : 0;
-      if (s.sessionKey) warnedTenSecSessions.delete(s.sessionKey);
+      if (s.sessionKey) {
+        warnedTenSecSessions.delete(s.sessionKey);
+        expiredNotifiedSessions.delete(s.sessionKey);
+      }
       addAuditLog("تغيير وقت الجلسة", `${unit.name} (${s.timeType === "fixed" ? s.fixedMinutes + " دقيقة" : "مفتوح"})`);
       saveState();
       closeSubModal();
@@ -1235,6 +1281,7 @@
 
     if (unit.session.sessionKey) {
       warnedTenSecSessions.delete(unit.session.sessionKey);
+      expiredNotifiedSessions.delete(unit.session.sessionKey);
     }
 
     const bd = computeSessionBreakdown(unit);
@@ -1291,6 +1338,7 @@
 
     if (unit.session.sessionKey) {
       warnedTenSecSessions.delete(unit.session.sessionKey);
+      expiredNotifiedSessions.delete(unit.session.sessionKey);
     }
 
     (unit.session.buffetItems || []).forEach((item) => {
@@ -1409,22 +1457,26 @@
           <h2 style="font-size:1.2rem;">${unit.name}</h2>
           <div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
             <span>بدأ ${formatTimeOnly(s.startedAt)}</span>
-            ${bd.isFixed ? `<span class="hourglass-badge">⏳ محدد (${s.fixedMinutes} د)</span>` : ""}
+            ${bd.isFixed ? `<span class="hourglass-badge" id="modalHourglassBadge">⏳ ${bd.remainingMinutesCeil} د</span>` : ""}
             ${s.isPrepaid ? `<span class="prepaid-badge">✅ مدفوع مقدماً</span>` : ""}
           </div>
         </div>
         <div style="text-align:left;">
-          <div id="liveModalClock" style="font-size:1.25rem;font-weight:800;font-variant-numeric:tabular-nums;">${formatClock(bd.elapsedSec)}</div>
-          <span class="unit-cat-pill">${s.mode === "multi" ? "ملتي" : "سنجل"}</span>
+          <div id="liveModalClock" style="font-size:1.25rem;font-weight:800;font-variant-numeric:tabular-nums;">${formatClock(bd.displayElapsedSec)}</div>
+          <span class="unit-cat-pill" style="font-size:0.9rem;">${s.mode === "multi" ? "👥👥" : "👥"}</span>
           <button class="icon-btn" style="margin-right:6px;" onclick="window.closeSessionModal()">✕</button>
         </div>
       </div>
 
       <div class="mode-switch-bar">
         <button class="mode-btn ${s.mode === "single" ? "active" : ""} ${hasPerm("can_switch_mode") ? "" : "btn-disabled"}"
-          onclick="window.switchSessionMode('${unit.id}', 'single')">👤 سنجل (${unit.singleRate} ج.م)</button>
+          style="font-size:1.2rem;padding:10px;"
+          aria-label="سنجل"
+          onclick="window.switchSessionMode('${unit.id}', 'single')">👥</button>
         <button class="mode-btn ${s.mode === "multi" ? "active" : ""} ${hasPerm("can_switch_mode") ? "" : "btn-disabled"}"
-          onclick="window.switchSessionMode('${unit.id}', 'multi')">👥 ملتي (${unit.multiRate} ج.م)</button>
+          style="font-size:1.2rem;padding:10px;"
+          aria-label="ملتي"
+          onclick="window.switchSessionMode('${unit.id}', 'multi')">👥👥</button>
       </div>
 
       <div class="action-strip-3" style="${bd.isFixed ? "" : "grid-template-columns:1fr 1fr;"}">
@@ -1555,7 +1607,7 @@
       <div class="invoice-summary-box">
         <div style="font-weight:800;color:#c4b5fd;margin-bottom:6px;">تفاصيل اللعب</div>
         <div class="summary-line">
-          <span>${unit.name} — ${s.mode === "multi" ? "ملتي" : "سنجل"} (${formatMinutesHuman(bd.billableSec)})</span>
+          <span>${unit.name} — ${s.mode === "multi" ? "👥👥" : "👥"} (${formatMinutesHuman(bd.billableSec)})</span>
           <strong>${bd.timeCost} ج.م</strong>
         </div>
         ${
@@ -1941,7 +1993,7 @@
             <div class="unit-top">
               <span class="unit-cat-pill">${u.category}</span>
               <div style="display:flex;align-items:center;gap:5px;">
-                ${isBusy && bd.isFixed ? `<span class="hourglass-badge" title="وقت محدد">⏳ ${u.session.fixedMinutes}د</span>` : ""}
+                ${isBusy && bd.isFixed ? `<span class="hourglass-badge live-card-hourglass" data-unit-id="${u.id}" title="الوقت المتبقي">⏳ ${bd.remainingMinutesCeil} د</span>` : ""}
                 <span class="status-dot-indicator ${isBusy ? "busy" : ""}"></span>
               </div>
             </div>
@@ -1955,13 +2007,8 @@
               isBusy
                 ? `
                   <div class="unit-live-box">
-                    <div style="display:flex;justify-content:space-between;font-weight:800;">
-                      <span>${u.session.mode === "multi" ? "ملتي" : "سنجل"}</span>
-                      <span class="live-card-clock" data-unit-id="${u.id}">${formatClock(bd.elapsedSec)}</span>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;margin-top:3px;color:#c4b5fd;">
-                      <span>${u.session.isPrepaid ? "المتبقي" : "الإجمالي"}</span>
-                      <strong class="live-card-total" data-unit-id="${u.id}">${u.session.isPrepaid ? bd.remainingDue : bd.total} ج.م</strong>
+                    <div style="display:flex;justify-content:center;align-items:center;font-weight:800;">
+                      <span class="live-card-clock" data-unit-id="${u.id}" style="font-size:1.05rem;font-variant-numeric:tabular-nums;">${formatClock(bd.displayElapsedSec)}</span>
                     </div>
                   </div>
                 `
@@ -2962,7 +3009,7 @@
           <div class="setting-row">
             <div>
               <div class="setting-title">⏳ حساب الوقت الإضافي في الوقت المحدد</div>
-              <div class="setting-desc">عند الإيقاف، يتوقف الحساب عند انتهاء الوقت المحدد، والتمديد يُحسب في الحالتين.</div>
+              <div class="setting-desc">عند الإيقاف، يتوقف الوقت والحساب تلقائياً عند انتهاء الوقت المحدد ولا يكمل بعده.</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="cfgOvertimeFixed" ${b.allowOvertimeOnFixed ? "checked" : ""} />
@@ -3696,9 +3743,12 @@
 
   setInterval(() => {
     const now = Date.now();
+    let needsBannerRefresh = false;
+
     state.units.forEach((u) => {
       if (!u.session) return;
       const bd = computeSessionBreakdown(u, now);
+      const key = u.session.sessionKey || `${u.id}_${u.session.startedAt}_${u.session.fixedMinutes}`;
 
       if (
         bd.isFixed &&
@@ -3706,7 +3756,6 @@
         bd.remainingFixedSec <= 10 &&
         bd.remainingFixedSec > 0
       ) {
-        const key = u.session.sessionKey || `${u.id}_${u.session.startedAt}_${u.session.fixedMinutes}`;
         if (!warnedTenSecSessions.has(key)) {
           warnedTenSecSessions.add(key);
           playTenSecLoudAlert();
@@ -3714,20 +3763,36 @@
         }
       }
 
+      if (bd.isFixed && bd.isExpired && !expiredNotifiedSessions.has(key)) {
+        expiredNotifiedSessions.add(key);
+        playTenSecLoudAlert();
+        showToast(`⏹️ انتهى الوقت المحدد على ${u.name} وتوقف العداد`);
+        needsBannerRefresh = true;
+      }
+
       const clockEl = document.querySelector(`.live-card-clock[data-unit-id="${u.id}"]`);
-      const totalEl = document.querySelector(`.live-card-total[data-unit-id="${u.id}"]`);
-      if (clockEl) clockEl.textContent = formatClock(bd.elapsedSec);
-      if (totalEl) totalEl.textContent = `${u.session.isPrepaid ? bd.remainingDue : bd.total} ج.م`;
+      if (clockEl) clockEl.textContent = formatClock(bd.displayElapsedSec);
+
+      const hourglassEl = document.querySelector(`.live-card-hourglass[data-unit-id="${u.id}"]`);
+      if (hourglassEl && bd.isFixed) {
+        hourglassEl.textContent = `⏳ ${bd.remainingMinutesCeil} د`;
+      }
 
       if (state.activeSessionUnitId === u.id) {
         const modalClock = document.getElementById("liveModalClock");
         const modalTotal = document.getElementById("liveModalTotalBadge");
         const modalRem = document.getElementById("liveModalRemainingBadge");
-        if (modalClock) modalClock.textContent = formatClock(bd.elapsedSec);
+        const modalHg = document.getElementById("modalHourglassBadge");
+        if (modalClock) modalClock.textContent = formatClock(bd.displayElapsedSec);
         if (modalTotal) modalTotal.textContent = `${bd.total} ج.م`;
         if (modalRem) modalRem.textContent = `${bd.remainingDue} ج.م`;
+        if (modalHg && bd.isFixed) modalHg.textContent = `⏳ ${bd.remainingMinutesCeil} د`;
       }
     });
+
+    if (needsBannerRefresh) {
+      renderAlertsAndHeader();
+    }
   }, 1000);
 
   document.getElementById("btnMenuDrawer")?.addEventListener("click", openDrawer);
