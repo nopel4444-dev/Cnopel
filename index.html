@@ -16,14 +16,14 @@
       <button type="button" id="btnMenuDrawer" class="icon-btn menu-trigger-btn" title="القائمة">☰</button>
 
       <div class="top-center-title">
-        <div class="page-branch-title" id="topPageBranchTitle">لوحة الكاشير — Ozil PS 2</div>
+        <div class="page-branch-title" id="topPageBranchTitle">الرئيسية — Ozil PS 2</div>
       </div>
 
       <div class="top-left-status">
         <button type="button" id="btnRefreshApp" class="refresh-pill-btn" title="تحديث">↻ تحديث</button>
         <div class="online-indicator">
-          <span class="pulse-dot"></span>
-          <span>متصل</span>
+          <span class="pulse-dot" id="netPulseDot"></span>
+          <span id="netStatusText">متصل</span>
           <span class="active-badge-mini" id="activeUnitsCount">0</span>
         </div>
       </div>
@@ -61,19 +61,19 @@
         <span class="drawer-icon">🏠</span>
         <span>الرئيسية</span>
       </button>
-      <button type="button" class="drawer-item" data-view="home" data-filter="بلايستيشن">
+      <button type="button" class="drawer-item" data-view="manage_devices">
         <span class="drawer-icon">🎮</span>
         <span>الأجهزة</span>
       </button>
-      <button type="button" class="drawer-item" data-view="home" data-filter="بينج بونج">
+      <button type="button" class="drawer-item" data-view="manage_tables">
         <span class="drawer-icon">🏓</span>
         <span>الترابيزات</span>
       </button>
-      <button type="button" class="drawer-item" data-view="home" data-filter="غرف">
+      <button type="button" class="drawer-item" data-view="manage_rooms">
         <span class="drawer-icon">🛋️</span>
         <span>الغرف</span>
       </button>
-      <button type="button" class="drawer-item" data-view="home" data-filter="كافيه">
+      <button type="button" class="drawer-item" data-view="manage_cafe">
         <span class="drawer-icon">☕</span>
         <span>كافيه</span>
       </button>
@@ -83,7 +83,11 @@
       </button>
       <button type="button" class="drawer-item" data-view="shifts">
         <span class="drawer-icon">🕒</span>
-        <span>الشيفتات والتقارير</span>
+        <span>الشيفت</span>
+      </button>
+      <button type="button" class="drawer-item" data-view="reports">
+        <span class="drawer-icon">📊</span>
+        <span>التقارير</span>
       </button>
       <button type="button" class="drawer-item" data-view="audit">
         <span class="drawer-icon">📋</span>
@@ -98,18 +102,25 @@
     <div class="drawer-footer">
       <div class="drawer-user-info">
         <div>
-          <div class="drawer-branch-name" id="activeBranchNameLabel">الفرع الأول (Ozil PS 2)</div>
+          <div class="drawer-branch-name" id="activeBranchNameLabel">Ozil PS 2</div>
           <div class="drawer-role-text" id="activeRoleBadge">المالك</div>
         </div>
-        <button type="button" id="btnSwitchRole" class="mini-btn">
-          تبديل إلى: <span id="nextRoleLabel">كاشير</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button type="button" id="btnSwitchBranchModal" class="btn drawer-login-btn">
+          🏢 تبديل الفرع
+        </button>
+        <button type="button" id="btnLogoutSystem" class="btn btn-danger" style="text-align:center;">
+          🚪 خروج
         </button>
       </div>
-      <button type="button" id="btnOpenLoginModal" class="btn drawer-login-btn">
-        تسجيل الدخول / تغيير الفرع
-      </button>
     </div>
   </aside>
+
+  <!-- نافذة بدء الحجز -->
+  <div id="startSessionModal" class="modal-backdrop hidden">
+    <div id="startSessionBox" class="modal-card modal-sm"></div>
+  </div>
 
   <!-- نافذة تسجيل الدخول / اختيار الفرع -->
   <div id="loginModal" class="modal-backdrop hidden">
