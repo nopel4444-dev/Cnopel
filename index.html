@@ -7,11 +7,11 @@
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-    <div id="loginScreen" class="modal">
+  <div id="loginScreen" class="modal">
     <div class="modal-box center">
       <h2 class="purple">C.Nopel ✦</h2>
       <p class="muted mt">تسجيل الدخول للنظام</p>
-            <select id="loginBranch" class="mt">
+      <select id="loginBranch" class="mt">
         <option value="b1">🏢 الفرع الأول (الرئيسي)</option>
         <option value="b2">🏢 الفرع الثاني</option>
         <option value="b3">🏢 الفرع الثالث</option>
@@ -19,6 +19,15 @@
 
       <select id="loginUser" class="mt"></select>
       <input type="number" id="loginPin" class="mt center" placeholder="أدخل الرقم السري (PIN)" maxlength="4">
+
+      <div id="rememberPassBox" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 6px;font-size:13px;">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" id="chkRememberPass" checked>
+          <span>الاحتفاظ بالباسورد</span>
+        </label>
+        <button type="button" onclick="forgetSavedPass()" style="background:transparent;border:none;color:#f59e0b;cursor:pointer;font-size:12px;">مسح المحفوظ</button>
+      </div>
+
       <button onclick="doLogin()" class="btn-purple full mt">دخول النظام ←</button>
       <small class="muted mt" style="display:block">الرقم الافتراضي للمالك: 1234</small>
     </div>
@@ -31,6 +40,7 @@
         <h1 id="pageTitle">الرئيسية — Ozil PS 2</h1>
       </div>
       <div class="top-status">
+        <button type="button" onclick="openBgManager()" class="icon-btn" title="خلفية البرنامج">🖼️</button>
         <button onclick="location.reload()" class="refresh-btn">↻ تحديث</button>
         <span class="online-dot">● متصل</span>
       </div>
@@ -42,11 +52,12 @@
         <span class="brand">C.Nopel ✦</span>
 
         <div class="row gap">
+          <button onclick="openBgManager()" class="icon-btn" title="خلفية البرنامج">🖼️</button>
           <button onclick="toggleTheme()" class="icon-btn">☀️</button>
           <button onclick="toggleMenu()" class="icon-btn">✕</button>
         </div>
       </div>
-            <select id="sideBranch" onchange="switchBranch(this.value)" class="mt hidden">
+      <select id="sideBranch" onchange="switchBranch(this.value)" class="mt hidden">
         <option value="b1">🏢 الفرع الأول (الرئيسي)</option>
         <option value="b2">🏢 الفرع الثاني</option>
         <option value="b3">🏢 الفرع الثالث</option>
@@ -55,278 +66,4 @@
       <small class="muted side-lbl">القائمة</small>
       <nav class="side-nav">
         <button onclick="go('dash', this)" class="nav-item active">🏠 الرئيسية</button>
-        <button onclick="go('dev', this)" class="nav-item">🎮 الأجهزة</button>
-        <button onclick="go('tbl', this)" class="nav-item">🏓 الترابيزات</button>
-        <button onclick="go('rom', this)" class="nav-item">🏠 الغرف</button>
-        <button onclick="go('caf', this)" class="nav-item">☕ كافيه</button>
-        <button onclick="go('buf', this)" class="nav-item">🛒 البوفيه</button>
-        <button onclick="go('exp', this)" class="nav-item">💸 المصروفات</button>
-        <button onclick="go('rep', this)" class="nav-item">📊 تقارير</button>
-        <button onclick="go('bok', this)" class="nav-item">📅 الحجوزات</button>
-        <button onclick="go('shf', this)" class="nav-item">⏱️ الشيفت</button>
-        <button onclick="go('set', this)" class="nav-item">⚙️ إعدادات</button>
-      </nav>
-      <div class="side-foot">
-        <strong id="sideOwner">Ozil PS — Owner</strong>
-        <small id="sideRole" class="muted">مالك</small>
-        
-<button onclick="doLogout()" class="btn-outline full mt">تسجيل الخروج</button>
-
-      </div>
-    </aside>
-
-    <main>
-      <section id="sec-dash">
-        <div class="filters">
-          <button onclick="setFlt('all', this)" class="flt active">الكل</button>
-          <button onclick="setFlt('device', this)" class="flt">🎮 أجهزة</button>
-          <button onclick="setFlt('table', this)" class="flt">🏓 ترابيزات</button>
-          <button onclick="setFlt('room', this)" class="flt">🏠 غرف</button>
-          <div class="stat-pill"><span id="actCount" class="green">0</span><small>شغال</small></div>
-        </div>
-        <div id="grid" class="grid mt"></div>
-        <button onclick="quickInvoice()" class="fab">🧾 الفاتورة</button>
-      </section>
-
-      <section id="sec-manage" class="hidden">
-        <div class="row">
-          <div>
-            <h2 id="mngTitle">الأجهزة</h2>
-            <div class="row gap mt"><span id="mngCount" class="muted">0 مسجل</span><span class="plan-badge">13/12 حد الخطة</span></div>
-          </div>
-          <button id="mngAddBtn" onclick="addStation()" class="btn-purple">+ جهاز جديد</button>
-        </div>
-        <div id="mngList" class="list mt"></div>
-      </section>
-
-      <section id="sec-caf" class="hidden">
-        <div class="row">
-          <div>
-            <h2>☕ طاولات الكافيه</h2>
-            <div class="row gap mt"><span id="cafCount" class="muted">0 طاولة مسجلة</span><span class="plan-badge">13/12 حد الخطة</span></div>
-          </div>
-          <button onclick="addCafeTable()" class="btn-purple">+ إضافة طاولة</button>
-        </div>
-        <div id="cafList" class="list mt"></div>
-      </section>
-
-      <section id="sec-buf" class="hidden">
-        <div class="row">
-          <h2>🛒 البوفيه والمخزون</h2>
-          <button onclick="addProd()" class="btn-purple">+ صنف جديد</button>
-        </div>
-        <div id="lowAlert" class="alert hidden"></div>
-        <div id="bufList" class="grid mt"></div>
-      </section>
-      <section id="sec-exp" class="hidden">
-        <div class="row">
-          <div><h2>💸 المصروفات اليومية</h2><small class="muted">تتبع مصاريف الكافيه والبلايستيشن</small></div>
-          <button onclick="addExp()" class="btn-purple">+ إضافة مصروف</button>
-        </div>
-        <div class="grid-3 mt">
-          <div class="card center"><small class="muted">🧾 إجمالي الفترة</small><h3 id="expTot" class="mt">0 ج.م</h3></div>
-          <div class="card center"><small class="muted">☕ مصاريف الكافيه</small><h3 id="expCaf" class="mt">0 ج.م</h3></div>
-          <div class="card center"><small class="muted">🎮 مصاريف البلايستيشن</small><h3 id="expPs" class="mt">0 ج.م</h3></div>
-        </div>
-        <div class="filters mt">
-          <button onclick="setExpFlt('all', this)" class="flt active">الكل</button>
-          <button onclick="setExpFlt('فواتير ومرافق', this)" class="flt">💡 فواتير ومرافق</button>
-          <button onclick="setExpFlt('مستلزمات', this)" class="flt">📦 مستلزمات</button>
-          <button onclick="setExpFlt('صيانة', this)" class="flt">🔧 صيانة</button>
-          <button onclick="setExpFlt('إيجار', this)" class="flt">🏢 إيجار</button>
-          <button onclick="setExpFlt('رواتب', this)" class="flt">👤 رواتب</button>
-          <button onclick="setExpFlt('تسويق', this)" class="flt">📣 تسويق</button>
-          <button onclick="setExpFlt('أخرى', this)" class="flt">💼 أخرى</button>
-        </div>
-        <div id="expList" class="list mt"></div>
-      </section>
-
-      <section id="sec-rep" class="hidden">
-              <div class="row">
-        <h2>📊 التقارير</h2>
-        <div class="row gap">
-          <button id="btnRepToday" onclick="setRepToday()" class="btn-purple">اليوم</button>
-          <button id="btnRepCustom" onclick="toggleRepBox()" class="btn-outline">نطاق مخصص ⚙️</button>
-        </div>
-      </div>
-
-      <div id="repFilterBox" class="card hidden mt">
-        <div class="list">
-          <div class="row gap"><span class="muted" style="min-width:35px">من</span><input type="date" id="rDateFrom"><input type="time" id="rTimeFrom" value="00:00"></div>
-          <div class="row gap"><span class="muted" style="min-width:35px">إلى</span><input type="date" id="rDateTo"><input type="time" id="rTimeTo" value="23:59"></div>
-          <button onclick="applyRepFilter()" class="btn-purple full">🔍 عرض النتائج</button>
-        </div>
-      </div>
-
-        <div class="grid-2 mt">
-          <div class="card center"><small class="muted">🎮 عدد الحجوزات</small><h3 id="repCount" class="purple big mt">0</h3></div>
-          <div class="card center"><small class="muted">⏱️ إيرادات اللعب</small><h3 id="repPlay" class="green big mt">0 ج.م</h3></div>
-          <div class="card center"><small class="muted">🧃 إيرادات البوفيه</small><h3 id="repBuf" class="amber big mt">0 ج.م</h3></div>
-          <div class="card center"><small class="muted">💰 إجمالي اليوم</small><h3 id="repTot" class="purple big mt">0 ج.م</h3></div>
-        </div>
-        <div class="card mt"><h4>إيرادات حسب المصدر</h4><div id="repSrc" class="mt muted">لا توجد بيانات لهذا اليوم</div></div>
-        <div class="card mt"><h4>طرق الدفع</h4><div id="repPay" class="mt muted">لا توجد بيانات لهذا اليوم</div></div>
-      </section>
-
-      <section id="sec-bok" class="hidden">
-        <h2>📅 الحجوزات المسبقة</h2>
-        <div class="card mt">
-          <small class="muted">🔗 رابط الحجز الخاص بك</small>
-          <div class="row gap mt">
-            <input type="text" id="bookUrl" value="https://aa-labs.tech" readonly>
-            <button onclick="copyBookLink()" class="btn-outline">📋 نسخ</button>
-            <button onclick="addBooking()" class="btn-purple">+ حجز</button>
-          </div>
-        </div>
-        <div class="filters mt">
-          <button onclick="setBokFlt('all', this)" class="flt active">📁 الكل</button>
-          <button onclick="setBokFlt('upcoming', this)" class="flt">📅 القادمة</button>
-          <button onclick="setBokFlt('pending', this)" class="flt">⏳ انتظار</button>
-          <button onclick="setBokFlt('confirmed', this)" class="flt">✅ مؤكدة</button>
-        </div>
-        <div id="bokList" class="list mt"></div>
-      </section>
-
-      <section id="sec-shf" class="hidden">
-        <h2>⏱️ الشيفتات</h2>
-        <div id="shfBox" class="card center mt"></div>
-        <div class="row mt"><h3>سجل جميع الشيفتات</h3><span id="shfDate" class="tag"></span></div>
-        <div id="shfList" class="list mt"></div>
-      </section>
-
-      <section id="sec-set" class="hidden">
-        <h2>⚙️ الإعدادات</h2>
-        <div class="filters mt">
-          <button onclick="setTab('prof', this)" class="flt active">👤 الملف الشخصي</button>
-          <button onclick="setTab('emps', this)" class="flt">👥 الموظفون</button>
-          <button onclick="setTab('calc', this)" class="flt">💰 الحسابات</button>
-          <button onclick="setTab('shft', this)" class="flt">⏱️ الشيفتات</button>
-          <button onclick="setTab('qr', this)" class="flt">📱 الطلب بالكود</button>
-          <button onclick="setTab('inv', this)" class="flt">🧾 الفاتورة</button>
-        </div>
-
-        <div id="tab-prof" class="card mt list">
-          <h3>👤 الملف الشخصي</h3>
-          <label class="muted">الاسم</label><input type="text" id="pName">
-          <label class="muted">البريد الإلكتروني</label><input type="text" id="pEmail">
-          <label class="muted">الدور</label><input type="text" id="pRole" readonly>
-          <label class="muted">النشاط التجاري</label><input type="text" id="pBiz">
-          <label class="muted">الرقم السري للمالك (PIN)</label><input type="number" id="pPin" placeholder="1234">
-
-          <div class="card plan-card">
-            <div class="row"><strong class="amber">⚡ خطتك الحالية</strong><span class="purple big">PRO</span></div>
-            <p class="muted mt">الحد الأقصى: <strong>12 جهاز/غرفة/ترابيزة</strong></p>
-          </div>
-          <button onclick="saveProf()" class="btn-purple full">حفظ التغييرات</button>
-        </div>
-
-        <div id="tab-emps" class="card mt hidden">
-          <div class="row"><h3>👥 الموظفون</h3><button onclick="addEmp()" class="btn-purple">+ موظف جديد</button></div>
-          <div id="empList" class="list mt"></div>
-        </div>
-
-        <div id="tab-calc" class="card mt list hidden">
-          <h3>💰 التحكم في حساب الإجمالي</h3>
-          <div class="card row"><div><strong>تقريب حساب الحجز لأقرب 5 جنيه</strong><p class="muted">مثال: 22 → 25، 54 → 55</p></div><input type="checkbox" id="sRound"></div>
-          <div class="card row"><div><strong>حساب الوقت الإضافي في الوقت المحدد</strong><p class="muted">يستمر الحساب بعد انتهاء الوقت المحدد</p></div><input type="checkbox" id="sOver"></div>
-          <div class="card row"><div><strong>السماح بالخصم</strong><p class="muted">إمكانية إدخال خصم عند إغلاق الحجز</p></div><input type="checkbox" id="sDisc"></div>
-          <div class="card row"><div><strong>الدفع المسبق</strong><p class="muted">تحصيل قيمة الحجز مقدماً قبل البدء</p></div><input type="checkbox" id="sPre"></div>
-          <div class="card row"><div><strong>التسعير بسعر الجيم</strong><p class="muted">حجز بسعر ثابت للجيم بدلاً من الوقت</p></div><input type="checkbox" id="sGame"></div>
-          <button onclick="saveAllSet()" class="btn-purple full">💾 حفظ الإعدادات</button>
-        </div>
-
-        <div id="tab-shft" class="card mt list hidden">
-          <h3>⏱️ إدارة الشيفتات</h3>
-          <div class="card row"><div><strong>تفعيل نظام الشيفتات</strong><p class="muted">إجبار الكاشير على فتح شيفت قبل الحجز</p></div><input type="checkbox" id="sShift"></div>
-          <div class="card row"><div><strong>إخفاء إجمالي الشيفت عن الكاشير</strong><p class="muted">يظل ظاهراً للمالك والمدير فقط</p></div><input type="checkbox" id="sHideShf"></div>
-          <div class="card row"><div><strong>إخفاء الفواتير عن الكاشير</strong><p class="muted">إخفاء قائمة فواتير الشيفت التفصيلية</p></div><input type="checkbox" id="sHideInv"></div>
-          <button onclick="saveAllSet()" class="btn-purple full">💾 حفظ الإعدادات</button>
-        </div>
-
-        <div id="tab-qr" class="card mt list hidden">
-          <h3>📱 الطلب بالكود (QR)</h3>
-          <div class="card row"><div><strong>تفعيل الطلب بالكود</strong><p class="muted">يظهر زر QR في صفحات الأجهزة والغرف</p></div><input type="checkbox" id="sQr"></div>
-          <button onclick="saveAllSet()" class="btn-purple full">💾 حفظ الإعدادات</button>
-        </div>
-
-        <div id="tab-inv" class="card mt list hidden">
-          <h3>🧾 تخصيص الفاتورة</h3>
-          <div class="card row"><div><strong>تخصيص بيانات الفاتورة</strong><p class="muted">تغيير اسم المحل ونص الفاتورة المطبوعة</p></div><input type="checkbox" id="sRec"></div>
-          <div id="recCustom" class="list hidden">
-            <input type="text" id="recTitle" placeholder="اسم المحل في الفاتورة">
-            <input type="text" id="recNote" placeholder="رسالة أسفل الفاتورة (مثل: شكراً لزيارتكم)">
-          </div>
-          <button onclick="saveAllSet()" class="btn-purple full">💾 حفظ الإعدادات</button>
-        </div>
-      </section>
-    </main>
-
-    <div id="mStart" class="modal hidden">
-      <div class="modal-box">
-        <div class="row"><h3 id="mTitle">الجهاز</h3><button onclick="closeM('mStart')" class="icon-btn">✕</button></div>
-        <p class="muted mt">نوع اللعب:</p>
-        <div class="row gap mt">
-          <button id="btnS" onclick="selMode('single')" class="btn-opt active full">👤 سنجل (<span id="pS"></span>)</button>
-          <button id="btnM" onclick="selMode('multi')" class="btn-opt full">👥 ملتي (<span id="pM"></span>)</button>
-          <button id="btnG" onclick="selMode('game')" class="btn-opt full hidden">🎮 جيم (<span id="pG"></span>)</button>
-        </div>
-        <p class="muted mt">نظام الوقت:</p>
-        <div class="row gap mt">
-          <button id="btnOpen" onclick="selTime('open')" class="btn-opt active full">وقت مفتوح</button>
-          <button id="btnFixed" onclick="selTime('fixed')" class="btn-opt full">وقت محدد</button>
-        </div>
-        <div id="limBox" class="hidden mt"><input type="number" id="sMins" value="60" min="10" step="10" placeholder="المدة بالدقائق"></div>
-        <button onclick="confirmStart()" class="btn-purple full mt">ابدأ الحجز ▶</button>
-      </div>
-    </div>
-
-    <div id="mInv" class="modal hidden">
-      <div class="modal-box">
-        <div class="row"><div><h3 id="iName">الجهاز</h3><small id="iStartAt" class="muted"></small></div><button onclick="closeM('mInv')" class="icon-btn">✕</button></div>
-        <div class="center card mt">
-          <h2 id="iTime" class="big green">00:00:00</h2>
-          <div class="row gap mt">
-            <button id="invS" onclick="setInvMode('single')" class="btn-opt full">👤 سنجل</button>
-            <button id="invM" onclick="setInvMode('multi')" class="btn-opt full">👥 ملتي</button>
-          </div>
-          <div class="row gap mt">
-            <button id="btnPause" onclick="togglePause()" class="btn-outline full">⏸ إيقاف مؤقت</button>
-            <button onclick="changeLimit()" class="btn-outline full">⏱ تعديل الوقت</button>
-            <button onclick="transferStation()" class="btn-outline full">🔄 نقل</button>
-          </div>
-        </div>
-        <div class="mt">
-          <div class="row"><h4>طلبات البوفيه</h4><button onclick="toggleBufPicker()" class="btn-purple">+ إضافة طلب</button></div>
-          <div id="iBtns" class="grid-2 hidden mt"></div>
-          <div id="iOrders" class="list mt"></div>
-        </div>
-        <div id="dBox" class="row mt hidden"><span>الخصم (ج.م):</span><input type="number" id="iDisc" value="0" min="0" oninput="renderInv()" style="width:90px"></div>
-        <div class="card mt">
-          <div class="row"><span>حساب الوقت:</span><b id="iTimeCost">0 ج.م</b></div>
-          <div class="row mt"><span>حساب البوفيه:</span><b id="iBufCost">0 ج.م</b></div>
-          <hr class="mt">
-          <div class="row mt"><span>الإجمالي:</span><b id="iTotal" class="purple big">0 ج.م</b></div>
-        </div>
-        <div class="row gap mt">
-          <button id="payCash" onclick="selPay('cash')" class="btn-opt active full">💵 كاش</button>
-          <button id="payInsta" onclick="selPay('insta')" class="btn-opt full">📱 انستاباي</button>
-        </div>
-        <button onclick="payInv()" class="btn-green full mt">تأكيد الدفع وإنهاء الجلسة ✓</button>
-      </div>
-    </div>
-        <div id="mForm" class="modal hidden">
-      <div class="modal-box">
-        <div class="row"><h3 id="fTitle">إضافة</h3><button onclick="closeM('mForm')" class="icon-btn">✕</button></div>
-        <div id="fBody" class="list mt"></div>
-        <div class="row gap mt">
-          <button onclick="closeM('mForm')" class="btn-outline full">إلغاء</button>
-          <button id="fSubmit" class="btn-purple full">حفظ ✓</button>
-        </div>
-      </div>
-    </div>
-
-    <div id="toast" class="toast hidden"></div>
-  </div>
-  <script src="./script.js"></script>
-</body>
-</html>
+        <button
