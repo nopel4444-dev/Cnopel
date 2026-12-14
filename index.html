@@ -3,59 +3,113 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>C.Nopel — نظام إدارة الكاشير واللعب والبوفيه</title>
+  <title>C.Nopel — نظام إدارة صالات البلايستيشن والكافيه</title>
+  <link rel="preconnect" href="https://googleapis.com" />
+  <link rel="preconnect" href="https://gstatic.com" crossorigin />
+  <link href="https://googleapis.com" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- شريط علوي دائم يوضح عدد الشغال والحالة فوراً -->
+    <!-- الشريط العلوي المدمج -->
     <header class="top-bar">
-      <div class="brand-group">
-        <button id="btnMenuDrawer" class="icon-btn" title="القائمة">☰</button>
-        <div>
-          <div class="brand-title">C.Nopel</div>
-          <div id="activeRoleBadge" class="role-badge">المالك</div>
-        </div>
+      <button type="button" id="btnMenuDrawer" class="icon-btn menu-trigger-btn" title="القائمة">☰</button>
+
+      <div class="top-center-title">
+        <div class="page-branch-title" id="topPageBranchTitle">لوحة الكاشير — Ozil PS 2</div>
       </div>
 
-      <div class="top-status-group">
-        <div id="activeBranchPill" class="pill-btn" title="الفرع النشط حالياً">
-          الفرع: <strong id="activeBranchNameLabel">الفرع الأول (Ozil PS 2)</strong>
-        </div>
-
-        <div id="liveActiveCounter" class="active-counter-pill" title="عدد الأجهزة والعناصر الشغالة حالياً">
+      <div class="top-left-status">
+        <button type="button" id="btnRefreshApp" class="refresh-pill-btn" title="تحديث">↻ تحديث</button>
+        <div class="online-indicator">
           <span class="pulse-dot"></span>
-          <span>نشط الآن: <strong id="activeUnitsCount">0</strong></span>
+          <span>متصل</span>
+          <span class="active-badge-mini" id="activeUnitsCount">0</span>
         </div>
-
-        <button id="btnQrInbox" class="pill-btn qr-inbox-btn hidden" title="طلبات الكود الواردة">
-          QR وارد (<span id="pendingQrCount">0</span>)
-        </button>
-
-        <button id="btnSwitchRole" class="pill-btn" title="تبديل وضع المالك / الكاشير">
-          تبديل إلى: <span id="nextRoleLabel">كاشير</span>
-        </button>
-
-        <button id="btnOpenLoginModal" class="pill-btn" title="تسجيل الدخول / تغيير الفرع">دخول / فرع</button>
-        <button id="btnRefreshApp" class="icon-btn" title="تحديث">↻</button>
       </div>
     </header>
 
     <!-- تنبيهات انتهاء الوقت المحدد أو الجلسات -->
     <div id="alertBannerArea" class="alert-banner-area"></div>
 
-    <!-- شريط التنقل الرئيسي -->
-    <nav class="main-nav">
-      <button class="nav-tab active" data-view="home">الرئيسية</button>
-      <button class="nav-tab" data-view="buffet">البوفيه والمخزون</button>
-      <button class="nav-tab" data-view="shifts">الشيفتات والتقارير</button>
-      <button class="nav-tab" data-view="audit">سجل المراقبة</button>
-      <button class="nav-tab" data-view="settings">الإعدادات</button>
+    <!-- المحتوى الرئيسي المتغير -->
+    <main id="mainContent" class="main-content"></main>
+
+    <!-- زر الفاتورة العائم أسفل الشاشة -->
+    <button type="button" id="floatingInvoiceBtn" class="floating-invoice-btn hidden">
+      <span>🧾 الفاتورة</span>
+      <span class="floating-count" id="floatingActiveCount">0</span>
+    </button>
+  </div>
+
+  <!-- القائمة الجانبية المنزلقة (Drawer) -->
+  <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+  <aside id="sideDrawer" class="side-drawer">
+    <div class="drawer-header">
+      <div class="drawer-brand">C.Nopel ✦</div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button type="button" id="btnQrInboxDrawer" class="pill-btn qr-inbox-btn hidden">
+          QR (<span id="pendingQrCount">0</span>)
+        </button>
+        <button type="button" id="btnCloseDrawer" class="icon-btn">✕</button>
+      </div>
+    </div>
+
+    <div class="drawer-section-label">القائمة</div>
+    <nav class="drawer-nav-list">
+      <button type="button" class="drawer-item active" data-view="home" data-filter="الكل">
+        <span class="drawer-icon">🏠</span>
+        <span>الرئيسية</span>
+      </button>
+      <button type="button" class="drawer-item" data-view="home" data-filter="بلايستيشن">
+        <span class="drawer-icon">🎮</span>
+        <span>الأجهزة</span>
+      </button>
+      <button type="button" class="drawer-item" data-view="home" data-filter="بينج بونج">
+        <span class="drawer-icon">🏓</span>
+        <span>الترابيزات</span>
+      </button>
+      <button type="button" class="drawer-item" data-view="home" data-filter="غرف">
+        <span class="drawer-icon">🛋️</span>
+        <span>الغرف</span>
+      </button>
+      <button type="button" class="drawer-item" data-view="home" data-filter="كافيه">
+        <span class="drawer-icon">☕</span>
+        <span>كافيه</span>
+      </button>
+      <button type="button" class="drawer-item" data-view="buffet">
+        <span class="drawer-icon">🛒</span>
+        <span>البوفيه والمخزون</span>
+      </button>
+      <button type="button" class="drawer-item" data-view="shifts">
+        <span class="drawer-icon">🕒</span>
+        <span>الشيفتات والتقارير</span>
+      </button>
+      <button type="button" class="drawer-item" data-view="audit">
+        <span class="drawer-icon">📋</span>
+        <span>سجل المراقبة</span>
+      </button>
+      <button type="button" class="drawer-item" data-view="settings">
+        <span class="drawer-icon">⚙️</span>
+        <span>الإعدادات</span>
+      </button>
     </nav>
 
-    <!-- المحتوى الرئيسي -->
-    <main id="mainContent" class="main-content"></main>
-  </div>
+    <div class="drawer-footer">
+      <div class="drawer-user-info">
+        <div>
+          <div class="drawer-branch-name" id="activeBranchNameLabel">الفرع الأول (Ozil PS 2)</div>
+          <div class="drawer-role-text" id="activeRoleBadge">المالك</div>
+        </div>
+        <button type="button" id="btnSwitchRole" class="mini-btn">
+          تبديل إلى: <span id="nextRoleLabel">كاشير</span>
+        </button>
+      </div>
+      <button type="button" id="btnOpenLoginModal" class="btn drawer-login-btn">
+        تسجيل الدخول / تغيير الفرع
+      </button>
+    </div>
+  </aside>
 
   <!-- نافذة تسجيل الدخول / اختيار الفرع -->
   <div id="loginModal" class="modal-backdrop hidden">
