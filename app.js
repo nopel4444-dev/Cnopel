@@ -2419,7 +2419,8 @@
       inp.type = inp.type === "password" ? "text" : "password";
     };
 
-    document.getElementById("submitLoginBtn").onclick = () => {
+        document.getElementById("submitLoginBtn").onclick = async () => {
+
       const branchEl = document.getElementById("loginBranchSelect");
 
           
@@ -2434,7 +2435,18 @@
           return;
         }
 
-                const emp = emps.find((e) => {
+                        if (typeof pullFromFirebase === "function") {
+          try { await pullFromFirebase(true); } catch (_) {}
+        }
+        const allCloudEmps = [
+          ...(Array.isArray(emps) ? emps : []),
+          ...(Array.isArray(state.employees) ? state.employees : []),
+          ...(Array.isArray(state.branches)
+            ? state.branches.flatMap((b) => (Array.isArray(b.employees) ? b.employees : []))
+            : [])
+        ];
+        const emp = allCloudEmps.find((e) => {
+
           const pinOk = String(e.pin || "").trim() === enteredPin;
           if (!pinOk) return false;
           const q = norm(enteredName);
