@@ -9,31 +9,28 @@
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
       <script>
   try {
-    var shop = (new URLSearchParams(location.search).get("shop") || "")
-      .trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
-    var prefix = shop ? ("CNOPEL_SHOP_" + shop + "_") : "";
-    var raw = localStorage.getItem(prefix + "CNOPEL_SYSTEM_STATE_V8")
-      || localStorage.getItem("CNOPEL_SYSTEM_STATE_V8");
-    if (raw) {
-      var a = JSON.parse(raw).appearance;
-      if (a) {
-        var r = document.documentElement.style;
-        if (a.primaryColor) r.setProperty("--primary", a.primaryColor);
-        if (a.primaryHoverColor) r.setProperty("--primary-hover", a.primaryHoverColor);
-        if (a.bgMain) {
-          r.setProperty("--bg-main", a.bgMain);
-          r.backgroundColor = a.bgMain;
-        }
-        if (a.bgSurface) r.setProperty("--bg-surface", a.bgSurface);
-        if (a.bgCard) r.setProperty("--bg-card", a.bgCard);
-        if (a.bgInput) r.setProperty("--bg-input", a.bgInput);
-        var st = Math.min(100, Math.max(10, Number(a.wallpaperStrength == null ? 50 : a.wallpaperStrength)));
-        r.setProperty("--wp-opacity", ((st / 100) * 0.9).toFixed(2));
-        r.setProperty("--ui-alpha", Math.max(0.32, 0.96 - (st / 100) * 0.58).toFixed(2));
+    var t = JSON.parse(localStorage.getItem("FAST_THEME") || "null");
+    if (t) {
+      var r = document.documentElement.style;
+      if (t.p) r.setProperty("--primary", t.p);
+      if (t.ph) r.setProperty("--primary-hover", t.ph);
+      if (t.bm) {
+        r.setProperty("--bg-main", t.bm);
+        r.backgroundColor = t.bm;
+      }
+      if (t.bs) r.setProperty("--bg-surface", t.bs);
+      if (t.bc) r.setProperty("--bg-card", t.bc);
+      if (t.bi) r.setProperty("--bg-input", t.bi);
+      var st = Math.min(100, Math.max(10, Number(t.st == null ? 50 : t.st)));
+      r.setProperty("--wp-opacity", ((st / 100) * 0.9).toFixed(2));
+      r.setProperty("--ui-alpha", Math.max(0.32, 0.96 - (st / 100) * 0.58).toFixed(2));
+      if (t.showWp && t.wp) {
+        r.setProperty("--custom-wallpaper", 'url("' + t.wp + '")');
       }
     }
   } catch (e) {}
 </script>
+
 
 
 
