@@ -38,7 +38,7 @@ body {
   min-height: 100vh;
   line-height: 1.5;
   overflow-x: hidden;
-  transition: background-color 0.25s ease;
+  
 }
 
 body.has-custom-wallpaper::before {
