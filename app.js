@@ -2390,6 +2390,20 @@
             <button type="button" id="toggleLoginPassBtn" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:1rem;">👁</button>
           </div>
         </div>
+        ${branchSwitchOnly ? `
+          <div style="text-align:right;margin-bottom:14px;">
+            <label style="display:block;font-weight:700;font-size:0.88rem;margin-bottom:6px;">اختر الفرع</label>
+            <select id="loginBranchSelect" class="select" style="width:100%;border-radius:12px;">
+              ${(Array.isArray(state.branches) && state.branches.length > 0
+                ? state.branches
+                : [
+                    { id: "branch-1", name: "الفرع الأول" },
+                    { id: "branch-2", name: "الفرع الثاني" }
+                  ]
+              ).map((b) => `<option value="${b.id}" ${b.id === state.activeBranchId ? "selected" : ""}>${b.name}</option>`).join("")}
+            </select>
+          </div>
+        ` : ""}
 
         <button type="button" id="submitLoginBtn" class="btn btn-primary" style="width:100%;border-radius:14px;padding:13px;font-size:1rem;font-weight:800;">
           تسجيل الدخول
