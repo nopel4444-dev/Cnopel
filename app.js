@@ -2375,39 +2375,47 @@
         ${forceLock ? "" : `<button type="button" class="icon-btn" onclick="window.closeLoginModal()">✕</button>`}
       </div>
 
-      <label style="display:block;font-weight:700;margin-bottom:6px;">الفرع</label>
-      <select id="loginBranchSelect" class="select" style="margin-bottom:10px;">
-        ${allowedBranches
-          .map((b) => `<option value="${b.id}" ${b.id === state.activeBranchId ? "selected" : ""}>${b.name}</option>`)
-          .join("")}
-      </select>
+            <div style="text-align:center;padding:6px 4px 2px;">
+        <div style="width:58px;height:58px;margin:0 auto 12px;border-radius:16px;background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;font-size:1.6rem;">🎮</div>
+        <h2 style="margin:0 0 4px;font-size:1.45rem;font-weight:800;letter-spacing:0.5px;">C.Nopel</h2>
+        <p style="margin:0 0 18px;font-size:0.85rem;color:var(--text-muted);">منصة إدارة بلايستيشنات</p>
 
-      ${branchSwitchOnly ? "" : `
-        <label style="display:block;font-weight:700;margin-bottom:6px;">المستخدم / الموظف</label>
-        <select id="loginEmpSelect" class="select" style="margin-bottom:10px;">
-          ${emps.map((e) => `<option value="${e.id}" ${e.id === state.currentEmployeeId ? "selected" : ""}>${e.name} (${e.role === "owner" ? "مالك" : "كاشير"})</option>`).join("")}
-        </select>
-        <label style="display:block;font-weight:700;margin-bottom:6px;">الاسم أو الأكونت</label>
-        <input id="loginCustomNameInput" list="savedLoginNamesList" type="text" class="input" placeholder="اكتب أي اسم أو اختر اسم محفوظ..." value="" autocomplete="off" style="margin-bottom:10px;" />
-        <datalist id="savedLoginNamesList">
-          ${(JSON.parse(localStorage.getItem("SAVED_LOGIN_NAMES") || "[]")).map((n) => `<option value="${n}"></option>`).join("")}
-        </datalist>
+        <div style="text-align:right;">
+          <label style="display:block;font-weight:700;font-size:0.88rem;margin-bottom:6px;">البريد الإلكتروني</label>
+          <input id="loginCustomNameInput" list="savedLoginNamesList" type="text" class="input" value="" autocomplete="off" style="width:100%;margin-bottom:14px;border-radius:12px;" />
+          <datalist id="savedLoginNamesList">
+            ${(JSON.parse(localStorage.getItem("SAVED_LOGIN_NAMES") || "[]")).map((n) => `<option value="${n}"></option>`).join("")}
+          </datalist>
 
-        <label style="display:block;font-weight:700;margin-bottom:6px;">الرقم السري (PIN)</label>
-        <input id="loginPinInput" type="password" class="input" placeholder="••••" style="margin-bottom:14px;" />
-      `}
+          <label style="display:block;font-weight:700;font-size:0.88rem;margin-bottom:6px;">كلمة المرور</label>
+          <div style="position:relative;margin-bottom:18px;">
+            <input id="loginPinInput" type="password" class="input" autocomplete="off" style="width:100%;border-radius:12px;padding-left:40px;" />
+            <button type="button" id="toggleLoginPassBtn" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:1rem;">👁</button>
+          </div>
+        </div>
 
-      <button type="button" class="btn btn-primary" style="width:100%;" id="submitLoginBtn">
-        ${branchSwitchOnly ? "فتح الفرع" : "دخول"}
-      </button>
+        <button type="button" id="submitLoginBtn" class="btn btn-primary" style="width:100%;border-radius:14px;padding:13px;font-size:1rem;font-weight:800;">
+          تسجيل الدخول
+        </button>
+        <p style="margin:12px 0 0;font-size:0.85rem;color:var(--text-muted);">كابتن نوبل</p>
+      </div>
     `;
 
+    document.getElementById("toggleLoginPassBtn").onclick = () => {
+      const inp = document.getElementById("loginPinInput");
+      inp.type = inp.type === "password" ? "text" : "password";
+    };
+
     document.getElementById("submitLoginBtn").onclick = () => {
-      const selectedBranch = document.getElementById("loginBranchSelect").value;
+      const branchEl = document.getElementById("loginBranchSelect");
+
+          
+      const selectedBranch = branchEl ? branchEl.value : state.currentBranchId;
       if (!branchSwitchOnly) {
-        const selectedEmpId = document.getElementById("loginEmpSelect").value;
-        const emp = emps.find((e) => e.id === selectedEmpId) || emps[0];
         const enteredPin = (document.getElementById("loginPinInput").value || "").trim();
+        const emp = emps.find((e) => String(e.pin || "") === enteredPin);
+
+        
 
         if (!emp || enteredPin !== String(emp.pin || "")) {
           showToast("الرقم السري غير صحيح!");
