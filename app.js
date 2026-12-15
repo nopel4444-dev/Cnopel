@@ -2446,7 +2446,31 @@
             ]);
           } catch (_) {}
         }
-        const emp = (state.employees || []).find((e) => {
+                const _allEmps = (state.employees || []).map((e) => ({
+          ...e,
+          _fromBranch: e.branchId && e.branchId !== "all" ? e.branchId : (state.activeBranchId || "br-1")
+        }));
+        try {
+          const _otherBranches = (Array.isArray(state.branches) && state.branches.length > 0
+            ? state.branches.map((b) => b.id)
+            : ["br-1", "br-2"]
+          ).filter((id) => id && id !== (state.activeBranchId || "br-1"));
+          for (const _bId of _otherBranches) {
+            const _r = await fetch(`${DB_ROOT}/cnopel_sync_${_bId}.json?t=${Date.now()}`);
+            if (_r.ok) {
+              const _d = await _r.json();
+              if (_d && Array.isArray(_d.employees)) {
+                _d.employees.forEach((e) => {
+                  if (e && typeof e === "object") {
+                    _allEmps.push({ ...e, _fromBranch: _bId });
+                  }
+                });
+              }
+            }
+          }
+        } catch (_) {}
+        const emp = _allEmps.find((e) => {
+
 
 
 
