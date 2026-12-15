@@ -4060,5 +4060,66 @@
   window.renameBranchPrompt = renameBranchPrompt;
   window.goToSubscriptionTab = goToSubscriptionTab;
 
+   function bridgeHtmlToEngine() {
+    if (!document.getElementById("mainView")) {
+      const mc = document.getElementById("mainContent");
+      if (mc) mc.id = "mainView";
+    }
+    if (!document.getElementById("authGate")) {
+      let ag = document.getElementById("loginModal");
+      if (!ag) {
+        ag = document.createElement("div");
+        ag.id = "authGate";
+        ag.className = "modal-backdrop hidden";
+        document.body.appendChild(ag);
+      } else {
+        ag.id = "authGate";
+      }
+    }
+    if (!document.getElementById("appShell")) {
+      const appEl = document.getElementById("app");
+      if (appEl) appEl.id = "appShell";
+    }
+    if (!document.getElementById("brandTitle")) {
+      const bt = document.getElementById("activeBranchNameLabel") || document.getElementById("topPageBranchTitle");
+      if (bt) bt.id = "brandTitle";
+    }
+    if (!document.getElementById("drawerShopTitle")) {
+      const dt = document.getElementById("activeBranchNameLabel");
+      if (dt) dt.id = "drawerShopTitle";
+    }
+    if (!document.getElementById("drawerRoleLabel")) {
+      const dr = document.getElementById("drawerAccountBadge");
+      if (dr) dr.id = "drawerRoleLabel";
+    }
+    if (!document.getElementById("branchSwitcher")) {
+      const bs = document.getElementById("branchSelectDrawer");
+      if (bs) bs.id = "branchSwitcher";
+    }
+    if (!document.getElementById("qrPendingBadge")) {
+      const qb = document.getElementById("qrBadge");
+      if (qb) qb.id = "qrPendingBadge";
+    }
+
+    document.getElementById("btnMenuDrawer")?.addEventListener("click", openDrawer);
+    document.getElementById("btnCloseDrawer")?.addEventListener("click", closeDrawer);
+    document.getElementById("btnQrScan")?.addEventListener("click", openQrModal);
+    document.getElementById("btnRefreshApp")?.addEventListener("click", () => {
+      pullFromFirebase(true);
+      showToast("تم تحديث البيانات");
+    });
+
+    document.querySelectorAll(".drawer-item[data-tab]").forEach((btn) => {
+      btn.classList.add("nav-tab");
+      btn.addEventListener("click", () => {
+        switchMainTab(btn.dataset.tab);
+      });
+    });
+
+    const oldFloat = document.getElementById("floatingInvoiceBtn");
+    if (oldFloat) oldFloat.style.display = "none";
+  }
+
+  bridgeHtmlToEngine();
   renderAll();
 })();
