@@ -2914,7 +2914,7 @@
           <div class="panel-title">
             <div>
               <span style="color:#4ade80;">● شيفت مفتوح (${active.id})</span>
-              <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">المسؤول: <strong>${active.openedByName}</strong> • بدأ: ${formatDateTime(active.openedAt)}</div>
+              <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">المسؤول: <strong>${active.openedByName}</strong> • بدأ: ${formatTimeOnly(active.openedAt)}</div>
             </div>
             <button type="button" class="btn btn-danger" onclick="window.closeCurrentShift()">🔒 إغلاق الشيفت</button>
           </div>
@@ -2938,6 +2938,8 @@
         </div>
       `;
     }
+    const filterDate = state.shiftHistoryDateFilter || "";
+    const filterTime = (state.shiftHistoryTimeFilter || "").trim();
 
     
                 const matchingShifts = (state.closedShiftsHistory || []).filter((sh) => {
