@@ -7,8 +7,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
-  <script>try{const s=JSON.parse(localStorage.getItem("cnopel_pos_state_v1")||"{}");if(s.settings&&s.settings.theme)document.documentElement.setAttribute("data-theme",s.settings.theme);}catch(e){}</script>
+    <script>try{for(let i=0;i<localStorage.length;i++){const v=localStorage.getItem(localStorage.key(i));if(v&&v.includes('"theme"')){const s=JSON.parse(v);const t=(s.settings&&s.settings.theme)||s.theme;if(t){document.documentElement.setAttribute("data-theme",t);document.addEventListener("DOMContentLoaded",()=>document.body.setAttribute("data-theme",t));break;}}}}catch(e){}</script>
+
+<link rel="stylesheet" href="styles.css" />
+  
 
 </head>
 
