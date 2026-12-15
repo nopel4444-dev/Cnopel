@@ -2863,14 +2863,24 @@
       showToast(`تم خصم ${raw} من ${prod.name}`);
     };
 
-    document.getElementById("btnSaveProdPrice").onclick = () => {
-      prod.price = Math.max(0, roundMoney(document.getElementById("editProdPriceInput").value || 0));
-      addAuditLog("تعديل سعر بوفيه", `${prod.name} -> ${formatMoney(prod.price)} ج.م`, true);
-      saveState();
-      closeSubModal();
-      renderAll();
-      showToast("تم تحديث السعر");
+      const savePriceBtn = document.getElementById("btnSaveProdPrice");
+  if (savePriceBtn) {
+    savePriceBtn.onclick = () => {
+      const inp = document.getElementById("editProdPriceInput");
+      const newVal = Math.max(0, roundMoney(inp ? inp.value : 0));
+      const targetProd = state.buffetCatalog.find((p) => p.id === prodId);
+      if (targetProd) {
+        targetProd.price = newVal;
+        addAuditLog("تعديل سعر بوفيه", `${targetProd.name} -> ${newVal} ج.م`);
+        saveState();
+        if (typeof pushToFirebase === "function") pushToFirebase();
+        closeSubModal();
+        renderAll();
+        showToast(`تم تحديث سعر ${targetProd.name} إلى ${newVal} ج.م`);
+      }
     };
+  }
+
   }
 
     function renderShiftsView(container) {
@@ -4462,6 +4472,17 @@
         const logoutBtn = document.getElementById("btnLogoutSystem");
         if (logoutBtn) logoutBtn.style.order = "99";
       }
+            const shiftsNavBtn = drawer.querySelector('[data-view="shifts"]');
+      if (shiftsNavBtn) {
+        shiftsNavBtn.onclick = function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          state.activeMainTab = "shifts";
+          if (typeof closeDrawer === "function") closeDrawer();
+          renderAll();
+        };
+      }
+
     } catch (_) {}
   }
 
@@ -4551,20 +4572,27 @@
       }
 
       // 2. ترجمة النصوص في الواجهة بأمان بدون المساس بالبيانات أو المدخلات
-      if (isEn) {
-        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
-        let node;
-        while ((node = walker.nextNode())) {
-          const parentTag = node.parentElement ? node.parentElement.tagName : "";
-          if (parentTag === "SCRIPT" || parentTag === "STYLE" || parentTag === "INPUT" || parentTag === "TEXTAREA") continue;
-          const raw = node.nodeValue;
-          const trimmed = raw.trim();
-          if (!trimmed) continue;
-          if (AR_TO_EN_DICT[trimmed]) {
-            node.nodeValue = raw.replace(trimmed, AR_TO_EN_DICT[trimmed]);
-          }
-        }
+            if (isEn) {
+        requestAnimationFrame(() => {
+          const targets = [
+            document.getElementById("sideDrawer"),
+            document.getElementById("mainContent"),
+            document.querySelector(".top-bar")
+          ].filter(Boolean);
+
+          targets.forEach((root) => {
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+            let node;
+            while ((node = walker.nextNode())) {
+              const trimmed = node.nodeValue.trim();
+              if (trimmed && AR_TO_EN_DICT[trimmed]) {
+                node.nodeValue = node.nodeValue.replace(trimmed, AR_TO_EN_DICT[trimmed]);
+              }
+            }
+          });
+        });
       }
+
     } catch (_) {}
   }
 
