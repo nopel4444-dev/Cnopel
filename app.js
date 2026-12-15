@@ -526,8 +526,9 @@
       return;
     }
     if (isPushingCloud) return;
-    if (typeof isOwner === "function" && isOwner() && Date.now() - lastLocalMutationAt < 15000) return;
-    if (!forceRender && Date.now() - lastLocalMutationAt < 4000) return;
+        if (typeof isOwner === "function" && isOwner() && Date.now() - lastLocalMutationTs < 15000) return;
+    if (!forceRender && Date.now() - lastLocalMutationTs < 4000) return;
+
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 5000);
@@ -603,51 +604,7 @@
   }
 
   function saveState() {
-  	  try {
-    const _bid = String(state.activeBranchId || "branch-1");
-    if (!state._branchVault || typeof state._branchVault !== "object") {
-      state._branchVault = {};
-    }
-    const _skipKeys = new Set(["branches", "settings", "auditLogs", "_branchVault", "_lastVaultBranch"]);
-    const _prevBid = state._lastVaultBranch ? String(state._lastVaultBranch) : _bid;
-    const _isBranchList = (k, v) => !_skipKeys.has(k) && Array.isArray(v);
-
-    if (_prevBid !== _bid) {
-      const _savedPrev = state._branchVault[_prevBid] || {};
-      Object.keys(state).forEach((k) => {
-        if (_isBranchList(k, state[k])) {
-          _savedPrev[k] = state[k];
-        }
-      });
-      state._branchVault[_prevBid] = _savedPrev;
-
-      const _nextBox = state._branchVault[_bid] || {};
-      Object.keys(state).forEach((k) => {
-        if (_isBranchList(k, state[k])) {
-          state[k] = Array.isArray(_nextBox[k]) ? _nextBox[k] : [];
-        }
-      });
-      state._lastVaultBranch = _bid;
-    } else {
-      const _currBox = state._branchVault[_bid] || {};
-      Object.keys(state).forEach((k) => {
-        if (_isBranchList(k, state[k])) {
-          state[k].forEach((it) => {
-            if (it && typeof it === "object") {
-              if (it.role === "owner") {
-                it.branchId = "all";
-              } else if (!it.branchId || it.branchId === "all") {
-                it.branchId = _bid;
-              }
-            }
-          });
-          _currBox[k] = state[k];
-        }
-      });
-      state._branchVault[_bid] = _currBox;
-      state._lastVaultBranch = _bid;
-    }
-  } catch (_) {}
+  	  
 
     lastLocalMutationTs = Date.now();
     state.pendingCloudPush = true;
