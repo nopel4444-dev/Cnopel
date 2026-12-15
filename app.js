@@ -1,4 +1,26 @@
 (() => {
+	    (function applyInstantThemeBoot() {
+    try {
+      const urlShop = new URLSearchParams(window.location.search).get("shop");
+      const cleanShop = (urlShop || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+      const prefix = cleanShop ? `CNOPEL_SHOP_${cleanShop}_` : "";
+      const raw = window.localStorage.getItem(prefix + "CNOPEL_SYSTEM_STATE_V8");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const appCfg = parsed && parsed.appearance;
+        if (appCfg) {
+          const r = document.documentElement;
+          if (appCfg.primaryColor) r.style.setProperty("--primary", appCfg.primaryColor);
+          if (appCfg.primaryHoverColor) r.style.setProperty("--primary-hover", appCfg.primaryHoverColor);
+          if (appCfg.bgMain) r.style.setProperty("--bg-main", appCfg.bgMain);
+          if (appCfg.bgSurface) r.style.setProperty("--bg-surface", appCfg.bgSurface);
+          if (appCfg.bgCard) r.style.setProperty("--bg-card", appCfg.bgCard);
+          if (appCfg.bgInput) r.style.setProperty("--bg-input", appCfg.bgInput);
+        }
+      }
+    } catch (_) {}
+  })();
+
   const DB_ROOT = ["https://", "cnopel-default-rtdb", ".firebaseio.com"].join("");
   const STORAGE_KEY = "CNOPEL_SYSTEM_STATE_V8";
   const LOCAL_AUTH_KEY = "CNOPEL_LOCAL_AUTH_V8";
@@ -351,7 +373,7 @@
     return merged;
   }
 
-  function loadState() {
+    function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       const base = raw ? mergeLoadedState(JSON.parse(raw)) : structuredClone(DEFAULT_STATE);
@@ -359,15 +381,25 @@
       if (authRaw) {
         const auth = JSON.parse(authRaw);
         base.isLoggedIn = Boolean(auth.isLoggedIn);
-        if (auth.currentRole) base.currentRole = auth.currentRole;
-        if (auth.currentEmployeeId) base.currentEmployeeId = auth.currentEmployeeId;
         if (auth.activeBranchId) base.activeBranchId = auth.activeBranchId;
+        if (auth.currentEmployeeId) {
+          base.currentEmployeeId = auth.currentEmployeeId;
+          const matchedEmp = (base.employees || []).find((e) => e.id === auth.currentEmployeeId);
+          if (matchedEmp) {
+            base.currentRole = matchedEmp.role === "owner" ? "owner" : "cashier";
+          } else if (auth.currentRole) {
+            base.currentRole = auth.currentRole;
+          }
+        } else if (auth.currentRole) {
+          base.currentRole = auth.currentRole;
+        }
       }
       return base;
     } catch {
       return structuredClone(DEFAULT_STATE);
     }
   }
+
 
   function saveLocalAuth() {
     try {
@@ -2883,24 +2915,25 @@
 
   }
 
-    function renderShiftsView(container) {
-    if (!hasPerm("page_shifts")) {
-      container.innerHTML = `<div class="panel"><p>ليس لديك صلاحية.</p></div>`;
+      function renderShiftsView(container) {
+    const reqShift = Boolean(state.settings.shiftConfig && state.settings.shiftConfig.requireShiftEnabled);
+    if (!isOwner() && !reqShift && state.settings.permissions.page_shifts === false) {
+      container.innerHTML = `<div class="panel"><p>ليس لديك صلاحية الوصول للشيفت.</p></div>`;
       return;
     }
 
     const active = state.activeShift;
-    const hideTotal = !isOwner() && Boolean(state.settings.shifts?.hideShiftTotalFromStaff);
-    const hideInvs = !isOwner() && Boolean(state.settings.shifts?.hideInvoicesFromStaff);
+    const hideTotal = !isOwner() && Boolean(state.settings.shiftConfig?.hideShiftTotalFromCashier);
+    const hideInvs = !isOwner() && Boolean(state.settings.shiftConfig?.hideShiftInvoicesFromCashier);
+    const canViewReports = isOwner() || hasPerm("page_reports") || hasPerm("can_view_financials");
 
     let activeBoxHtml = "";
     if (!active) {
       activeBoxHtml = `
-        <div class="panel" style="text-align:center;padding:24px;">
-          <div style="font-size:2.2rem;margin-bottom:8px;">⏱️</div>
-          <h3 style="margin-bottom:4px;">لا يوجد شيفت مفتوح حالياً</h3>
-          <div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:14px;">افتح شيفت جديد لبدء تسجيل الفواتير والمبيعات</div>
-          <button type="button" class="start-grad-btn" style="max-width:260px;" onclick="window.openNewShift()">🔓 بدء شيفت جديد</button>
+        <div class="panel" style="text-align:center;padding:24px 16px;">
+          <div style="font-size:1.05rem;font-weight:800;margin-bottom:4px;">⚫ لا يوجد شيفت مفتوح</div>
+          <div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:16px;">اضغط للبدء والسماح بفتح الحجوزات</div>
+          <button type="button" class="start-gradient-btn" style="width:100%;max-width:340px;padding:12px;font-size:0.95rem;" onclick="window.openNewShift()">▶ بدء الشيفت</button>
         </div>
       `;
     } else {
@@ -2918,7 +2951,11 @@
             </div>
             <button type="button" class="btn btn-danger" onclick="window.closeCurrentShift()">🔒 إغلاق الشيفت</button>
           </div>
-          ${hideTotal ? "" : `
+          ${hideTotal ? `
+            <div style="font-size:0.82rem;color:var(--text-muted);padding:6px 0;">
+              الشيفت نشط حالياً — تفاصيل المبالغ مخفية عن الكاشير.
+            </div>
+          ` : `
             <div class="summary-line"><span>🧾 عدد الفواتير</span><strong>${invoices.length}</strong></div>
             <div class="summary-line"><span>💵 الكاش</span><strong style="color:#4ade80;">${formatMoney(cashSum)} ج.م</strong></div>
             <div class="summary-line"><span>📱 إنستاباي</span><strong style="color:#38bdf8;">${formatMoney(instapaysSum)} ج.م</strong></div>
@@ -2938,60 +2975,51 @@
         </div>
       `;
     }
-    const filterDate = state.shiftHistoryDateFilter || "";
-    const filterTime = (state.shiftHistoryTimeFilter || "").trim();
 
-    
-                const matchingShifts = (state.closedShiftsHistory || []).filter((sh) => {
+    const filterDate = state.shiftHistoryDateFilter || new Date().toISOString().slice(0, 10);
+    const matchingShifts = (state.closedShiftsHistory || []).filter((sh) => {
       const shDate = (sh.dateIso || "").slice(0, 10);
-      const matchDate = !filterDate || shDate === filterDate;
-      if (!matchDate) return false;
-      if (!filterTime) return true;
-      const startStr = formatTimeOnly(sh.openedAt) || "";
-      const endStr = formatTimeOnly(sh.closedAt) || "";
-      return startStr.includes(filterTime) || endStr.includes(filterTime);
+      return !filterDate || shDate === filterDate;
     });
 
-    const historyHtml = matchingShifts.length === 0
-      ? `<div style="text-align:center;color:var(--text-muted);padding:16px;">لا توجد شيفتات مسجلة مطابقة للبحث</div>`
-      : matchingShifts.map((sh) => `
-          <div class="buffet-box" style="margin-bottom:8px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong>${sh.id} • ${sh.openedByName}</strong>
-              <strong style="color:#4ade80;">${hideTotal ? "••••" : `${formatMoney(sh.total)} ج.م`}</strong>
+    const historyHtml = !canViewReports
+      ? `<div class="shifts-empty-state">سجل الشيفتات السابقة متاح للمالك فقط</div>`
+      : matchingShifts.length === 0
+        ? `<div class="shifts-empty-state">لا توجد شيفتات لهذا اليوم</div>`
+        : matchingShifts.map((sh) => `
+            <div class="buffet-box" style="margin-bottom:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong>${sh.id} • ${sh.openedByName}</strong>
+                <strong style="color:#4ade80;">${hideTotal ? "••••" : `${formatMoney(sh.total)} ج.م`}</strong>
+              </div>
+              <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px;">
+                📅 ${(sh.dateIso || "").slice(0, 10)} • ⏰ من ${formatTimeOnly(sh.openedAt)} إلى ${formatTimeOnly(sh.closedAt)} • (${sh.invoicesCount} فاتورة)
+              </div>
+              ${hideTotal ? "" : `
+                <div style="font-size:0.78rem;margin-top:4px;">
+                  💵 كاش: <strong>${formatMoney(sh.cashSum)} ج.م</strong> • 📱 إنستاباي: <strong>${formatMoney(sh.instapaySum)} ج.م</strong>
+                </div>
+              `}
             </div>
-            <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px;">
-              📅 ${(sh.dateIso || "").slice(0, 10)} • ⏰ من ${formatTimeOnly(sh.openedAt)} إلى ${formatTimeOnly(sh.closedAt)} • (${sh.invoicesCount} فاتورة)
-            </div>
-            <div style="font-size:0.78rem;margin-top:4px;">
-              💵 كاش: <strong>${hideTotal ? "••••" : `${formatMoney(sh.cashSum)} ج.م`}</strong> • 📱 إنستاباي: <strong>${hideTotal ? "••••" : `${formatMoney(sh.instapaySum)} ج.م`}</strong>
-            </div>
-          </div>
-        `).join("");
-
+          `).join("");
 
     container.innerHTML = `
       ${activeBoxHtml}
-      <div class="panel">
-        <div class="panel-title"><span>📜 سجل جميع الشيفتات (${matchingShifts.length})</span></div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">
-          <input id="shiftHistoryDateInput" type="date" class="form-input" style="flex:1;min-width:130px;" value="${filterDate}" />
-          <input id="shiftHistoryTimeInput" type="text" class="form-input" style="flex:1;min-width:130px;" placeholder="بحث بالوقت (مثال: 08:30)" value="${filterTime}" />
-          ${(filterDate || filterTime) ? `<button type="button" class="btn" onclick="state.shiftHistoryDateFilter=''; state.shiftHistoryTimeFilter=''; renderAll();">مسح</button>` : ""}
-        </div>
-        ${historyHtml}
+
+      <div class="shifts-history-header">
+        <span class="shifts-history-title">سجل جميع الشيفتات</span>
+        <input id="shiftHistoryDateInput" type="date" class="shift-date-pill" value="${filterDate}" />
       </div>
+
+      ${historyHtml}
     `;
 
     document.getElementById("shiftHistoryDateInput")?.addEventListener("change", (e) => {
       state.shiftHistoryDateFilter = e.target.value;
       renderAll();
     });
-    document.getElementById("shiftHistoryTimeInput")?.addEventListener("input", (e) => {
-      state.shiftHistoryTimeFilter = e.target.value;
-      renderAll();
-    });
   }
+
 
 
   function openNewShift() {
@@ -4500,6 +4528,113 @@
     _origRenderAllForDrawer();
     enforceRoleDrawerRules();
   };
+   // === فتح صفحة الشيفت دائماً مع منع إغلاق شيفت شخص آخر ===
+  function renderShiftsView(container) {
+    const active = state.activeShift;
+    const isShiftOwner = Boolean(active && active.openedByEmpId === state.currentEmployeeId);
+
+    const sc = state.settings.shiftConfig || {};
+    const hideTotal = !isOwner() && (Boolean(sc.hideShiftTotalFromCashier) || !hasPerm("can_view_financials"));
+    const hideInvs = !isOwner() && (Boolean(sc.hideShiftInvoicesFromCashier) || !hasPerm("can_view_financials"));
+    const canClose = isShiftOwner && (isOwner() || hasPerm("can_close_shift"));
+    const canViewReports = isOwner() || hasPerm("page_reports") || hasPerm("can_view_financials");
+
+    let activeBoxHtml = "";
+    if (!active) {
+      activeBoxHtml = `
+        <div class="panel" style="text-align:center;padding:24px 16px;">
+          <div style="font-size:1.05rem;font-weight:800;margin-bottom:4px;">⚫ لا يوجد شيفت مفتوح</div>
+          <div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:16px;">اضغط للبدء والسماح بفتح الحجوزات</div>
+          <button type="button" class="start-gradient-btn" style="width:100%;max-width:340px;padding:12px;font-size:0.95rem;" onclick="window.openNewShift()">▶ بدء الشيفت</button>
+        </div>
+      `;
+    } else {
+      const invoices = active.closedInvoices || [];
+      const cashSum = roundMoney(invoices.filter(i => i.paymentMethod === "cash").reduce((s, i) => roundMoney(s + roundMoney(i.total)), 0));
+      const instapaysSum = roundMoney(invoices.filter(i => i.paymentMethod === "instapay").reduce((s, i) => roundMoney(s + roundMoney(i.total)), 0));
+      const totalSum = roundMoney(cashSum + instapaysSum);
+
+      activeBoxHtml = `
+        <div class="panel" style="border-color:rgba(74,222,128,0.45);">
+          <div class="panel-title">
+            <div>
+              <span style="color:#4ade80;">● شيفت مفتوح (${active.id})</span>
+              <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">المسؤول: <strong>${active.openedByName}</strong> • بدأ: ${formatTimeOnly(active.openedAt)}</div>
+            </div>
+            ${canClose
+              ? `<button type="button" class="btn btn-danger" onclick="window.closeCurrentShift()">🔒 إغلاق الشيفت</button>`
+              : `<span class="unit-cat-pill">🔒 مقفول باسم ${active.openedByName}</span>`}
+          </div>
+          ${hideTotal ? `
+            <div style="font-size:0.82rem;color:var(--text-muted);padding:6px 0;">
+              ✅ الشيفت نشط حالياً — تفاصيل المبالغ والتقارير مخفية حسب صلاحيات الحساب.
+            </div>
+          ` : `
+            <div class="summary-line"><span>🧾 عدد الفواتير</span><strong>${invoices.length}</strong></div>
+            <div class="summary-line"><span>💵 الكاش</span><strong style="color:#4ade80;">${formatMoney(cashSum)} ج.م</strong></div>
+            <div class="summary-line"><span>📱 إنستاباي</span><strong style="color:#38bdf8;">${formatMoney(instapaysSum)} ج.م</strong></div>
+            <div class="summary-line total"><span>إجمالي الشيفت</span><span>${formatMoney(totalSum)} ج.م</span></div>
+          `}
+          ${!hideInvs && invoices.length > 0 ? `
+            <div style="margin-top:10px;border-top:1px dashed var(--border-subtle);padding-top:8px;">
+              <div style="font-size:0.8rem;font-weight:800;margin-bottom:6px;">فواتير الشيفت:</div>
+              ${invoices.map(inv => `
+                <div class="buffet-item-row" style="font-size:0.82rem;">
+                  <span>${inv.unitName} (${formatTimeOnly(inv.closedAt)})</span>
+                  <strong>${hideTotal ? "••••" : `${formatMoney(inv.total)} ج.م`}</strong>
+                </div>
+              `).join("")}
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    if (!canViewReports) {
+      container.innerHTML = activeBoxHtml;
+      return;
+    }
+
+    const filterDate = state.shiftHistoryDateFilter || new Date().toISOString().slice(0, 10);
+    const matchingShifts = (state.closedShiftsHistory || []).filter((sh) => {
+      const shDate = (sh.dateIso || "").slice(0, 10);
+      return !filterDate || shDate === filterDate;
+    });
+
+    const historyHtml = matchingShifts.length === 0
+      ? `<div class="shifts-empty-state">لا توجد شيفتات لهذا اليوم</div>`
+      : matchingShifts.map((sh) => `
+          <div class="buffet-box" style="margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>${sh.id} • ${sh.openedByName}</strong>
+              <strong style="color:#4ade80;">${hideTotal ? "••••" : `${formatMoney(sh.total)} ج.م`}</strong>
+            </div>
+            <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px;">
+              📅 ${(sh.dateIso || "").slice(0, 10)} • ⏰ من ${formatTimeOnly(sh.openedAt)} إلى ${formatTimeOnly(sh.closedAt)} • (${sh.invoicesCount} فاتورة)
+            </div>
+            ${hideTotal ? "" : `
+              <div style="font-size:0.78rem;margin-top:4px;">
+                💵 كاش: <strong>${formatMoney(sh.cashSum)} ج.م</strong> • 📱 إنستاباي: <strong>${formatMoney(sh.instapaySum)} ج.م</strong>
+              </div>
+            `}
+          </div>
+        `).join("");
+
+    container.innerHTML = `
+      ${activeBoxHtml}
+      <div class="shifts-history-header">
+        <span class="shifts-history-title">سجل جميع الشيفتات</span>
+        <input id="shiftHistoryDateInput" type="date" class="shift-date-pill" value="${filterDate}" />
+      </div>
+      ${historyHtml}
+    `;
+
+    document.getElementById("shiftHistoryDateInput")?.addEventListener("change", (e) => {
+      state.shiftHistoryDateFilter = e.target.value;
+      renderAll();
+    });
+  }
+
 
   // === نظام تبديل اللغة (عربي / English) الآمن ===
   const APP_LANG_KEY = "cnopel_ui_lang";
