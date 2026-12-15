@@ -366,6 +366,12 @@
         psModel: u.category === "بلايستيشن" ? normalizePsModel(u.psModel, u.category) : ""
       }));
     }
+        if ("buffetCatalog" in parsed) {
+      merged.buffetCatalog = Array.isArray(parsed.buffetCatalog) ? parsed.buffetCatalog : [];
+    } else if (Array.isArray(parsed.units)) {
+      merged.buffetCatalog = [];
+    }
+
     merged.pendingCloudPush = Boolean(parsed.pendingCloudPush);
     if (merged.lastClosedInvoice) {
       lastClosedInvoiceSession = merged.lastClosedInvoice;
@@ -2889,7 +2895,7 @@
     showToast(`تم حذف ${unit.name}`);
   }
 
-  function deleteBuffetCatalogItem(prodId) {
+    function deleteBuffetCatalogItem(prodId) {
     if (!hasPerm("can_manage_stock")) {
       showToast("غير مسموح بحذف منتجات البوفيه");
       return;
@@ -2900,9 +2906,15 @@
     state.buffetCatalog.splice(idx, 1);
     addAuditLog("حذف منتج بوفيه", removed.name, true);
     saveState();
+    if (pendingPushTimer) {
+      clearTimeout(pendingPushTimer);
+      pendingPushTimer = null;
+    }
+    pushToFirebase();
     renderAll();
     showToast(`تم حذف "${removed.name}"`);
   }
+
 
   function renderBuffetView(container) {
     if (!hasPerm("page_buffet")) {
