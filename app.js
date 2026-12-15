@@ -4472,7 +4472,7 @@
         const logoutBtn = document.getElementById("btnLogoutSystem");
         if (logoutBtn) logoutBtn.style.order = "99";
       }
-            const shiftsNavBtn = drawer.querySelector('[data-view="shifts"]');
+                  const shiftsNavBtn = drawer.querySelector('[data-view="shifts"]');
       if (shiftsNavBtn) {
         shiftsNavBtn.onclick = function (e) {
           e.preventDefault();
@@ -4480,8 +4480,15 @@
           state.activeMainTab = "shifts";
           if (typeof closeDrawer === "function") closeDrawer();
           renderAll();
+          setTimeout(() => {
+            const mainEl = document.getElementById("mainContent");
+            if (mainEl && typeof renderShiftsView === "function") {
+              renderShiftsView(mainEl);
+            }
+          }, 10);
         };
       }
+
 
     } catch (_) {}
   }
