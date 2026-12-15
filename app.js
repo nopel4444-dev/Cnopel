@@ -1690,9 +1690,9 @@
                 <div class="buffet-item-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                     ${canModBuffet ? `
-                      <button type="button" class="mini-qty-btn" onclick="window.changeSessionBuffetQty('${unit.id}','${item.id}',1)">+</button>
-                      <button type="button" class="mini-qty-btn" onclick="window.changeSessionBuffetQty('${unit.id}','${item.id}',-1)">-</button>
-                      <button type="button" class="mini-qty-btn" style="color:#f87171;border-color:rgba(248,113,113,0.4);" onclick="window.changeSessionBuffetQty('${unit.id}','${item.id}',-${item.qty})">×</button>
+                                            <button type="button" style="background:rgba(239,68,68,0.16);color:#f87171;border:1px solid rgba(239,68,68,0.35);border-radius:6px;width:22px;height:22px;font-size:${Number(item.qty) > 1 ? "0.95rem" : "0.75rem"};font-weight:900;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;" onclick="window.changeSessionBuffetQty('${unit.id}','${item.id}',-1)">${Number(item.qty) > 1 ? "-" : "×"}</button>
+                      <button type="button" style="background:rgba(34,197,94,0.16);color:#4ade80;border:1px solid rgba(34,197,94,0.35);border-radius:6px;width:22px;height:22px;font-size:0.85rem;font-weight:900;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;" onclick="window.changeSessionBuffetQty('${unit.id}','${item.id}',1)">+</button>
+
                     ` : ""}
                     <strong>${item.name}</strong>
                     <span style="background:rgba(56,189,248,0.18);color:#38bdf8;font-weight:800;padding:2px 8px;border-radius:999px;font-size:0.82rem;">${item.qty}</span>
@@ -1886,9 +1886,9 @@
               <div class="buffet-item-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                   ${canModBuffet ? `
-                    <button type="button" class="mini-qty-btn" onclick="window.changeSessionBuffetQty('${unit.id}','${item.id}',1)">+</button>
-                    <button type="button" class="mini-qty-btn" onclick="window.changeSessionBuffetQty('${unit.id}','${item.id}',-1)">-</button>
-                    <button type="button" class="mini-qty-btn" style="color:#f87171;border-color:rgba(248,113,113,0.4);" onclick="window.changeSessionBuffetQty('${unit.id}','${item.id}',-${item.qty})">×</button>
+                                          <button type="button" style="background:rgba(239,68,68,0.16);color:#f87171;border:1px solid rgba(239,68,68,0.35);border-radius:6px;width:22px;height:22px;font-size:${Number(item.qty) > 1 ? "0.95rem" : "0.75rem"};font-weight:900;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;" onclick="window.changeSessionBuffetQty('${unit.id}','${item.id}',-1)">${Number(item.qty) > 1 ? "-" : "×"}</button>
+                      <button type="button" style="background:rgba(34,197,94,0.16);color:#4ade80;border:1px solid rgba(34,197,94,0.35);border-radius:6px;width:22px;height:22px;font-size:0.85rem;font-weight:900;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;" onclick="window.changeSessionBuffetQty('${unit.id}','${item.id}',1)">+</button>
+
                   ` : ""}
                   <strong>${item.name}</strong>
                   <span style="background:rgba(56,189,248,0.18);color:#38bdf8;font-weight:800;padding:2px 8px;border-radius:999px;font-size:0.82rem;">${item.qty}</span>
@@ -2929,16 +2929,10 @@
       `;
     }
 
-    if (!isOwner() && !active) {
-      container.innerHTML = activeBoxHtml;
-      return;
-    }
-
-    const filterDate = state.shiftHistoryDateFilter || "";
-    const filterTime = (state.shiftHistoryTimeFilter || "").trim();
-
-    const matchingShifts = (state.closedShifts || []).filter((sh) => {
-      const matchDate = !filterDate || sh.dateKey === filterDate;
+    
+                const matchingShifts = (state.closedShiftsHistory || []).filter((sh) => {
+      const shDate = (sh.dateIso || "").slice(0, 10);
+      const matchDate = !filterDate || shDate === filterDate;
       if (!matchDate) return false;
       if (!filterTime) return true;
       const startStr = formatTimeOnly(sh.openedAt) || "";
@@ -2952,16 +2946,17 @@
           <div class="buffet-box" style="margin-bottom:8px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <strong>${sh.id} • ${sh.openedByName}</strong>
-              <strong style="color:#4ade80;">${hideTotal ? "••••" : `${formatMoney(sh.totalAmount)} ج.م`}</strong>
+              <strong style="color:#4ade80;">${hideTotal ? "••••" : `${formatMoney(sh.total)} ج.م`}</strong>
             </div>
             <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px;">
-              📅 ${sh.dateKey} • ⏰ من ${formatTimeOnly(sh.openedAt)} إلى ${formatTimeOnly(sh.closedAt)} • (${sh.invoicesCount} فاتورة)
+              📅 ${(sh.dateIso || "").slice(0, 10)} • ⏰ من ${formatTimeOnly(sh.openedAt)} إلى ${formatTimeOnly(sh.closedAt)} • (${sh.invoicesCount} فاتورة)
             </div>
             <div style="font-size:0.78rem;margin-top:4px;">
-              💵 كاش: <strong>${hideTotal ? "••••" : `${formatMoney(sh.cashAmount)} ج.م`}</strong> • 📱 إنستاباي: <strong>${hideTotal ? "••••" : `${formatMoney(sh.instapayAmount)} ج.م`}</strong>
+              💵 كاش: <strong>${hideTotal ? "••••" : `${formatMoney(sh.cashSum)} ج.م`}</strong> • 📱 إنستاباي: <strong>${hideTotal ? "••••" : `${formatMoney(sh.instapaySum)} ج.م`}</strong>
             </div>
           </div>
         `).join("");
+
 
     container.innerHTML = `
       ${activeBoxHtml}
@@ -4419,34 +4414,53 @@
   window.openEmployeeEditorModal = openEmployeeEditorModal;
   window.deleteEmployeeItem = deleteEmployeeItem;
   window.removeVenuePhoto = removeVenuePhoto;
-  function enforceRoleDrawerRules() {
+    
+      function enforceRoleDrawerRules() {
     try {
       const drawer = document.getElementById("sideDrawer");
-      if (!drawer) return;
       const ownerMode = isOwner();
 
-      drawer.querySelectorAll("button, a, div").forEach((el) => {
-        if (el.children.length === 0 && (el.textContent || "").includes("تبديل الفرع")) {
-          const btn = el.closest("button, a") || el;
-          btn.style.display = ownerMode ? "" : "none";
-        }
-      });
+      const switchBranchBtn = document.getElementById("btnSwitchBranchModal");
+      if (switchBranchBtn) {
+        switchBranchBtn.style.display = ownerMode ? "" : "none";
+      }
+
+      if (!drawer) return;
 
       if (!ownerMode) {
-        const navItems = Array.from(drawer.querySelectorAll("[data-view], .nav-item, .drawer-item"));
+        const drawerBody = drawer.querySelector(".drawer-body, .drawer-nav, nav") || drawer;
+        if (drawerBody) {
+          drawerBody.style.display = "flex";
+          drawerBody.style.flexDirection = "column";
+        }
+
+        const navItems = Array.from(drawer.querySelectorAll(".drawer-item"));
+        const permMap = {
+          home: "page_home",
+          reservations: "page_reservations",
+          shifts: "page_shifts",
+          devices: "page_devices",
+          tables: "page_tables",
+          rooms: "page_rooms",
+          cafe: "page_cafe",
+          buffet: "page_buffet",
+          reports: "page_reports",
+          audit: "page_audit",
+          settings: "page_settings"
+        };
+        const orderMap = { home: "1", reservations: "2", shifts: "3" };
+
         navItems.forEach((item) => {
-          const view = item.getAttribute("data-view") || "";
-          const txt = (item.textContent || "").trim();
-          if (view === "home" || txt.includes("الرئيسية")) {
-            item.style.order = "1";
-          } else if (view === "reservations" || txt.includes("الحجوزات")) {
-            item.style.order = "2";
-          } else if (view === "shifts" || txt.includes("الشيفت")) {
-            item.style.order = "3";
-          } else if (txt.includes("خروج")) {
-            item.style.order = "99";
-          }
+          const view = item.dataset.view || "";
+          const permKey = permMap[view];
+          const isDefaultCashierPage = view === "home" || view === "reservations" || view === "shifts";
+          const allowed = isDefaultCashierPage || (permKey ? hasPerm(permKey) : false);
+          item.style.display = allowed ? "" : "none";
+          item.style.order = orderMap[view] || "50";
         });
+
+        const logoutBtn = document.getElementById("btnLogoutSystem");
+        if (logoutBtn) logoutBtn.style.order = "99";
       }
     } catch (_) {}
   }
@@ -4456,6 +4470,110 @@
     _origRenderAllForDrawer();
     enforceRoleDrawerRules();
   };
+
+  // === نظام تبديل اللغة (عربي / English) الآمن ===
+  const APP_LANG_KEY = "cnopel_ui_lang";
+  let currentUiLang = localStorage.getItem(APP_LANG_KEY) || "ar";
+
+  const AR_TO_EN_DICT = {
+    "الرئيسية": "Home",
+    "الحجوزات": "Reservations",
+    "الشيفت": "Shifts",
+    "الشيفتات": "Shifts",
+    "الأجهزة": "Devices",
+    "الطاولات": "Tables",
+    "الغرف": "Rooms",
+    "الكافيه": "Cafe",
+    "البوفيه": "Buffet",
+    "التقارير": "Reports",
+    "السجل": "Audit Log",
+    "سجل العمليات": "Audit Log",
+    "الإعدادات": "Settings",
+    "تبديل الفرع": "Switch Branch",
+    "تسجيل خروج": "Logout",
+    "خروج": "Logout",
+    "عرض الفاتورة الحالية": "View Current Invoice",
+    "تفاصيل اللعب": "Play Details",
+    "إجمالي اللعب": "Total Play",
+    "إجمالي البوفيه": "Total Buffet",
+    "الإجمالي الكلي": "Grand Total",
+    "المتبقي": "Remaining Due",
+    "المدفوع": "Paid",
+    "الخصم": "Discount",
+    "كاش": "Cash",
+    "إنستاباي": "InstaPay",
+    "بدء شيفت جديد": "Start New Shift",
+    "إغلاق الشيفت": "Close Shift",
+    "لا يوجد شيفت مفتوح حالياً": "No Active Shift",
+    "سجل جميع الشيفتات": "All Shifts History",
+    "حفظ": "Save",
+    "إلغاء": "Cancel",
+    "تأكيد": "Confirm",
+    "متاح": "Available",
+    "مشغول": "Busy",
+    "سنجل": "Single",
+    "ملتي": "Multi",
+    "مفتوح": "Open Time",
+    "محدد": "Fixed Time",
+    "أضف بوفيه": "Add Buffet",
+    "إنهاء الجلسة": "End Session"
+  };
+
+  function applyLanguageSystem() {
+    try {
+      const isEn = currentUiLang === "en";
+      document.documentElement.lang = isEn ? "en" : "ar";
+      document.documentElement.dir = isEn ? "ltr" : "rtl";
+
+      // 1. إضافة أو تحديث زر اللغة في القائمة الجانبية (بجانب الإعدادات / قبل الخروج)
+      const drawer = document.getElementById("sideDrawer");
+      if (drawer) {
+        let langBtn = document.getElementById("btnToggleUiLang");
+        if (!langBtn) {
+          langBtn = document.createElement("button");
+          langBtn.id = "btnToggleUiLang";
+          langBtn.type = "button";
+          langBtn.className = "drawer-item";
+          langBtn.style.order = "90";
+          langBtn.onclick = function () {
+            currentUiLang = currentUiLang === "ar" ? "en" : "ar";
+            localStorage.setItem(APP_LANG_KEY, currentUiLang);
+            renderAll();
+          };
+          const logoutBtn = document.getElementById("btnLogoutSystem");
+          if (logoutBtn && logoutBtn.parentNode) {
+            logoutBtn.parentNode.insertBefore(langBtn, logoutBtn);
+          } else {
+            drawer.appendChild(langBtn);
+          }
+        }
+        langBtn.innerHTML = isEn ? "🌐 اللغة: عربي" : "🌐 Language: English";
+      }
+
+      // 2. ترجمة النصوص في الواجهة بأمان بدون المساس بالبيانات أو المدخلات
+      if (isEn) {
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+        let node;
+        while ((node = walker.nextNode())) {
+          const parentTag = node.parentElement ? node.parentElement.tagName : "";
+          if (parentTag === "SCRIPT" || parentTag === "STYLE" || parentTag === "INPUT" || parentTag === "TEXTAREA") continue;
+          const raw = node.nodeValue;
+          const trimmed = raw.trim();
+          if (!trimmed) continue;
+          if (AR_TO_EN_DICT[trimmed]) {
+            node.nodeValue = raw.replace(trimmed, AR_TO_EN_DICT[trimmed]);
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  const _origRenderAllWithLang = renderAll;
+  renderAll = function () {
+    _origRenderAllWithLang();
+    applyLanguageSystem();
+  };
+
 
   renderAll();
 })();
