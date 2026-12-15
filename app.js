@@ -2114,7 +2114,8 @@
             ${
               isOut
                 ? `<span class="sold-out-badge">نفذ</span>`
-                : `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">متاح: ${item.stock}${addedQty > 0 ? ` • مضاف: ${addedQty}` : ""}</div>`
+                                : (() => { const metaParts = []; if (isOwner()) metaParts.push(`متاح: ${item.stock}`); if (addedQty > 0) metaParts.push(`مضاف: ${addedQty}`); return metaParts.length > 0 ? `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">${metaParts.join(" • ")}</div>` : ""; })()
+
             }
           </div>
         `;
@@ -2386,6 +2387,11 @@
         <select id="loginEmpSelect" class="select" style="margin-bottom:10px;">
           ${emps.map((e) => `<option value="${e.id}" ${e.id === state.currentEmployeeId ? "selected" : ""}>${e.name} (${e.role === "owner" ? "مالك" : "كاشير"})</option>`).join("")}
         </select>
+        <label style="display:block;font-weight:700;margin-bottom:6px;">الاسم أو الأكونت</label>
+        <input id="loginCustomNameInput" list="savedLoginNamesList" type="text" class="input" placeholder="اكتب أي اسم أو اختر اسم محفوظ..." value="" autocomplete="off" style="margin-bottom:10px;" />
+        <datalist id="savedLoginNamesList">
+          ${(JSON.parse(localStorage.getItem("SAVED_LOGIN_NAMES") || "[]")).map((n) => `<option value="${n}"></option>`).join("")}
+        </datalist>
 
         <label style="display:block;font-weight:700;margin-bottom:6px;">الرقم السري (PIN)</label>
         <input id="loginPinInput" type="password" class="input" placeholder="••••" style="margin-bottom:14px;" />
@@ -2407,10 +2413,26 @@
           showToast("الرقم السري غير صحيح!");
           return;
         }
-        state.currentEmployeeId = emp.id;
-        state.currentRole = emp.role === "owner" ? "owner" : "cashier";
-        state.currentEmployeeName = emp.name || "";
-localStorage.setItem("CASHIER_LOCK", JSON.stringify({ id: emp.id, role: emp.role === "owner" ? "owner" : "cashier", name: emp.name || "" }));
+                const customName = (document.getElementById("loginCustomNameInput")?.value || "").trim();
+        const finalRole = emp.role === "owner" ? "owner" : "cashier";
+        const finalName = customName || emp.name || "";
+        const finalId = finalRole === "cashier" && customName && customName !== (emp.name || "")
+          ? `custom-${customName}`
+          : emp.id;
+
+        if (customName) {
+          const savedNames = JSON.parse(localStorage.getItem("SAVED_LOGIN_NAMES") || "[]");
+          if (!savedNames.includes(customName)) {
+            savedNames.push(customName);
+            localStorage.setItem("SAVED_LOGIN_NAMES", JSON.stringify(savedNames));
+          }
+        }
+
+        state.currentEmployeeId = finalId;
+        state.currentRole = finalRole;
+        state.currentEmployeeName = finalName;
+        localStorage.setItem("CASHIER_LOCK", JSON.stringify({ id: finalId, role: finalRole, name: finalName }));
+
 
         state.isLoggedIn = true;
       }
@@ -3131,7 +3153,8 @@ localStorage.setItem("CASHIER_LOCK", JSON.stringify({ id: emp.id, role: emp.role
 
   function renderReportsView(container) {
     if (!hasPerm("page_reports") && !hasPerm("can_view_financials")) {
-      container.innerHTML = `<div class="panel"><h3>التقارير مقفولة</h3><p class="setting-desc">ليس لديك صلاحية عرض التقارير المالية.</p></div>`;
+            container.innerHTML = "";
+
       return;
     }
 
