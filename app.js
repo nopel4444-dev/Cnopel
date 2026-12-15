@@ -2396,6 +2396,7 @@
         state.currentEmployeeId = emp.id;
         state.currentRole = emp.role === "owner" ? "owner" : "cashier";
         state.currentEmployeeName = emp.name || "";
+localStorage.setItem("CASHIER_LOCK", JSON.stringify({ id: emp.id, role: emp.role === "owner" ? "owner" : "cashier", name: emp.name || "" }));
 
         state.isLoggedIn = true;
       }
@@ -2422,6 +2423,8 @@
 
   function logoutSystem() {
     state.isLoggedIn = false;
+    localStorage.removeItem("CASHIER_LOCK");
+
     saveLocalAuth();
     closeDrawer();
     openLoginModal(true, false);
@@ -4297,6 +4300,16 @@
   }
 
   function renderAll() {
+  	try {
+  const _lk = JSON.parse(localStorage.getItem("CASHIER_LOCK") || "null");
+  if (_lk && _lk.id) {
+    state.isLoggedIn = true;
+    state.currentEmployeeId = _lk.id;
+    state.currentRole = _lk.role;
+    if (_lk.name) state.currentEmployeeName = _lk.name;
+  }
+} catch {}
+
     renderAlertsAndHeader();
     if (!state.isLoggedIn) {
       openLoginModal(true, false);
