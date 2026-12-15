@@ -1025,3 +1025,43 @@ th, td { padding: 8px 9px; border-bottom: 1px solid var(--border-subtle); text-a
   font-size: 0.84rem;
   font-weight: 700;
 }
+.shifts-history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 2px 14px;
+}
+
+.shifts-history-title {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.shift-date-pill {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  border-radius: 12px;
+  padding: 8px 14px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  font-family: inherit;
+  outline: none;
+  cursor: pointer;
+  min-width: 145px;
+  text-align: center;
+  color-scheme: dark;
+}
+
+.shift-date-pill:focus {
+  border-color: var(--primary);
+}
+
+.shifts-empty-state {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  padding: 28px 10px;
+}
