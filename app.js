@@ -2460,7 +2460,39 @@
 
       }
 
-      state.activeBranchId = selectedBranch;
+            let targetBranchId = selectedBranch || state.activeBranchId;
+      if (!branchSwitchOnly) {
+        const loggedEmp = (typeof emps !== "undefined" && Array.isArray(emps))
+          ? emps.find((e) => String(e.id) === String(state.currentEmployeeId))
+          : null;
+        const empBranch = loggedEmp ? (loggedEmp.branchId || loggedEmp.branch || "") : "";
+        if (empBranch) {
+          targetBranchId = empBranch;
+        } else if (Array.isArray(state.branches) && state.branches.length > 0) {
+          const empText = String(`${state.currentEmployeeName || ""} ${loggedEmp?.email || ""} ${loggedEmp?.username || ""}`)
+            .trim()
+            .replace(/[أإآ]/g, "ا")
+            .replace(/ى/g, "ي")
+            .replace(/ة/g, "ه")
+            .replace(/\s+/g, " ")
+            .toLowerCase();
+          const matchedBranch = state.branches.find((b) => {
+            const bName = String(b.name || "").trim().replace(/[أإآ]/g, "ا").toLowerCase();
+            const bId = String(b.id || "").trim().toLowerCase();
+            return (
+              (bName && empText.includes(bName)) ||
+              (bId && empText.includes(bId)) ||
+              ((empText.includes("2") || empText.includes("تاني") || empText.includes("ثاني")) && (bName.includes("2") || bId.includes("2"))) ||
+              ((empText.includes("1") || empText.includes("اول")) && (bName.includes("1") || bId.includes("1")))
+            );
+          });
+          if (matchedBranch && matchedBranch.id) {
+            targetBranchId = matchedBranch.id;
+          }
+        }
+      }
+      state.activeBranchId = targetBranchId;
+
       if (!isOwner() && state.activeMainTab === "settings") {
         state.activeMainTab = "home";
       }
