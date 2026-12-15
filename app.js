@@ -2366,11 +2366,7 @@
     box.innerHTML = `
       <div class="modal-header">
         <div style="flex:1;text-align:center;">
-          <strong style="font-size:1.3rem;">C.Nopel</strong>
-          <div style="font-size:2rem;margin:4px 0;">🎮</div>
-          <div style="font-size:0.82rem;color:var(--text-muted);">
-            ${branchSwitchOnly ? "تبديل الفرع النشط" : "تسجيل الدخول واختيار الفرع"}
-          </div>
+          
         </div>
         ${forceLock ? "" : `<button type="button" class="icon-btn" onclick="window.closeLoginModal()">✕</button>`}
       </div>
@@ -2378,7 +2374,8 @@
             <div style="text-align:center;padding:6px 4px 2px;">
         <div style="width:58px;height:58px;margin:0 auto 12px;border-radius:16px;background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;font-size:1.6rem;">🎮</div>
         <h2 style="margin:0 0 4px;font-size:1.45rem;font-weight:800;letter-spacing:0.5px;">C.Nopel</h2>
-        <p style="margin:0 0 18px;font-size:0.85rem;color:var(--text-muted);">منصة إدارة بلايستيشنات</p>
+                <p style="margin:0 0 18px;font-size:0.85rem;color:var(--text-muted);">تسجيل الدخول</p>
+
 
         <div style="text-align:right;">
           <label style="display:block;font-weight:700;font-size:0.88rem;margin-bottom:6px;">البريد الإلكتروني</label>
@@ -2412,28 +2409,36 @@
           
       const selectedBranch = branchEl ? branchEl.value : state.currentBranchId;
       if (!branchSwitchOnly) {
-        const enteredPin = (document.getElementById("loginPinInput").value || "").trim();
-        const emp = emps.find((e) => String(e.pin || "") === enteredPin);
+                const enteredName = (document.getElementById("loginCustomNameInput")?.value || "").trim();
+        const enteredPin = (document.getElementById("loginPinInput")?.value || "").trim();
+        const norm = (s) => String(s || "").trim().replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").toLowerCase();
 
-        
-
-        if (!emp || enteredPin !== String(emp.pin || "")) {
-          showToast("الرقم السري غير صحيح!");
+        if (!enteredName || !enteredPin) {
+          showToast("اكتب الاسم وكلمة المرور!");
           return;
         }
-                const customName = (document.getElementById("loginCustomNameInput")?.value || "").trim();
-        const finalRole = emp.role === "owner" ? "owner" : "cashier";
-        const finalName = customName || emp.name || "";
-        const finalId = finalRole === "cashier" && customName && customName !== (emp.name || "")
-          ? `custom-${customName}`
-          : emp.id;
 
-        if (customName) {
-          const savedNames = JSON.parse(localStorage.getItem("SAVED_LOGIN_NAMES") || "[]");
-          if (!savedNames.includes(customName)) {
-            savedNames.push(customName);
-            localStorage.setItem("SAVED_LOGIN_NAMES", JSON.stringify(savedNames));
-          }
+        const emp = emps.find((e) => {
+          const nameMatch =
+            norm(e.name) === norm(enteredName) ||
+            (e.email && norm(e.email) === norm(enteredName)) ||
+            (e.username && norm(e.username) === norm(enteredName));
+          return nameMatch && String(e.pin || "").trim() === enteredPin;
+        });
+
+        if (!emp) {
+          showToast("الموظف غير مسجل أو كلمة المرور غير صحيحة!");
+          return;
+        }
+
+        const finalRole = emp.role === "owner" ? "owner" : "cashier";
+        const finalName = emp.name || enteredName;
+        const finalId = emp.id;
+
+        const savedNames = JSON.parse(localStorage.getItem("SAVED_LOGIN_NAMES") || "[]");
+        if (!savedNames.includes(finalName)) {
+          savedNames.push(finalName);
+          localStorage.setItem("SAVED_LOGIN_NAMES", JSON.stringify(savedNames));
         }
 
         state.currentEmployeeId = finalId;
@@ -2441,8 +2446,8 @@
         state.currentEmployeeName = finalName;
         localStorage.setItem("CASHIER_LOCK", JSON.stringify({ id: finalId, role: finalRole, name: finalName }));
 
-
         state.isLoggedIn = true;
+
       }
 
       state.activeBranchId = selectedBranch;
@@ -3096,7 +3101,8 @@
     if (isClosingShift || !state.activeShift) return;
     const reqShift = Boolean(state.settings.shiftConfig && state.settings.shiftConfig.requireShiftEnabled);
     if (reqShift) {
-      if (state.activeShift.openedByEmpId && state.activeShift.openedByEmpId !== state.currentEmployeeId) {
+          if (!isOwner() && state.activeShift.openedByEmpId !== state.currentEmployeeId && String(state.activeShift.openedByName || "").trim().replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").toLowerCase() !== String(state.currentEmployeeName || "").trim().replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").toLowerCase()) {
+
         showToast(`⛔ هذا الشيفت مفتوح باسم (${state.activeShift.openedByName}) ولا يمكن إغلاقه إلا بواسطته`);
         return;
       }
