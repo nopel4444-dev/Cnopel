@@ -693,6 +693,20 @@
   }
 
   function applyThemeAndWallpaper() {
+  	    try {
+      localStorage.setItem("FAST_THEME", JSON.stringify({
+        p: state.appearance.primaryColor || "",
+        ph: state.appearance.primaryHoverColor || "",
+        bm: state.appearance.bgMain || "",
+        bs: state.appearance.bgSurface || "",
+        bc: state.appearance.bgCard || "",
+        bi: state.appearance.bgInput || "",
+        st: state.appearance.wallpaperStrength == null ? 50 : state.appearance.wallpaperStrength,
+        wp: state.appearance.wallpaperDataUrl || state.appearance.customWallpaper || "",
+        showWp: Boolean(state.editionMode === "owner_system" && state.appearance.ownerWallpaperEnabled)
+      }));
+    } catch (_) {}
+
     const appCfg = state.appearance;
     const root = document.documentElement;
     root.style.setProperty("--primary", appCfg.primaryColor || "#7c3aed");
@@ -4544,12 +4558,15 @@ localStorage.setItem("CASHIER_LOCK", JSON.stringify({ id: emp.id, role: emp.role
    // === فتح صفحة الشيفت دائماً مع منع إغلاق شيفت شخص آخر ===
   function renderShiftsView(container) {
     const active = state.activeShift;
-    const isShiftOwner = Boolean(active && active.openedByEmpId === state.currentEmployeeId);
+        const curName = (getCurrentEmployee().name || state.currentEmployeeName || "").trim();
+    const isShiftOwner = Boolean(active && ((active.openedByEmpId && active.openedByEmpId === state.currentEmployeeId) || (active.openedByName && active.openedByName.trim() === curName)));
+
 
     const sc = state.settings.shiftConfig || {};
     const hideTotal = !isOwner() && (Boolean(sc.hideShiftTotalFromCashier) || !hasPerm("can_view_financials"));
     const hideInvs = !isOwner() && (Boolean(sc.hideShiftInvoicesFromCashier) || !hasPerm("can_view_financials"));
-    const canClose = isShiftOwner && (isOwner() || hasPerm("can_close_shift"));
+    const canClose = isShiftOwner;
+
     const canViewReports = isOwner() || hasPerm("page_reports") || hasPerm("can_view_financials");
 
     let activeBoxHtml = "";
