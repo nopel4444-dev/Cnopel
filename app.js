@@ -37,30 +37,32 @@
   ];
 
   const DEFAULT_PERMISSIONS = {
-    page_home: true,
-    page_devices: false,
-    page_tables: false,
-    page_rooms: false,
-    page_cafe: true,
-    page_buffet: true,
-    page_reports: false,
-    page_shifts: true,
-    page_audit: false,
-    page_settings: false,
-    can_start_session: true,
-    can_end_session: true,
-    can_add_buffet: true,
-    can_modify_buffet: false,
-    can_cancel_session: false,
-    can_manage_devices: false,
-    can_manage_stock: false,
-    can_manage_rooms: false,
-    can_close_shift: false,
-    can_view_financials: false,
-    can_transfer_session: true,
-    can_change_time: true,
-    can_switch_mode: true
-  };
+  page_home: true,
+  page_reservations: true,
+  page_devices: false,
+  page_tables: false,
+  page_rooms: false,
+  page_cafe: false,
+  page_buffet: false,
+  page_reports: false,
+  page_shifts: true,
+  page_audit: false,
+  page_settings: false,
+  can_start_session: true,
+  can_end_session: true,
+  can_add_buffet: true,
+  can_modify_buffet: false,
+  can_cancel_session: false,
+  can_manage_devices: false,
+  can_manage_stock: false,
+  can_manage_rooms: false,
+  can_close_shift: true,
+  can_view_financials: false,
+  can_transfer_session: true,
+  can_change_time: true,
+  can_switch_mode: true
+};
+
 
   function roundMoney(val) {
     const num = Number(val);
@@ -765,12 +767,13 @@
     return roundTimeAmount((minutes / 60) * rate);
   }
 
-  function computeSessionBreakdown(unit, nowTs = Date.now()) {
+    function computeSessionBreakdown(unit, nowTs = Date.now()) {
     const s = unit.session;
     if (!s) {
       return {
         elapsedSec: 0, displayElapsedSec: 0, billableSec: 0, isFixed: false, fixedSec: 0,
         remainingFixedSec: null, remainingMinutesCeil: 0, isExpired: false,
+        singleSec: 0, multiSec: 0, singleCost: 0, multiCost: 0,
         timeCost: 0, gameCount: 0, gameCost: 0, buffetCost: 0, discount: 0,
         prepaidAmount: 0, subtotal: 0, total: 0, remainingDue: 0
       };
@@ -785,19 +788,16 @@
     const isExpired = isFixed && stopAtFixedEnd && rawElapsedSec >= fixedSec;
 
     let billableTotalSec = rawElapsedSec;
-    if (isFixed && stopAtFixedEnd) {
-      billableTotalSec = Math.min(rawElapsedSec, fixedSec);
-    }
+    if (isFixed && stopAtFixedEnd) billableTotalSec = Math.min(rawElapsedSec, fixedSec);
 
-    const displayElapsedSec = (isFixed && stopAtFixedEnd)
-      ? Math.min(rawElapsedSec, fixedSec)
-      : rawElapsedSec;
+    const displayElapsedSec = (isFixed && stopAtFixedEnd) ? Math.min(rawElapsedSec, fixedSec) : rawElapsedSec;
+    const effectiveEndTs = (isFixed && stopAtFixedEnd) ? Math.min(nowTs, s.startedAt + fixedSec * 1000) : nowTs;
 
-    const effectiveEndTs = (isFixed && stopAtFixedEnd)
-      ? Math.min(nowTs, s.startedAt + fixedSec * 1000)
-      : nowTs;
+    let rawSingleCost = 0;
+    let rawMultiCost = 0;
+    let singleSec = 0;
+    let multiSec = 0;
 
-    let rawTimeCost = 0;
     const segments = Array.isArray(s.segments) && s.segments.length > 0
       ? s.segments
       : [{ mode: s.mode || "single", at: s.startedAt }];
@@ -809,12 +809,21 @@
       const segEnd = isLast ? effectiveEndTs : Math.min(segments[i + 1].at, effectiveEndTs);
       const durSec = Math.max(0, (segEnd - segStart) / 1000);
       const ratePerHour = getRateForMode(unit, seg.mode);
-      if (ratePerHour > 0) {
-        rawTimeCost = roundMoney(rawTimeCost + (durSec / 3600) * ratePerHour);
+      const segCost = ratePerHour > 0 ? (durSec / 3600) * ratePerHour : 0;
+
+      if (seg.mode === "multi") {
+        multiSec += durSec;
+        rawMultiCost = roundMoney(rawMultiCost + segCost);
+      } else {
+        singleSec += durSec;
+        rawSingleCost = roundMoney(rawSingleCost + segCost);
       }
     }
 
-    const timeCost = roundTimeAmount(rawTimeCost);
+    const singleCost = roundTimeAmount(rawSingleCost);
+    const multiCost = roundTimeAmount(rawMultiCost);
+    const timeCost = roundTimeAmount(roundMoney(rawSingleCost + rawMultiCost));
+
     const gameCount = Number(s.gameCount || 0);
     const gameCost = state.settings.billing.gamePricingEnabled
       ? roundMoney(gameCount * roundMoney(s.gameRateSnapshot ?? unit.gameRate ?? 0))
@@ -831,25 +840,13 @@
     const remainingDue = roundMoney(Math.max(0, total - prepaidAmount));
 
     return {
-      elapsedSec: rawElapsedSec,
-      displayElapsedSec,
-      billableSec: billableTotalSec,
-      isFixed,
-      fixedSec,
-      remainingFixedSec,
-      remainingMinutesCeil,
-      isExpired,
-      timeCost,
-      gameCount,
-      gameCost,
-      buffetCost,
-      discount,
-      prepaidAmount,
-      subtotal,
-      total,
-      remainingDue
+      elapsedSec: rawElapsedSec, displayElapsedSec, billableSec: billableTotalSec,
+      isFixed, fixedSec, remainingFixedSec, remainingMinutesCeil, isExpired,
+      singleSec, multiSec, singleCost, multiCost,
+      timeCost, gameCount, gameCost, buffetCost, discount, prepaidAmount, subtotal, total, remainingDue
     };
   }
+
 
   let pendingStartDraft = {
     unitId: null,
@@ -1525,8 +1522,14 @@
       </div>
 
       <div class="invoice-summary-box">
-        <div class="summary-line"><span>وقت اللعب</span><strong>${elapsedText}</strong></div>
-        <div class="summary-line"><span>تكلفة اللعب</span><strong>${formatMoney(playCost)} ج.م</strong></div>
+                ${Number(inv.singleSec || 0) > 0 ? `
+          <div class="summary-line"><span>👥 لعب سنجل (${formatMinutesHuman(inv.singleSec)})</span><strong>${formatMoney(inv.singleCost || 0)} ج.م</strong></div>
+        ` : ""}
+        ${Number(inv.multiSec || 0) > 0 ? `
+          <div class="summary-line"><span>👥👥 لعب ملتي (${formatMinutesHuman(inv.multiSec)})</span><strong>${formatMoney(inv.multiCost || 0)} ج.م</strong></div>
+        ` : ""}
+        <div class="summary-line"><span>🎮 إجمالي اللعب (${elapsedText})</span><strong style="color:#60a5fa;">${formatMoney(playCost)} ج.م</strong></div>
+
         ${buffetLinesHtml}
         <div class="summary-line"><span>☕ البوفيه</span><strong>${formatMoney(buffetCost)} ج.م</strong></div>
         ${discount > 0 ? `<div class="summary-line"><span>الخصم</span><strong>- ${formatMoney(discount)} ج.م</strong></div>` : ""}
@@ -1589,6 +1592,11 @@
       elapsedSec: bd.elapsedSec,
       dateIso: new Date(closedAt).toISOString().slice(0, 10),
       timeCost: roundMoney(bd.timeCost),
+            singleSec: bd.singleSec,
+      multiSec: bd.multiSec,
+      singleCost: roundMoney(bd.singleCost),
+      multiCost: roundMoney(bd.multiCost),
+
       gameCount: bd.gameCount,
       gameCost: roundMoney(bd.gameCost),
       buffetCost: roundMoney(bd.buffetCost),
@@ -1672,31 +1680,29 @@
     const bd = computeSessionBreakdown(unit);
     const canModBuffet = hasPerm("can_modify_buffet");
 
-    const buffetRowsHtml =
+        const buffetRowsHtml =
       !s.buffetItems || s.buffetItems.length === 0
-        ? `<div style="color:var(--text-muted);font-size:0.86rem;padding:6px 0;">لا يوجد بوفيه بعد</div>`
+        ? `<div style="color:var(--text-muted);font-size:0.84rem;">لم يتم طلب أصناف بوفيه بعد</div>`
         : s.buffetItems
             .map((item) => {
               const lineTotal = roundMoney(roundMoney(item.price) * Number(item.qty || 0));
               return `
-                <div class="buffet-item-row">
-                  <div>
+                <div class="buffet-item-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    ${canModBuffet ? `
+                      <button type="button" class="mini-qty-btn" onclick="window.changeSessionBuffetQty('${unit.id}','${item.id}',1)">+</button>
+                      <button type="button" class="mini-qty-btn" onclick="window.changeSessionBuffetQty('${unit.id}','${item.id}',-1)">-</button>
+                      <button type="button" class="mini-qty-btn" style="color:#f87171;border-color:rgba(248,113,113,0.4);" onclick="window.changeSessionBuffetQty('${unit.id}','${item.id}',-${item.qty})">×</button>
+                    ` : ""}
                     <strong>${item.name}</strong>
-                    <div style="font-size:0.78rem;color:var(--text-muted);">${item.qty} × ${formatMoney(item.price)} ج.م = ${formatMoney(lineTotal)} ج.م</div>
+                    <span style="background:rgba(56,189,248,0.18);color:#38bdf8;font-weight:800;padding:2px 8px;border-radius:999px;font-size:0.82rem;">${item.qty}</span>
                   </div>
-                  <div style="display:flex;gap:5px;">
-                    <button type="button" class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', 1)">+</button>
-                    ${
-                      item.qty > 1
-                        ? `<button type="button" class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', -1)">-</button>`
-                        : ""
-                    }
-                    <button type="button" class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.removeSessionBuffetItem('${unit.id}', '${item.id}')">✕</button>
-                  </div>
+                  <strong style="color:#fbbf24;">${formatMoney(lineTotal)} ج.م</strong>
                 </div>
               `;
             })
             .join("");
+
 
     const gameBoxHtml = state.settings.billing.gamePricingEnabled
       ? `
@@ -1871,23 +1877,28 @@
     const invCfg = state.settings.invoice;
     const canModBuffet = hasPerm("can_modify_buffet");
 
-    const buffetDetailHtml =
+        const buffetDetailHtml =
       !s.buffetItems || s.buffetItems.length === 0
-        ? `<div style="color:var(--text-muted);font-size:0.86rem;">لا يوجد بوفيه مضاف</div>`
+        ? `<div style="color:var(--text-muted);font-size:0.84rem;">لا توجد طلبات بوفيه</div>`
         : s.buffetItems
             .map(
               (item) => `
-              <div class="buffet-item-row">
-                <div><strong>${item.name}</strong> × ${item.qty}</div>
-                <div style="display:flex;align-items:center;gap:6px;">
-                  <strong>${formatMoney(roundMoney(roundMoney(item.price) * Number(item.qty || 0)))} ج.م</strong>
-                  <button type="button" class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', 1);window.openCurrentInvoiceModal('${unit.id}')">+</button>
-                  <button type="button" class="mini-btn ${canModBuffet ? "" : "btn-disabled"}" onclick="window.changeSessionBuffetQty('${unit.id}', '${item.id}', -1);window.openCurrentInvoiceModal('${unit.id}')">-</button>
+              <div class="buffet-item-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  ${canModBuffet ? `
+                    <button type="button" class="mini-qty-btn" onclick="window.changeSessionBuffetQty('${unit.id}','${item.id}',1)">+</button>
+                    <button type="button" class="mini-qty-btn" onclick="window.changeSessionBuffetQty('${unit.id}','${item.id}',-1)">-</button>
+                    <button type="button" class="mini-qty-btn" style="color:#f87171;border-color:rgba(248,113,113,0.4);" onclick="window.changeSessionBuffetQty('${unit.id}','${item.id}',-${item.qty})">×</button>
+                  ` : ""}
+                  <strong>${item.name}</strong>
+                  <span style="background:rgba(56,189,248,0.18);color:#38bdf8;font-weight:800;padding:2px 8px;border-radius:999px;font-size:0.82rem;">${item.qty}</span>
                 </div>
+                <strong style="color:#fbbf24;">${formatMoney(roundMoney(roundMoney(item.price) * Number(item.qty || 0)))} ج.م</strong>
               </div>
             `
             )
             .join("");
+
 
     const box = document.getElementById("currentInvoiceBox");
     box.innerHTML = `
@@ -1902,16 +1913,26 @@
       </div>
 
       <div class="invoice-summary-box">
-        <div style="font-weight:800;color:#c4b5fd;margin-bottom:6px;">تفاصيل اللعب</div>
-        <div class="summary-line">
-          <span>${unit.name} — ${s.mode === "multi" ? "👥👥" : "👥"} (${formatMinutesHuman(bd.billableSec)})</span>
-          <strong>${formatMoney(bd.timeCost)} ج.م</strong>
+                <div style="font-weight:800;color:#c4b5fd;margin-bottom:6px;">تفاصيل اللعب</div>
+        ${bd.singleSec > 0 ? `
+          <div class="summary-line">
+            <span>👥 لعب سنجل (${formatMinutesHuman(bd.singleSec)})</span>
+            <strong>${formatMoney(bd.singleCost)} ج.م</strong>
+          </div>
+        ` : ""}
+        ${bd.multiSec > 0 ? `
+          <div class="summary-line">
+            <span>👥👥 لعب ملتي (${formatMinutesHuman(bd.multiSec)})</span>
+            <strong>${formatMoney(bd.multiCost)} ج.م</strong>
+          </div>
+        ` : ""}
+        ${bd.gameCount > 0 ? `<div class="summary-line"><span>ألعاب (${bd.gameCount} جيم)</span><strong>${formatMoney(bd.gameCost)} ج.م</strong></div>` : ""}
+        <div class="summary-line" style="border-top:1px dashed var(--border-subtle);padding-top:6px;margin-top:4px;">
+          <span>إجمالي اللعب</span>
+          <strong style="color:#60a5fa;">${formatMoney(roundMoney(bd.timeCost + bd.gameCost))} ج.م</strong>
         </div>
-        ${
-          bd.gameCount > 0
-            ? `<div class="summary-line"><span>ألعاب (${bd.gameCount} جيم)</span><strong>${formatMoney(bd.gameCost)} ج.م</strong></div>`
-            : ""
-        }
+
+
       </div>
 
       <div class="invoice-summary-box">
@@ -2852,60 +2873,52 @@
     };
   }
 
-  function renderShiftsView(container) {
+    function renderShiftsView(container) {
     if (!hasPerm("page_shifts")) {
-      container.innerHTML = `<div class="panel"><h3>الشيفت مقفول</h3><p class="setting-desc">ليس لديك صلاحية الوصول للشيفت.</p></div>`;
+      container.innerHTML = `<div class="panel"><p>ليس لديك صلاحية.</p></div>`;
       return;
     }
 
     const active = state.activeShift;
-    const hideTotal = !isOwner() && Boolean(state.settings.shiftConfig.hideShiftTotalFromCashier);
-    const hideInvs = !isOwner() && Boolean(state.settings.shiftConfig.hideShiftInvoicesFromCashier);
-    const reqShift = Boolean(state.settings.shiftConfig && state.settings.shiftConfig.requireShiftEnabled);
+    const hideTotal = !isOwner() && Boolean(state.settings.shifts?.hideShiftTotalFromStaff);
+    const hideInvs = !isOwner() && Boolean(state.settings.shifts?.hideInvoicesFromStaff);
 
     let activeBoxHtml = "";
     if (!active) {
       activeBoxHtml = `
-        <div class="panel" style="text-align:center;padding:24px 16px;">
-          <div style="font-size:2.2rem;margin-bottom:6px;">🕒</div>
-          <h3 style="margin-bottom:4px;">لا يوجد شيفت مفتوح</h3>
-          <div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:14px;">افتح شيفت لتتبع إيرادات الجلسات</div>
-          <button type="button" class="start-gradient-btn" style="padding:11px 24px;" onclick="window.openNewShift()">▶ بدء الشيفت</button>
+        <div class="panel" style="text-align:center;padding:24px;">
+          <div style="font-size:2.2rem;margin-bottom:8px;">⏱️</div>
+          <h3 style="margin-bottom:4px;">لا يوجد شيفت مفتوح حالياً</h3>
+          <div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:14px;">افتح شيفت جديد لبدء تسجيل الفواتير والمبيعات</div>
+          <button type="button" class="start-grad-btn" style="max-width:260px;" onclick="window.openNewShift()">🔓 بدء شيفت جديد</button>
         </div>
       `;
     } else {
       const invoices = active.closedInvoices || [];
-      const cashSum = roundMoney(invoices.filter((i) => i.paymentMethod === "cash").reduce((s, i) => roundMoney(s + roundMoney(i.total || 0)), 0));
-      const instapaySum = roundMoney(invoices.filter((i) => i.paymentMethod === "instapay").reduce((s, i) => roundMoney(s + roundMoney(i.total || 0)), 0));
-      const totalSum = roundMoney(cashSum + instapaySum);
-      const isShiftOwner = !active.openedByEmpId || active.openedByEmpId === state.currentEmployeeId;
-          const hideTotal = !isOwner() && !hasPerm("can_view_financials");
-    const hideInvs = !isOwner() && !hasPerm("can_view_financials");
+      const cashSum = roundMoney(invoices.filter(i => i.paymentMethod === "cash").reduce((s, i) => roundMoney(s + roundMoney(i.total)), 0));
+      const instapaysSum = roundMoney(invoices.filter(i => i.paymentMethod === "instapay").reduce((s, i) => roundMoney(s + roundMoney(i.total)), 0));
+      const totalSum = roundMoney(cashSum + instapaysSum);
 
       activeBoxHtml = `
-        <div class="panel" style="border-color:rgba(34,197,94,0.5);">
+        <div class="panel" style="border-color:rgba(74,222,128,0.45);">
           <div class="panel-title">
             <div>
-              <span style="color:#4ade80;">● شيفت مفتوح</span>
-              <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">
-                المسؤول: <strong>${active.openedByName || "المالك"}</strong> • فُتح ${formatTimeOnly(active.openedAt)}
-              </div>
+              <span style="color:#4ade80;">● شيفت مفتوح (${active.id})</span>
+              <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">المسؤول: <strong>${active.openedByName}</strong> • بدأ: ${formatDateTime(active.openedAt)}</div>
             </div>
-            <button type="button" class="btn btn-danger ${canClose ? "" : "btn-disabled"}" onclick="window.closeCurrentShift()">🔒 إغلاق الشيفت</button>
-                  ${hideTotal ? "" : `
-          <div class="summary-line"><span>🧾 عدد الحجوزات:</span><strong>${invoices.length}</strong></div>
-          <div class="summary-line"><span>💵 كاش:</span><strong>${formatMoney(cashSum)} ج.م</strong></div>
-          <div class="summary-line"><span>📱 إنستاباي:</span><strong>${formatMoney(instapaySum)} ج.م</strong></div>
-                    <div class="summary-line total"><span>الإجمالي الكلي:</span><strong style="color:#c4b5fd;">${formatMoney(totalSum)} ج.م</strong></div>
-
-        `}
-
-          
+            <button type="button" class="btn btn-danger" onclick="window.closeCurrentShift()">🔒 إغلاق الشيفت</button>
+          </div>
+          ${hideTotal ? "" : `
+            <div class="summary-line"><span>🧾 عدد الفواتير</span><strong>${invoices.length}</strong></div>
+            <div class="summary-line"><span>💵 الكاش</span><strong style="color:#4ade80;">${formatMoney(cashSum)} ج.م</strong></div>
+            <div class="summary-line"><span>📱 إنستاباي</span><strong style="color:#38bdf8;">${formatMoney(instapaysSum)} ج.م</strong></div>
+            <div class="summary-line total"><span>إجمالي الشيفت</span><span>${formatMoney(totalSum)} ج.م</span></div>
+          `}
           ${!hideInvs && invoices.length > 0 ? `
-            <div style="margin-top:10px;border-top:1px solid var(--border-subtle);padding-top:8px;">
-              <div style="font-size:0.8rem;font-weight:800;color:var(--text-muted);margin-bottom:6px;">فواتير الشيفت الحالي:</div>
+            <div style="margin-top:10px;border-top:1px dashed var(--border-subtle);padding-top:8px;">
+              <div style="font-size:0.8rem;font-weight:800;margin-bottom:6px;">فواتير الشيفت:</div>
               ${invoices.map(inv => `
-                <div class="buffet-item-row" style="font-size:0.8rem;">
+                <div class="buffet-item-row" style="font-size:0.82rem;">
                   <span>${inv.unitName} (${formatTimeOnly(inv.closedAt)})</span>
                   <strong>${hideTotal ? "••••" : `${formatMoney(inv.total)} ج.م`}</strong>
                 </div>
@@ -2921,22 +2934,31 @@
       return;
     }
 
-    const filterDate = state.shiftHistoryDateFilter || new Date().toISOString().slice(0, 10);
-    const matchingShifts = (state.closedShiftsHistory || []).filter((sh) => sh.dateIso === filterDate);
+    const filterDate = state.shiftHistoryDateFilter || "";
+    const filterTime = (state.shiftHistoryTimeFilter || "").trim();
+
+    const matchingShifts = (state.closedShifts || []).filter((sh) => {
+      const matchDate = !filterDate || sh.dateKey === filterDate;
+      if (!matchDate) return false;
+      if (!filterTime) return true;
+      const startStr = formatTimeOnly(sh.openedAt) || "";
+      const endStr = formatTimeOnly(sh.closedAt) || "";
+      return startStr.includes(filterTime) || endStr.includes(filterTime);
+    });
 
     const historyHtml = matchingShifts.length === 0
-      ? `<div style="text-align:center;color:var(--text-muted);padding:16px 0;font-size:0.86rem;">لا يوجد شيفتات لهذا اليوم</div>`
+      ? `<div style="text-align:center;color:var(--text-muted);padding:16px;">لا توجد شيفتات مسجلة مطابقة للبحث</div>`
       : matchingShifts.map((sh) => `
           <div class="buffet-box" style="margin-bottom:8px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong>${sh.id} • ${sh.openedByName || "المالك"}</strong>
-              <strong style="color:#4ade80;">${hideTotal ? "••••" : `${formatMoney(sh.total)} ج.م`}</strong>
+              <strong>${sh.id} • ${sh.openedByName}</strong>
+              <strong style="color:#4ade80;">${hideTotal ? "••••" : `${formatMoney(sh.totalAmount)} ج.م`}</strong>
             </div>
             <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px;">
-              من ${formatTimeOnly(sh.openedAt)} إلى ${formatTimeOnly(sh.closedAt)} • الحجوزات: ${sh.invoicesCount}
+              📅 ${sh.dateKey} • ⏰ من ${formatTimeOnly(sh.openedAt)} إلى ${formatTimeOnly(sh.closedAt)} • (${sh.invoicesCount} فاتورة)
             </div>
             <div style="font-size:0.78rem;margin-top:4px;">
-              💵 كاش: <strong>${hideTotal ? "••••" : `${formatMoney(sh.cashSum || 0)} ج.م`}</strong> &nbsp;|&nbsp; 📱 إنستاباي: <strong>${hideTotal ? "••••" : `${formatMoney(sh.instapaySum || 0)} ج.م`}</strong>
+              💵 كاش: <strong>${hideTotal ? "••••" : `${formatMoney(sh.cashAmount)} ج.م`}</strong> • 📱 إنستاباي: <strong>${hideTotal ? "••••" : `${formatMoney(sh.instapayAmount)} ج.م`}</strong>
             </div>
           </div>
         `).join("");
@@ -2944,10 +2966,11 @@
     container.innerHTML = `
       ${activeBoxHtml}
       <div class="panel">
-        <div class="panel-title"><span>سجل جميع الشيفتات</span></div>
-        <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;">
-          <input id="shiftHistoryDateInput" type="date" class="input" value="${filterDate}" />
-          <button type="button" class="btn" onclick="window.setShiftDateFilter(new Date().toISOString().slice(0,10))">اليوم</button>
+        <div class="panel-title"><span>📜 سجل جميع الشيفتات (${matchingShifts.length})</span></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">
+          <input id="shiftHistoryDateInput" type="date" class="form-input" style="flex:1;min-width:130px;" value="${filterDate}" />
+          <input id="shiftHistoryTimeInput" type="text" class="form-input" style="flex:1;min-width:130px;" placeholder="بحث بالوقت (مثال: 08:30)" value="${filterTime}" />
+          ${(filterDate || filterTime) ? `<button type="button" class="btn" onclick="state.shiftHistoryDateFilter=''; state.shiftHistoryTimeFilter=''; renderAll();">مسح</button>` : ""}
         </div>
         ${historyHtml}
       </div>
@@ -2957,7 +2980,12 @@
       state.shiftHistoryDateFilter = e.target.value;
       renderAll();
     });
+    document.getElementById("shiftHistoryTimeInput")?.addEventListener("input", (e) => {
+      state.shiftHistoryTimeFilter = e.target.value;
+      renderAll();
+    });
   }
+
 
   function openNewShift() {
     if (state.activeShift) {
@@ -4391,6 +4419,43 @@
   window.openEmployeeEditorModal = openEmployeeEditorModal;
   window.deleteEmployeeItem = deleteEmployeeItem;
   window.removeVenuePhoto = removeVenuePhoto;
+  function enforceRoleDrawerRules() {
+    try {
+      const drawer = document.getElementById("sideDrawer");
+      if (!drawer) return;
+      const ownerMode = isOwner();
+
+      drawer.querySelectorAll("button, a, div").forEach((el) => {
+        if (el.children.length === 0 && (el.textContent || "").includes("تبديل الفرع")) {
+          const btn = el.closest("button, a") || el;
+          btn.style.display = ownerMode ? "" : "none";
+        }
+      });
+
+      if (!ownerMode) {
+        const navItems = Array.from(drawer.querySelectorAll("[data-view], .nav-item, .drawer-item"));
+        navItems.forEach((item) => {
+          const view = item.getAttribute("data-view") || "";
+          const txt = (item.textContent || "").trim();
+          if (view === "home" || txt.includes("الرئيسية")) {
+            item.style.order = "1";
+          } else if (view === "reservations" || txt.includes("الحجوزات")) {
+            item.style.order = "2";
+          } else if (view === "shifts" || txt.includes("الشيفت")) {
+            item.style.order = "3";
+          } else if (txt.includes("خروج")) {
+            item.style.order = "99";
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  const _origRenderAllForDrawer = renderAll;
+  renderAll = function () {
+    _origRenderAllForDrawer();
+    enforceRoleDrawerRules();
+  };
 
   renderAll();
 })();
