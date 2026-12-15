@@ -2402,8 +2402,8 @@
               ${(Array.isArray(state.branches) && state.branches.length > 0
                 ? state.branches
                 : [
-                    { id: "branch-1", name: "الفرع الأول" },
-                    { id: "branch-2", name: "الفرع الثاني" }
+                    { id: "br-1", name: "الفرع الأول" },
+                    { id: "br-2", name: "الفرع الثاني" }
                   ]
               ).map((b) => `<option value="${b.id}" ${b.id === state.activeBranchId ? "selected" : ""}>${b.name}</option>`).join("")}
             </select>
@@ -2422,142 +2422,163 @@
       inp.type = inp.type === "password" ? "text" : "password";
     };
 
-        document.getElementById("submitLoginBtn").onclick = async () => {
-
+            document.getElementById("submitLoginBtn").onclick = async () => {
       const branchEl = document.getElementById("loginBranchSelect");
+      const selectedBranch = branchEl ? branchEl.value : state.activeBranchId;
 
-          
-      const selectedBranch = branchEl ? branchEl.value : state.currentBranchId;
-      if (!branchSwitchOnly) {
-                const enteredName = (document.getElementById("loginCustomNameInput")?.value || "").trim();
-        const enteredPin = (document.getElementById("loginPinInput")?.value || "").trim();
-        const norm = (s) => String(s || "").trim().replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").toLowerCase();
-
-        if (!enteredName || !enteredPin) {
-          showToast("اكتب الاسم وكلمة المرور!");
-          return;
+      if (branchSwitchOnly) {
+        if (pendingPushTimer) {
+          clearTimeout(pendingPushTimer);
+          pendingPushTimer = null;
         }
+        state.pendingCloudPush = false;
+        state.activeBranchId = selectedBranch || "br-1";
+        saveLocalAuth();
+        lastCloudHash = "";
+        closeLoginModal();
+        await pullFromFirebase(true);
+        renderAll();
+        showToast("تم التبديل إلى الفرع بنجاح");
+        return;
+      }
 
-                                        if (typeof pullFromFirebase === "function") {
+      const enteredName = (document.getElementById("loginCustomNameInput")?.value || "").trim();
+      const enteredPin = (document.getElementById("loginPinInput")?.value || "").trim();
+
+      const toEnDigits = (s) =>
+        String(s || "")
+          .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+          .replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
+
+      const norm = (s) =>
+        toEnDigits(s)
+          .trim()
+          .replace(/[أإآ]/g, "ا")
+          .replace(/ى/g, "ي")
+          .replace(/ة/g, "ه")
+          .replace(/\s+/g, " ")
+          .toLowerCase();
+
+      const q = norm(enteredName);
+      const cleanPin = toEnDigits(enteredPin).trim();
+
+      if (!q || !cleanPin) {
+        showToast("اكتب الاسم وكلمة المرور!");
+        return;
+      }
+
+      const branchIds = Array.from(
+        new Set([
+          "br-1",
+          "br-2",
+          "br-3",
+          "br-4",
+          ...(Array.isArray(state.branches) ? state.branches.map((b) => b.id) : [])
+        ])
+      ).filter(Boolean);
+
+      const remoteEmps = [];
+      await Promise.all(
+        branchIds.map(async (bId) => {
           try {
-            await Promise.race([
-              pullFromFirebase(true),
-              new Promise((resolve) => setTimeout(resolve, 2000))
-            ]);
-          } catch (_) {}
-        }
-                const _allEmps = (state.employees || []).map((e) => ({
-          ...e,
-          _fromBranch: e.branchId && e.branchId !== "all" ? e.branchId : (state.activeBranchId || "br-1")
-        }));
-        try {
-          const _otherBranches = (Array.isArray(state.branches) && state.branches.length > 0
-            ? state.branches.map((b) => b.id)
-            : ["br-1", "br-2"]
-          ).filter((id) => id && id !== (state.activeBranchId || "br-1"));
-          for (const _bId of _otherBranches) {
-            const _r = await fetch(`${DB_ROOT}/cnopel_sync_${_bId}.json?t=${Date.now()}`);
-            if (_r.ok) {
-              const _d = await _r.json();
-              if (_d && Array.isArray(_d.employees)) {
-                _d.employees.forEach((e) => {
-                  if (e && typeof e === "object") {
-                    _allEmps.push({ ...e, _fromBranch: _bId });
-                  }
-                });
-              }
+            const res = await fetch(`${DB_ROOT}/cnopel_sync_${bId}.json?t=${Date.now()}`);
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data && Array.isArray(data.employees)) {
+              data.employees.forEach((e) => {
+                if (e && typeof e === "object") {
+                  remoteEmps.push({ ...e, _nodeBranch: bId });
+                }
+              });
             }
-          }
-        } catch (_) {}
-        const emp = _allEmps.find((e) => {
+          } catch (_) {}
+        })
+      );
 
+      const pool =
+        remoteEmps.length > 0
+          ? remoteEmps
+          : (state.employees || []).map((e) => ({
+              ...e,
+              _nodeBranch: state.activeBranchId || "br-1"
+            }));
 
+      const matchEmployee = (e) => {
+        if (toEnDigits(e.pin).trim() !== cleanPin) return false;
+        const n = norm(e.name);
+        const em = norm(e.email || "");
+        const un = norm(e.username || "");
+        const isOwnerAlias =
+          e.role === "owner" &&
+          (q === "owner" || q === "مالك" || q === "المالك" || q === "admin");
+        return (
+          isOwnerAlias ||
+          n === q ||
+          (em && em === q) ||
+          (un && un === q)
+        );
+      };
 
-
-          const pinOk = String(e.pin || "").trim() === enteredPin;
-          if (!pinOk) return false;
-          const q = norm(enteredName);
+      const emp =
+        pool.find(matchEmployee) ||
+        pool.find((e) => {
+          if (toEnDigits(e.pin).trim() !== cleanPin) return false;
           const n = norm(e.name);
-          const em = norm(e.email || "");
-          const un = norm(e.username || "");
-          const isOwnerAlias = e.role === "owner" && (q === "owner" || q === "مالك" || q === "المالك" || q === "admin");
-          return (
-            isOwnerAlias ||
-            n === q ||
-            (q.length >= 2 && n.includes(q)) ||
-            (em && (em === q || em.includes(q))) ||
-            (un && (un === q || un.includes(q)))
-          );
+          return q.length >= 2 && n && (n.includes(q) || q.includes(n));
         });
 
-
-        if (!emp) {
-          showToast("الموظف غير مسجل أو كلمة المرور غير صحيحة!");
-          return;
-        }
-
-        const finalRole = emp.role === "owner" ? "owner" : "cashier";
-        const finalName = emp.name || enteredName;
-        const finalId = emp.id;
-
-        const savedNames = JSON.parse(localStorage.getItem("SAVED_LOGIN_NAMES") || "[]");
-        if (!savedNames.includes(finalName)) {
-          savedNames.push(finalName);
-          localStorage.setItem("SAVED_LOGIN_NAMES", JSON.stringify(savedNames));
-        }
-
-        state.currentEmployeeId = finalId;
-        state.currentRole = finalRole;
-        state.currentEmployeeName = finalName;
-        localStorage.setItem("CASHIER_LOCK", JSON.stringify({ id: finalId, role: finalRole, name: finalName }));
-
-        state.isLoggedIn = true;
-
+      if (!emp) {
+        showToast("الموظف غير مسجل أو كلمة المرور غير صحيحة!");
+        return;
       }
 
-            let targetBranchId = selectedBranch || state.activeBranchId;
-      if (!branchSwitchOnly) {
-        const loggedEmp = (typeof emps !== "undefined" && Array.isArray(emps))
-          ? emps.find((e) => String(e.id) === String(state.currentEmployeeId))
-          : null;
-        const empBranch = loggedEmp ? (loggedEmp.branchId || loggedEmp.branch || "") : "";
-        if (empBranch) {
-          targetBranchId = empBranch;
-        } else if (Array.isArray(state.branches) && state.branches.length > 0) {
-          const empText = String(`${state.currentEmployeeName || ""} ${loggedEmp?.email || ""} ${loggedEmp?.username || ""}`)
-            .trim()
-            .replace(/[أإآ]/g, "ا")
-            .replace(/ى/g, "ي")
-            .replace(/ة/g, "ه")
-            .replace(/\s+/g, " ")
-            .toLowerCase();
-          const matchedBranch = state.branches.find((b) => {
-            const bName = String(b.name || "").trim().replace(/[أإآ]/g, "ا").toLowerCase();
-            const bId = String(b.id || "").trim().toLowerCase();
-            return (
-              (bName && empText.includes(bName)) ||
-              (bId && empText.includes(bId)) ||
-              ((empText.includes("2") || empText.includes("تاني") || empText.includes("ثاني")) && (bName.includes("2") || bId.includes("2"))) ||
-              ((empText.includes("1") || empText.includes("اول")) && (bName.includes("1") || bId.includes("1")))
-            );
-          });
-          if (matchedBranch && matchedBranch.id) {
-            targetBranchId = matchedBranch.id;
-          }
-        }
+      const finalRole = emp.role === "owner" ? "owner" : "cashier";
+      const finalName = emp.name || enteredName;
+      const finalId = emp.id;
+      const targetBranchId =
+        finalRole === "owner"
+          ? (state.activeBranchId || emp._nodeBranch || "br-1")
+          : (emp._nodeBranch || (emp.branchId && emp.branchId !== "all" ? emp.branchId : "br-1"));
+
+      if (pendingPushTimer) {
+        clearTimeout(pendingPushTimer);
+        pendingPushTimer = null;
       }
+      state.pendingCloudPush = false;
+      state.currentEmployeeId = finalId;
+      state.currentRole = finalRole;
+      state.currentEmployeeName = finalName;
       state.activeBranchId = targetBranchId;
+      state.isLoggedIn = true;
+
+      localStorage.setItem(
+        "CASHIER_LOCK",
+        JSON.stringify({
+          id: finalId,
+          role: finalRole,
+          name: finalName,
+          branchId: targetBranchId
+        })
+      );
+
+      const savedNames = JSON.parse(localStorage.getItem("SAVED_LOGIN_NAMES") || "[]");
+      if (!savedNames.includes(finalName)) {
+        savedNames.push(finalName);
+        localStorage.setItem("SAVED_LOGIN_NAMES", JSON.stringify(savedNames));
+      }
 
       if (!isOwner() && state.activeMainTab === "settings") {
         state.activeMainTab = "home";
       }
+
       saveLocalAuth();
       lastCloudHash = "";
       closeLoginModal();
-      pullFromFirebase(true);
+      await pullFromFirebase(true);
       renderAll();
-      showToast(branchSwitchOnly ? "تم التبديل إلى الفرع بنجاح" : "تم تسجيل الدخول بنجاح");
+      showToast(`تم تسجيل الدخول — ${targetBranchId}`);
     };
+
 
     document.getElementById("loginModal").classList.remove("hidden");
   }
@@ -4314,13 +4335,13 @@
         existing.name = name;
         existing.pin = pin;
         existing.role = role;
-                existing.branchId = role === "owner" ? "all" : (state.activeBranchId || "branch-1");
+                existing.branchId = role === "owner" ? "all" : (state.activeBranchId || "br-1");
 
         addAuditLog("تعديل موظف", name, true);
       } else {
         state.employees.push({
           id: "emp-" + Date.now(),
-          name,          branchId: role === "owner" ? "all" : (state.activeBranchId || "branch-1"),
+          name,          branchId: role === "owner" ? "all" : (state.activeBranchId || "br-1"),
 
           role,
           pin,
