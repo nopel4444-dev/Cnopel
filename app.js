@@ -2395,6 +2395,8 @@
         }
         state.currentEmployeeId = emp.id;
         state.currentRole = emp.role === "owner" ? "owner" : "cashier";
+        state.currentEmployeeName = emp.name || "";
+
         state.isLoggedIn = true;
       }
 
@@ -3073,7 +3075,7 @@
         `📱 إنستاباي: ${formatMoney(instapaySum)} ج.م\n` +
         `💰 الإجمالي الكلي: ${formatMoney(total)} ج.م`
       );
-      window.open("https:" + slash + slash + "wa.me" + slash + "?text=" + waMsg, "_blank");
+     
 
 
       state.closedShiftsHistory.unshift({
