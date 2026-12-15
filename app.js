@@ -521,12 +521,14 @@
       updateNetworkIndicator("offline");
       return;
     }
-    if (state.pendingCloudPush && !forceRender) {
+        if (state.pendingCloudPush) {
       await pushToFirebase();
       return;
     }
     if (isPushingCloud) return;
-    if (!forceRender && Date.now() - lastLocalMutationTs < 4000) return;
+    if (typeof isOwner === "function" && isOwner() && Date.now() - lastLocalMutationAt < 15000) return;
+    if (!forceRender && Date.now() - lastLocalMutationAt < 4000) return;
+
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 5000);
     try {
