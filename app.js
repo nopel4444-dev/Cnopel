@@ -4479,6 +4479,8 @@
     state.currentEmployeeId = _lk.id;
     state.currentRole = _lk.role;
     if (_lk.name) state.currentEmployeeName = _lk.name;
+        if (_lk.branchId) state.activeBranchId = _lk.branchId;
+
   }
 } catch {}
 
