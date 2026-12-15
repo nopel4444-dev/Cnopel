@@ -2418,13 +2418,23 @@
           return;
         }
 
-        const emp = emps.find((e) => {
-          const nameMatch =
-            norm(e.name) === norm(enteredName) ||
-            (e.email && norm(e.email) === norm(enteredName)) ||
-            (e.username && norm(e.username) === norm(enteredName));
-          return nameMatch && String(e.pin || "").trim() === enteredPin;
+                const emp = emps.find((e) => {
+          const pinOk = String(e.pin || "").trim() === enteredPin;
+          if (!pinOk) return false;
+          const q = norm(enteredName);
+          const n = norm(e.name);
+          const em = norm(e.email || "");
+          const un = norm(e.username || "");
+          const isOwnerAlias = e.role === "owner" && (q === "owner" || q === "مالك" || q === "المالك" || q === "admin");
+          return (
+            isOwnerAlias ||
+            n === q ||
+            (q.length >= 2 && n.includes(q)) ||
+            (em && (em === q || em.includes(q))) ||
+            (un && (un === q || un.includes(q)))
+          );
         });
+
 
         if (!emp) {
           showToast("الموظف غير مسجل أو كلمة المرور غير صحيحة!");
