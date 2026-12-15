@@ -4586,18 +4586,20 @@ localStorage.setItem("CASHIER_LOCK", JSON.stringify({ id: emp.id, role: emp.role
 
       activeBoxHtml = `
         <div class="panel" style="border-color:rgba(74,222,128,0.45);">
-          <div class="panel-title">
+                    <div class="panel-title">
             <div>
               <span style="color:#4ade80;">● شيفت مفتوح (${active.id})</span>
               <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">المسؤول: <strong>${active.openedByName}</strong> • بدأ: ${formatTimeOnly(active.openedAt)}</div>
             </div>
-            ${canClose
-              ? `<button type="button" class="btn btn-danger" onclick="window.closeCurrentShift()">🔒 إغلاق الشيفت</button>`
-              : `<span class="unit-cat-pill">🔒 مقفول باسم ${active.openedByName}</span>`}
+            ${canClose ? "" : `<span class="unit-cat-pill">🔒 مقفول باسم ${active.openedByName}</span>`}
           </div>
+          ${canClose
+            ? `<button type="button" class="btn btn-danger" style="width:100%;max-width:340px;padding:12px;font-size:0.95rem;display:block;margin:12px auto 6px;" onclick="window.closeCurrentShift()">🔒 إغلاق الشيفت</button>`
+            : ""}
+
           ${hideTotal ? `
             <div style="font-size:0.82rem;color:var(--text-muted);padding:6px 0;">
-              ✅ الشيفت نشط حالياً — تفاصيل المبالغ والتقارير مخفية حسب صلاحيات الحساب.
+          
             </div>
           ` : `
             <div class="summary-line"><span>🧾 عدد الفواتير</span><strong>${invoices.length}</strong></div>
