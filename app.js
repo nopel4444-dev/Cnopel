@@ -603,6 +603,52 @@
   }
 
   function saveState() {
+  	  try {
+    const _bid = String(state.activeBranchId || "branch-1");
+    if (!state._branchVault || typeof state._branchVault !== "object") {
+      state._branchVault = {};
+    }
+    const _skipKeys = new Set(["branches", "settings", "auditLogs", "_branchVault", "_lastVaultBranch"]);
+    const _prevBid = state._lastVaultBranch ? String(state._lastVaultBranch) : _bid;
+    const _isBranchList = (k, v) => !_skipKeys.has(k) && Array.isArray(v);
+
+    if (_prevBid !== _bid) {
+      const _savedPrev = state._branchVault[_prevBid] || {};
+      Object.keys(state).forEach((k) => {
+        if (_isBranchList(k, state[k])) {
+          _savedPrev[k] = state[k];
+        }
+      });
+      state._branchVault[_prevBid] = _savedPrev;
+
+      const _nextBox = state._branchVault[_bid] || {};
+      Object.keys(state).forEach((k) => {
+        if (_isBranchList(k, state[k])) {
+          state[k] = Array.isArray(_nextBox[k]) ? _nextBox[k] : [];
+        }
+      });
+      state._lastVaultBranch = _bid;
+    } else {
+      const _currBox = state._branchVault[_bid] || {};
+      Object.keys(state).forEach((k) => {
+        if (_isBranchList(k, state[k])) {
+          state[k].forEach((it) => {
+            if (it && typeof it === "object") {
+              if (it.role === "owner") {
+                it.branchId = "all";
+              } else if (!it.branchId || it.branchId === "all") {
+                it.branchId = _bid;
+              }
+            }
+          });
+          _currBox[k] = state[k];
+        }
+      });
+      state._branchVault[_bid] = _currBox;
+      state._lastVaultBranch = _bid;
+    }
+  } catch (_) {}
+
     lastLocalMutationTs = Date.now();
     state.pendingCloudPush = true;
     try {
@@ -2435,57 +2481,7 @@
           return;
         }
 
-                                if (!window.__branchIsolationReady) {
-          window.__branchIsolationReady = true;
-          const KEYS = ["employees", "devices", "tables", "rooms", "buffet", "buffetItems", "inventory"];
-          window.__saveCurrentBranchBox = (bId) => {
-            try {
-              const id = String(bId || state.activeBranchId || "branch-1");
-              const box = {};
-              KEYS.forEach((k) => {
-                if (Array.isArray(state[k])) {
-                  box[k] = state[k].map((it) =>
-                    it && typeof it === "object" ? { ...it, branchId: it.branchId || id } : it
-                  );
-                }
-              });
-              localStorage.setItem(`CNOPEL_BRANCH_DATA__${id}`, JSON.stringify(box));
-            } catch (_) {}
-          };
-          window.__loadBranchBox = (bId) => {
-            try {
-              const id = String(bId || state.activeBranchId || "branch-1");
-              const raw = localStorage.getItem(`CNOPEL_BRANCH_DATA__${id}`);
-              if (!raw) return;
-              const box = JSON.parse(raw);
-              KEYS.forEach((k) => {
-                if (Array.isArray(box[k])) {
-                  state[k] = box[k].filter((it) => !it?.branchId || String(it.branchId) === id);
-                }
-              });
-            } catch (_) {}
-          };
-          const prevBranch = state.activeBranchId || "branch-1";
-          window.__saveCurrentBranchBox(prevBranch);
-          let watchedBranch = prevBranch;
-          Object.defineProperty(state, "activeBranchId", {
-            configurable: true,
-            enumerable: true,
-            get() {
-              return watchedBranch;
-            },
-            set(nextId) {
-              const cleanNext = String(nextId || "branch-1");
-              if (cleanNext !== watchedBranch) {
-                window.__saveCurrentBranchBox(watchedBranch);
-                watchedBranch = cleanNext;
-                window.__loadBranchBox(cleanNext);
-              }
-            }
-          });
-        }
-
-        if (typeof pullFromFirebase === "function") {
+                                        if (typeof pullFromFirebase === "function") {
           try {
             await Promise.race([
               pullFromFirebase(true),
@@ -2493,36 +2489,8 @@
             ]);
           } catch (_) {}
         }
+        const emp = (state.employees || []).find((e) => {
 
-        const allCloudEmps = [];
-        const pushEmp = (item, fallbackBranchId) => {
-          if (!item || typeof item !== "object") return;
-          if (!("pin" in item) && item.role !== "cashier" && item.role !== "owner") return;
-          allCloudEmps.push({
-            ...item,
-            branchId: item.branchId || item.branch || fallbackBranchId || ""
-          });
-        };
-
-        (Array.isArray(emps) ? emps : []).forEach((e) => pushEmp(e, e?.branchId || state.activeBranchId));
-        (Array.isArray(state.employees) ? state.employees : []).forEach((e) => pushEmp(e, e?.branchId || state.activeBranchId));
-        if (Array.isArray(state.branches)) {
-          state.branches.forEach((b) => {
-            (Array.isArray(b.employees) ? b.employees : []).forEach((e) => pushEmp(e, b.id));
-          });
-        }
-        try {
-          for (let i = 0; i < localStorage.length; i++) {
-            const k = localStorage.key(i) || "";
-            if (k.startsWith("CNOPEL_BRANCH_DATA__")) {
-              const bId = k.replace("CNOPEL_BRANCH_DATA__", "");
-              const parsed = JSON.parse(localStorage.getItem(k) || "{}");
-              (Array.isArray(parsed.employees) ? parsed.employees : []).forEach((e) => pushEmp(e, bId));
-            }
-          }
-        } catch (_) {}
-
-        const emp = allCloudEmps.find((e) => {
 
 
           const pinOk = String(e.pin || "").trim() === enteredPin;
@@ -4365,11 +4333,14 @@
         existing.name = name;
         existing.pin = pin;
         existing.role = role;
+                existing.branchId = role === "owner" ? "all" : (state.activeBranchId || "branch-1");
+
         addAuditLog("تعديل موظف", name, true);
       } else {
         state.employees.push({
           id: "emp-" + Date.now(),
-          name,
+          name,          branchId: role === "owner" ? "all" : (state.activeBranchId || "branch-1"),
+
           role,
           pin,
           permissions: { ...state.settings.permissions }
