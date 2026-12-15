@@ -373,7 +373,20 @@
     return merged;
   }
 
-    function loadState() {
+      function saveLocalAuth() {
+    try {
+      const emp = (state.employees || []).find((e) => e.id === state.currentEmployeeId);
+      localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify({
+        isLoggedIn: state.isLoggedIn,
+        currentRole: state.currentRole,
+        currentEmployeeId: state.currentEmployeeId,
+        currentEmployeeName: emp ? emp.name : (state.currentEmployeeName || ""),
+        activeBranchId: state.activeBranchId
+      }));
+    } catch {}
+  }
+
+  function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       const base = raw ? mergeLoadedState(JSON.parse(raw)) : structuredClone(DEFAULT_STATE);
@@ -382,17 +395,11 @@
         const auth = JSON.parse(authRaw);
         base.isLoggedIn = Boolean(auth.isLoggedIn);
         if (auth.activeBranchId) base.activeBranchId = auth.activeBranchId;
-        if (auth.currentEmployeeId) {
-          base.currentEmployeeId = auth.currentEmployeeId;
-          const matchedEmp = (base.employees || []).find((e) => e.id === auth.currentEmployeeId);
-          if (matchedEmp) {
-            base.currentRole = matchedEmp.role === "owner" ? "owner" : "cashier";
-          } else if (auth.currentRole) {
-            base.currentRole = auth.currentRole;
-          }
-        } else if (auth.currentRole) {
-          base.currentRole = auth.currentRole;
+        if (auth.currentEmployeeId) base.currentEmployeeId = auth.currentEmployeeId;
+        if (auth.currentRole) {
+          base.currentRole = auth.currentRole === "owner" ? "owner" : "cashier";
         }
+        if (auth.currentEmployeeName) base.currentEmployeeName = auth.currentEmployeeName;
       }
       return base;
     } catch {
@@ -400,17 +407,6 @@
     }
   }
 
-
-  function saveLocalAuth() {
-    try {
-      localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify({
-        isLoggedIn: state.isLoggedIn,
-        currentRole: state.currentRole,
-        currentEmployeeId: state.currentEmployeeId,
-        activeBranchId: state.activeBranchId
-      }));
-    } catch {}
-  }
 
   function getSharedCloudPayload() {
     const { pendingCloudPush, ...restState } = state;
@@ -640,12 +636,14 @@
   }, 4000);
   setTimeout(() => pullFromFirebase(true), 200);
 
-  function getCurrentEmployee() {
-    return (state.employees || []).find((e) => e.id === state.currentEmployeeId) || state.employees[0] || {
-      id: "emp-owner",
-      name: state.profile.ownerName || "المالك",
-      role: "owner",
-      permissions: { ...DEFAULT_PERMISSIONS }
+    function getCurrentEmployee() {
+    const found = (state.employees || []).find((e) => e.id === state.currentEmployeeId);
+    if (found) return found;
+    return {
+      id: state.currentEmployeeId || "emp-cashier-fallback",
+      name: state.currentEmployeeName || (isOwner() ? (state.profile.ownerName || "المالك") : "الكاشير"),
+      role: isOwner() ? "owner" : "cashier",
+      permissions: { ...state.settings.permissions }
     };
   }
 
