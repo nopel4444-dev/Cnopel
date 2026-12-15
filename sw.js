@@ -4,6 +4,8 @@ const APP_FILES = [
   "./index.html",
   "./styles.css",
   "./app.js",
+    "./app.js?v=20261220",
+
   "./saas.js"
 ];
 
