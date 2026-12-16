@@ -2160,7 +2160,8 @@
       const customInp = document.getElementById("pickCustomTotalInput");
       const customTotal = customInp ? Number(customInp.value) : lineTotal;
       const ok = addBuffetItemToSession(unitId, prod.id, activeBuffetPickQty);
-      if (ok) {
+            if (ok !== false) {
+
         if (!Number.isNaN(customTotal) && customTotal >= 0 && customTotal !== lineTotal) {
           const u = state.units.find((x) => x.id === unitId);
           const sItem = u && u.session && (u.session.buffetItems || []).find((b) => b.id === prod.id);
