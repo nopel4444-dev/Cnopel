@@ -1,15 +1,12 @@
-const CACHE_NAME = "cnopel-offline-v5";
+const CACHE_NAME = "cnopel-offline-v6";
 const APP_FILES = [
   "./",
   "./index.html",
   "./styles.css",
-  "./styles.css?v=20261221",
   "./app.js",
-  "./app.js?v=20261221",
   "./saas.js",
   "./manifest.json"
 ];
-
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -40,7 +37,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: "no-store" })
       .then((res) => {
         if (res && res.status === 200) {
           const copy = res.clone();
@@ -48,6 +45,6 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match("./index.html")))
+      .catch(() => caches.match(event.request, { ignoreSearch: true }).then((cached) => cached || caches.match("./index.html")))
   );
 });
