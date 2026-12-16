@@ -1,13 +1,15 @@
-const CACHE_NAME = "cnopel-offline-v1";
+const CACHE_NAME = "cnopel-offline-v2";
 const APP_FILES = [
   "./",
   "./index.html",
   "./styles.css",
+  "./styles.css?v=20261220",
   "./app.js",
-    "./app.js?v=20261220",
-
-  "./saas.js"
+  "./app.js?v=20261220",
+  "./saas.js",
+  "./manifest.json"
 ];
+
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
