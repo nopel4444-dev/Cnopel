@@ -1,4 +1,4 @@
-const CACHE_NAME = "cnopel-offline-v4";
+const CACHE_NAME = "cnopel-offline-v5";
 const APP_FILES = [
   "./",
   "./index.html",
