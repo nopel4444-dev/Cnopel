@@ -2432,13 +2432,21 @@
       const branchEl = document.getElementById("loginBranchSelect");
       const selectedBranch = branchEl ? branchEl.value : state.activeBranchId;
 
-      if (branchSwitchOnly) {
+            if (branchSwitchOnly) {
         if (pendingPushTimer) {
           clearTimeout(pendingPushTimer);
           pendingPushTimer = null;
         }
+        const nextBranch = selectedBranch || "br-1";
         state.pendingCloudPush = false;
-        state.activeBranchId = selectedBranch || "br-1";
+        state.activeBranchId = nextBranch;
+        try {
+          const prevLock = JSON.parse(localStorage.getItem("CASHIER_LOCK") || "null");
+          if (prevLock) {
+            prevLock.branchId = nextBranch;
+            localStorage.setItem("CASHIER_LOCK", JSON.stringify(prevLock));
+          }
+        } catch {}
         saveLocalAuth();
         lastCloudHash = "";
         closeLoginModal();
@@ -2447,6 +2455,7 @@
         showToast("تم التبديل إلى الفرع بنجاح");
         return;
       }
+
 
       const enteredName = (document.getElementById("loginCustomNameInput")?.value || "").trim();
       const enteredPin = (document.getElementById("loginPinInput")?.value || "").trim();
@@ -2541,10 +2550,12 @@
       const finalRole = emp.role === "owner" ? "owner" : "cashier";
       const finalName = emp.name || enteredName;
       const finalId = emp.id;
-      const targetBranchId =
-        finalRole === "owner"
-          ? (state.activeBranchId || emp._nodeBranch || "br-1")
-          : (emp._nodeBranch || (emp.branchId && emp.branchId !== "all" ? emp.branchId : "br-1"));
+            const targetBranchId =
+        emp._nodeBranch ||
+        (emp.branchId && emp.branchId !== "all" ? emp.branchId : "") ||
+        state.activeBranchId ||
+        "br-1";
+
 
       if (pendingPushTimer) {
         clearTimeout(pendingPushTimer);
