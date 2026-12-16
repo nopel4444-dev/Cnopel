@@ -3,7 +3,8 @@
     try {
       const urlShop = new URLSearchParams(window.location.search).get("shop");
       const cleanShop = (urlShop || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
-      const prefix = cleanShop ? `CNOPEL_SHOP_${cleanShop}_` : "";
+            const prefix = "";
+
       const raw = window.localStorage.getItem(prefix + "CNOPEL_SYSTEM_STATE_V8");
       if (raw) {
         const parsed = JSON.parse(raw);
