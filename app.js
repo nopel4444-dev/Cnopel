@@ -5064,8 +5064,9 @@
       if (sections.length <= 1) return;
 
       const cardsById = new Map();
-      grid.querySelectorAll("[data-unit-id]").forEach((card) => {
-        cardsById.set(card.getAttribute("data-unit-id"), card);
+            grid.querySelectorAll("[data-open-unit]").forEach((card) => {
+        cardsById.set(card.getAttribute("data-open-unit"), card);
+
       });
       if (cardsById.size === 0) return;
 
