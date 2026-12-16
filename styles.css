@@ -1045,3 +1045,29 @@ select option {
   background-color: var(--bg-card, #181428) !important;
   color: #f8fafc !important;
 }
+/* شبكة أضف بوفيه: 2 في كل صف بالأيقونة والاسم الذهبي */
+#addBuffetBox .catalog-grid,
+.catalog-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+#addBuffetBox .catalog-card,
+.catalog-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  padding: 14px 10px !important;
+  border-radius: 14px !important;
+  background: var(--bg-card, #181428) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  gap: 6px !important;
+  min-height: 82px !important;
+}
+#addBuffetBox .catalog-card > div:first-child {
+  color: #fbbf24 !important;
+  font-weight: 800 !important;
+  font-size: 0.95rem !important;
+}
