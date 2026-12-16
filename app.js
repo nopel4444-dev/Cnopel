@@ -1407,27 +1407,35 @@
     const initialFixed = Number(s.fixedMinutes || 60) > 0 ? Number(s.fixedMinutes) : 60;
 
     openSubModal(`
-      <div class="modal-header">
-        <h3>تغيير الوقت — ${unit.name}</h3>
-        <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
-      </div>
-      <label style="display:block;font-weight:700;margin-bottom:6px;">نوع الوقت</label>
-      <select id="changeTimeType" class="select" style="margin-bottom:10px;">
-        <option value="open" ${s.timeType === "open" ? "selected" : ""}>⏱️ وقت مفتوح</option>
-        <option value="fixed" ${s.timeType === "fixed" ? "selected" : ""}>⏳ وقت محدد (بالدقائق)</option>
-      </select>
-      <div id="fixedMinutesBox" class="${s.timeType === "fixed" ? "" : "hidden"}" style="margin-bottom:12px;">
-        <div class="duration-presets-grid">
-          ${presets.map(p => `<button type="button" class="dur-preset-btn" data-set-mins="${p.mins}">${p.label}</button>`).join("")}
+    <div style="padding:4px 2px;">
+      <div style="margin-bottom:14px;text-align:right;">
+        <div style="font-size:1.15rem;font-weight:900;color:#f8fafc;display:flex;align-items:center;gap:6px;">
+          <span>⏳</span><span>تغيير الوقت</span>
         </div>
-        <label style="display:block;font-weight:700;margin-bottom:6px;">المدة المحددة (دقيقة)</label>
-        <input id="changeFixedMinutes" type="number" min="1" step="1" class="input" value="${initialFixed}" />
+        <div style="font-size:0.85rem;color:var(--text-muted);margin-top:2px;">${unit.name}</div>
       </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn" onclick="window.closeSubModal()">إلغاء</button>
-        <button type="button" class="btn btn-primary" id="saveTimeChangeBtn">حفظ الوقت</button>
+
+      <input type="hidden" id="changeTimeType" value="${s.timeType === "fixed" ? "fixed" : "open"}" />
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+        <button type="button" id="timeTypeOpenPill" onclick="var i=document.getElementById('changeTimeType');i.value='open';i.dispatchEvent(new Event('change'));this.style.border='1.5px solid var(--primary)';this.style.background='var(--bg-card)';this.style.color='#f8fafc';var f=document.getElementById('timeTypeFixedPill');f.style.border='1px solid rgba(255,255,255,0.08)';f.style.background='transparent';f.style.color='var(--text-muted)';" style="padding:12px 10px;border-radius:14px;font-family:inherit;font-size:0.92rem;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.2s;${s.timeType !== "fixed" ? "border:1.5px solid var(--primary);background:var(--bg-card);color:#f8fafc;" : "border:1px solid rgba(255,255,255,0.08);background:transparent;color:var(--text-muted);"}">⏱️ وقت مفتوح</button>
+        <button type="button" id="timeTypeFixedPill" onclick="var i=document.getElementById('changeTimeType');i.value='fixed';i.dispatchEvent(new Event('change'));this.style.border='1.5px solid var(--primary)';this.style.background='var(--bg-card)';this.style.color='#f8fafc';var o=document.getElementById('timeTypeOpenPill');o.style.border='1px solid rgba(255,255,255,0.08)';o.style.background='transparent';o.style.color='var(--text-muted)';" style="padding:12px 10px;border-radius:14px;font-family:inherit;font-size:0.92rem;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.2s;${s.timeType === "fixed" ? "border:1.5px solid var(--primary);background:var(--bg-card);color:#f8fafc;" : "border:1px solid rgba(255,255,255,0.08);background:transparent;color:var(--text-muted);"}">⏳ وقت محدد</button>
       </div>
-    `);
+
+      <div id="fixedMinutesBox" class="${s.timeType === "fixed" ? "" : "hidden"}" style="margin-bottom:14px;">
+        <div class="duration-presets-grid" style="margin-bottom:10px;">
+          ${presets.map(p => `<button type="button" class="btn" data-set-mins="${p.mins}" style="padding:8px 6px;font-size:0.85rem;border-radius:10px;">${p.label}</button>`).join("")}
+        </div>
+        <label style="display:block;font-weight:700;font-size:0.82rem;color:var(--text-muted);margin-bottom:6px;">أو اكتب المدة بالدقائق:</label>
+        <input id="changeFixedMinutes" type="number" min="1" value="${initialFixed > 0 ? initialFixed : 60}" style="width:100%;padding:10px 12px;border-radius:12px;background:var(--bg-input);border:1px solid var(--border-subtle);color:#f8fafc;font-weight:800;font-size:0.95rem;text-align:center;" />
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <button type="button" class="btn btn-primary" id="saveTimeChangesBtn" style="padding:13px 10px;border-radius:14px;font-size:0.98rem;font-weight:900;">تأكيد</button>
+        <button type="button" class="btn" onclick="window.closeSubModal()" style="padding:13px 10px;border-radius:14px;font-size:0.95rem;font-weight:800;background:rgba(255,255,255,0.05);">إلغاء</button>
+      </div>
+    </div>
+  `);
+
 
     const sel = document.getElementById("changeTimeType");
     const fixedInp = document.getElementById("changeFixedMinutes");
@@ -2099,58 +2107,76 @@
         activeBuffetPickQty = Math.min(maxQty, Math.max(1, Number(activeBuffetPickQty) || 1));
         const lineTotal = roundMoney(roundMoney(prod.price) * activeBuffetPickQty);
 
-        grid.style.display = "block";
-        grid.innerHTML = `
-          <div class="buffet-box" style="padding:18px;text-align:center;margin:8px 0;">
-            <div style="font-size:1.15rem;font-weight:800;margin-bottom:4px;">${prod.name}</div>
-            <div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:14px;">${formatMoney(prod.price)} ج.م × الكمية</div>
+            grid.style.display = "flex";
+    grid.style.justifyContent = "center";
+    grid.innerHTML = `
+      <div class="buffet-box" style="width:100%;max-width:265px;margin:6px auto;padding:14px 12px;text-align:center;border-radius:16px;">
+        <div style="font-size:1.05rem;font-weight:800;margin-bottom:3px;color:#fbbf24;">${prod.name}</div>
+        <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:10px;">${formatMoney(unitPrice)} ج.م × الكمية</div>
 
-            <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:14px;">
-              <button type="button" class="btn" id="pickQtyPlusBtn" style="width:44px;height:44px;font-size:1.25rem;font-weight:800;">+</button>
-              <div style="min-width:96px;padding:10px 16px;border-radius:12px;background:var(--bg-input);border:1px solid var(--border-strong);font-size:1.1rem;font-weight:800;">
-                ${activeBuffetPickQty}
-              </div>
-              <button type="button" class="btn" id="pickQtyMinusBtn" style="width:44px;height:44px;font-size:1.25rem;font-weight:800;">-</button>
-            </div>
-
-            <div style="font-size:0.96rem;font-weight:800;color:#60a5fa;margin-bottom:16px;">
-              الإجمالي: ${formatMoney(lineTotal)} ج.م
-            </div>
-
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-              <button type="button" class="btn btn-primary" id="confirmPickBuffetQtyBtn">✅ إضافة ${activeBuffetPickQty}</button>
-              <button type="button" class="btn" id="cancelPickBuffetQtyBtn">إلغاء</button>
-            </div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:10px;">
+          <button type="button" class="btn" id="pickQtyPlusBtn" style="width:38px;height:38px;font-size:1.15rem;font-weight:800;border-radius:10px;">+</button>
+          <div style="min-width:74px;padding:7px 12px;border-radius:10px;background:var(--bg-input);border:1px solid var(--border-subtle);font-size:1.15rem;font-weight:900;">
+            ${activeBuffetPickQty}
           </div>
-        `;
+          <button type="button" class="btn" id="pickQtyMinusBtn" style="width:38px;height:38px;font-size:1.15rem;font-weight:800;border-radius:10px;">-</button>
+        </div>
 
-        document.getElementById("pickQtyPlusBtn").onclick = () => {
-          if (activeBuffetPickQty < maxQty) {
-            activeBuffetPickQty += 1;
-            renderBuffetCatalogGrid(unitId);
-          } else {
-            showToast(`الحد الأقصى المتاح في المخزون هو ${maxQty}`);
-          }
-        };
+        <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:12px;">
+          <span style="font-size:0.85rem;font-weight:800;color:var(--text-muted);">الإجمالي:</span>
+          <input type="number" id="pickCustomTotalInput" value="${lineTotal}" min="0" step="0.5" style="width:84px;padding:5px 8px;border-radius:8px;background:var(--bg-input);border:1px solid var(--primary);color:#60a5fa;font-weight:900;font-size:0.95rem;text-align:center;" />
+          <span style="font-size:0.85rem;font-weight:800;color:#60a5fa;">ج.م</span>
+        </div>
 
-        document.getElementById("pickQtyMinusBtn").onclick = () => {
-          if (activeBuffetPickQty > 1) {
-            activeBuffetPickQty -= 1;
-            renderBuffetCatalogGrid(unitId);
-          }
-        };
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button type="button" class="btn btn-primary" id="confirmPickBuffetQtyBtn" style="padding:9px 8px;font-size:0.88rem;">✅ إضافة ${activeBuffetPickQty}</button>
+          <button type="button" class="btn" id="cancelPickBuffetQtyBtn" style="padding:9px 8px;font-size:0.88rem;">إلغاء</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById("pickQtyPlusBtn").onclick = () => {
+      if (activeBuffetPickQty < maxQty) {
+        activeBuffetPickQty += 1;
+        renderBuffetCatalogGrid(unitId);
+      } else {
+        showToast(`الحد الأقصى المتاح في المخزون هو (${maxQty})`);
+      }
+    };
+
+    document.getElementById("pickQtyMinusBtn").onclick = () => {
+      if (activeBuffetPickQty > 1) {
+        activeBuffetPickQty -= 1;
+        renderBuffetCatalogGrid(unitId);
+      }
+    };
 
         document.getElementById("confirmPickBuffetQtyBtn").onclick = () => {
-          const ok = addBuffetItemToSession(unitId, prod.id, activeBuffetPickQty);
-          if (ok) {
-            activeBuffetPickProdId = null;
-            activeBuffetPickQty = 1;
-            const addModal = document.getElementById("addBuffetModal");
-            if (addModal && !addModal.classList.contains("hidden")) {
-              renderBuffetCatalogGrid(unitId);
-            }
+      const customInp = document.getElementById("pickCustomTotalInput");
+      const customTotal = customInp ? Number(customInp.value) : lineTotal;
+      const ok = addBuffetItemToSession(unitId, prod.id, activeBuffetPickQty);
+      if (ok) {
+        if (!Number.isNaN(customTotal) && customTotal >= 0 && customTotal !== lineTotal) {
+          const u = state.units.find((x) => x.id === unitId);
+          const sItem = u && u.session && (u.session.buffetItems || []).find((b) => b.id === prod.id);
+          if (sItem) {
+            const oldTotal = roundMoney(Number(sItem.price) * Number(sItem.qty));
+            const diff = roundMoney(customTotal - lineTotal);
+            sItem.price = roundMoney((oldTotal + diff) / Number(sItem.qty));
+            saveState();
           }
-        };
+        }
+        activeBuffetPickProdId = null;
+        activeBuffetPickQty = 1;
+        const addModal = document.getElementById("addBuffetModal");
+        if (addModal && !addModal.classList.contains("hidden")) {
+          renderBuffetCatalogGrid(unitId);
+        }
+        openSessionModal(unitId);
+      }
+    };
+
+
 
         document.getElementById("cancelPickBuffetQtyBtn").onclick = () => {
           activeBuffetPickProdId = null;
