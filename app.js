@@ -5049,10 +5049,16 @@
       if (!grid) return;
 
       const allUnits = Array.isArray(state.units) ? state.units : [];
-      const devices = allUnits.filter((u) => u.category === "أجهزة");
-      const rooms = allUnits.filter((u) => u.category === "غرف");
-      const tables = allUnits.filter((u) => u.category === "ترابيزات");
-      const cafe = allUnits.filter((u) => u.category === "كافيه");
+            const isRoom = (c) => /غرف/i.test(c || "");
+      const isTable = (c) => /ترابيز|بينج|بنج|بلياردو/i.test(c || "");
+      const isCafe = (c) => /كافيه|طاول/i.test(c || "");
+      const isDevice = (c) => !isRoom(c) && !isTable(c) && !isCafe(c);
+
+      const devices = allUnits.filter((u) => isDevice(u.category));
+      const rooms = allUnits.filter((u) => isRoom(u.category));
+      const tables = allUnits.filter((u) => isTable(u.category));
+      const cafe = allUnits.filter((u) => isCafe(u.category));
+
 
       const sections = [
         { title: "🎮 الأجهزة", list: devices },
