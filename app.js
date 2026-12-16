@@ -5038,57 +5038,56 @@
     };
   }
 
-  // 4. تقسيم الرئيسية بفواصل وعناوين صغيرة عند اختيار "الكل" (الأجهزة -> الغرف -> الترابيزات -> الكافيه)
+    // 4. تقسيم الرئيسية بفواصل وعناوين صغيرة عند اختيار "الكل" (الأجهزة -> الغرف -> الترابيزات -> الكافيه)
   if (typeof renderHomeView === "function") {
     const _prevRenderHomeView = renderHomeView;
     renderHomeView = function (container) {
       _prevRenderHomeView(container);
-      if (ui.homeFilter !== "الكل" || !container) return;
+      try {
+        if (state && state.appearance) {
+          localStorage.setItem("CNOPEL_ACTIVE_THEME_NOW", JSON.stringify(state.appearance));
+        }
+      } catch {}
 
+      if (ui.homeFilter !== "الكل" || !container) return;
       const grid = container.querySelector(".units-grid");
       if (!grid) return;
 
-      const allUnits = Array.isArray(state.units) ? state.units : [];
-            const isRoom = (c) => /غرف/i.test(c || "");
-      const isTable = (c) => /ترابيز|بينج|بنج|بلياردو/i.test(c || "");
-      const isCafe = (c) => /كافيه|طاول/i.test(c || "");
-      const isDevice = (c) => !isRoom(c) && !isTable(c) && !isCafe(c);
+      const cards = Array.from(grid.querySelectorAll(".unit-card"));
+      if (cards.length === 0) return;
 
-      const devices = allUnits.filter((u) => isDevice(u.category));
-      const rooms = allUnits.filter((u) => isRoom(u.category));
-      const tables = allUnits.filter((u) => isTable(u.category));
-      const cafe = allUnits.filter((u) => isCafe(u.category));
+      const isRoom = (t) => /غرف/i.test(t);
+      const isTable = (t) => /ترابيز|بينج|بنج|بلياردو/i.test(t);
+      const isCafe = (t) => /كافيه|طاول/i.test(t);
 
+      const groups = [
+        { title: "🎮 الأجهزة", items: [] },
+        { title: "🛋️ الغرف", items: [] },
+        { title: "🏓 الترابيزات", items: [] },
+        { title: "☕ كافيه", items: [] }
+      ];
 
-      const sections = [
-        { title: "🎮 الأجهزة", list: devices },
-        { title: "🛋️ الغرف", list: rooms },
-        { title: "🏓 الترابيزات", list: tables },
-        { title: "☕ كافيه", list: cafe }
-      ].filter((s) => s.list.length > 0);
-
-      if (sections.length <= 1) return;
-
-      const cardsById = new Map();
-            grid.querySelectorAll("[data-open-unit]").forEach((card) => {
-        cardsById.set(card.getAttribute("data-open-unit"), card);
-
+      cards.forEach((card) => {
+        const badgeText = (card.querySelector(".unit-type-badge, .unit-badge, .pill")?.textContent || card.textContent || "");
+        if (isRoom(badgeText)) groups[1].items.push(card);
+        else if (isTable(badgeText)) groups[2].items.push(card);
+        else if (isCafe(badgeText)) groups[3].items.push(card);
+        else groups[0].items.push(card);
       });
-      if (cardsById.size === 0) return;
+
+      const activeGroups = groups.filter((g) => g.items.length > 0);
+      if (activeGroups.length <= 1) return;
 
       const wrapper = document.createElement("div");
-      sections.forEach((sec) => {
+      activeGroups.forEach((g) => {
         const divider = document.createElement("div");
         divider.className = "home-group-divider";
-        divider.innerHTML = `<span>${sec.title}</span><span class="home-group-count">${sec.list.length}</span>`;
+        divider.innerHTML = `<span>${g.title}</span><span class="home-group-count">${g.items.length}</span>`;
         wrapper.appendChild(divider);
 
         const subGrid = document.createElement("div");
         subGrid.className = "units-grid";
-        sec.list.forEach((u) => {
-          const card = cardsById.get(u.id);
-          if (card) subGrid.appendChild(card);
-        });
+        g.items.forEach((c) => subGrid.appendChild(c));
         wrapper.appendChild(subGrid);
       });
 
@@ -5097,6 +5096,5 @@
   }
 })();
 
-
-  renderAll();
+renderAll();
 })();
