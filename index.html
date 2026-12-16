@@ -42,7 +42,8 @@
                         r.style.setProperty("--primary-glow", p + "55");
           var st = document.createElement("style");
           st.id = "fast-theme-override";
-          st.textContent = ":root,html,body{--primary:" + p + ";--primary-hover:" + (ph || p) + ";--bg-main:" + (bm || "#090710") + ";--bg-surface:" + (bs || "#120f1e") + ";--bg-card:" + (bc || "#181428") + ";--bg-input:" + (bi || "#0e0b18") + ";}";
+          st.textContent = ":root,html,body{--primary:" + p + " !important;--primary-hover:" + (ph || p) + " !important;--bg-main:" + (bm || "#090710") + " !important;--bg-surface:" + (bs || "#120f1e") + " !important;--bg-card:" + (bc || "#181428") + " !important;--bg-input:" + (bi || "#0e0b18") + " !important;background-color:" + (bm || "#090710") + " !important;}";
+
           document.head.appendChild(st);
 
           }
