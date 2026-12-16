@@ -1004,79 +1004,6 @@ input:checked + .slider:before {
   font-size: 0.76rem;
 }
 
-.catalog-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
-  margin-top: 10px;
-}
-
-.catalog-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 11px;
-  text-align: center;
-  cursor: pointer;
-}
-
-.catalog-card.sold-out {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.table-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-th, td { padding: 8px 9px; border-bottom: 1px solid var(--border-subtle); text-align: right; }
-
-.alert-banner {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 12px;
-  border-radius: var(--radius-md);
-  background: var(--warn-soft);
-  border: 1px solid rgba(245, 158, 11, 0.45);
-  color: #fef3c7;
-  font-size: 0.84rem;
-  font-weight: 700;
-  margin-bottom: 8px;
-}
-
-.toast-container {
-  position: fixed;
-  bottom: 72px;
-  left: 14px;
-  z-index: 130;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.toast {
-  background: #1e1638;
-  border: 1px solid var(--border-strong);
-  color: #fff;
-  padding: 9px 13px;
-  border-radius: var(--radius-sm);
-  font-size: 0.84rem;
-  font-weight: 700;
-}
-.shifts-history-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin: 18px 2px 14px;
-}
-
-.shifts-history-title {
-  font-size: 0.96rem;
-  font-weight: 800;
-  color: var(--text-main);
-}
-
 .shift-date-pill {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -1103,70 +1030,18 @@ th, td { padding: 8px 9px; border-bottom: 1px solid var(--border-subtle); text-a
   font-size: 0.88rem;
   padding: 28px 10px;
 }
-/* قوائم منسدلة داكنة متناسقة مع ألوان البرنامج */
-.cn-select-wrap {
-  position: relative;
-  width: 100%;
-  user-select: none;
+
+/* جعل القوائم ونتيجة التاريخ داكنة ومتناسقة مع ألوان البرنامج */
+:root,
+html,
+body,
+select,
+select option,
+input[type="date"] {
+  color-scheme: dark !important;
 }
-.cn-select-trigger {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 11px 14px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: var(--bg-input, #0e0b18);
-  color: #f8fafc;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  text-align: right;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-.cn-select-wrap.open .cn-select-trigger {
-  border-color: var(--primary, #7c3aed);
-  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.22);
-}
-.cn-select-arrow {
-  color: var(--primary, #7c3aed);
-  font-size: 13px;
-}
-.cn-select-menu {
-  display: none;
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
-  max-height: 230px;
-  overflow-y: auto;
-  background: var(--bg-card, #181428);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 14px;
-  padding: 6px;
-  z-index: 9999;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
-}
-.cn-select-wrap.open .cn-select-menu {
-  display: block;
-}
-.cn-select-item {
-  padding: 10px 12px;
-  border-radius: 10px;
-  color: #e2e8f0;
-  font-size: 13.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-.cn-select-item:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-.cn-select-item.selected {
-  background: var(--primary, #7c3aed);
-  color: #ffffff;
-  font-weight: 800;
+select,
+select option {
+  background-color: var(--bg-card, #181428) !important;
+  color: #f8fafc !important;
 }
