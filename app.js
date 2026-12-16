@@ -4962,6 +4962,133 @@
     _origRenderAllWithLang();
     applyLanguageSystem();
   };
+// ===== تحديثات: فصل الفروع محلياً + حفظ الثيم السريع + فواصل الرئيسية =====
+(() => {
+  const BASE_KEY = "CNOPEL_SYSTEM_STATE_V8";
+  const getBrKey = (brId) => `${BASE_KEY}_${brId || (authSession && authSession.activeBranchId) || "br-1"}`;
+
+  function syncFastThemeCache() {
+    try {
+      const br = (authSession && authSession.activeBranchId) || "br-1";
+      if (state && state.appearance) {
+        localStorage.setItem(`CNOPEL_FAST_THEME_${br}`, JSON.stringify(state.appearance));
+      }
+    } catch {}
+  }
+
+  // 1. ترقية بيانات الفرع الحالي لمفتاح مستقل لمنع أي تداخل بين الفروع
+  try {
+    const activeBr = (authSession && authSession.activeBranchId) || "br-1";
+    const brSpecificRaw = localStorage.getItem(getBrKey(activeBr));
+    if (brSpecificRaw) {
+      const parsedBr = JSON.parse(brSpecificRaw);
+      if (parsedBr && typeof parsedBr === "object") {
+        state = Object.assign(defaultState(), parsedBr);
+      }
+    } else {
+      localStorage.setItem(getBrKey(activeBr), JSON.stringify(state));
+    }
+    syncFastThemeCache();
+  } catch {}
+
+  // 2. حفظ كل فرع في ذاكرته المستقلة + تحديث الثيم الفوري لمنع وميض الريفريش
+  const _prevSaveState = saveState;
+  saveState = function (skipCloud = false) {
+    try {
+      const activeBr = (authSession && authSession.activeBranchId) || "br-1";
+      localStorage.setItem(getBrKey(activeBr), JSON.stringify(state));
+      syncFastThemeCache();
+      if (!skipCloud && typeof scheduleCloudSync === "function") {
+        scheduleCloudSync();
+      }
+    } catch (e) {
+      _prevSaveState(skipCloud);
+    }
+  };
+
+  // 3. عند تبديل الفرع: تحميل بيانات الفرع الجديد من ذاكرته المستقلة أو تهيئته نظيفاً بدون بقايا الفرع السابق
+  if (typeof switchBranch === "function") {
+    const _prevSwitchBranch = switchBranch;
+    switchBranch = function (targetBranchId) {
+      try {
+        const curBr = (authSession && authSession.activeBranchId) || "br-1";
+        localStorage.setItem(getBrKey(curBr), JSON.stringify(state));
+      } catch {}
+
+      const prevBranches = Array.isArray(state.branches) ? JSON.parse(JSON.stringify(state.branches)) : [];
+      const prevProfile = state.profile ? JSON.parse(JSON.stringify(state.profile)) : {};
+      const prevEdition = state.editionMode;
+
+      try {
+        const nextRaw = localStorage.getItem(getBrKey(targetBranchId));
+        if (nextRaw) {
+          state = Object.assign(defaultState(), JSON.parse(nextRaw));
+        } else {
+          const fresh = defaultState();
+          fresh.branches = prevBranches;
+          fresh.profile = prevProfile;
+          fresh.editionMode = prevEdition;
+          state = fresh;
+        }
+      } catch {}
+
+      _prevSwitchBranch(targetBranchId);
+      syncFastThemeCache();
+      if (typeof applyAppearance === "function") applyAppearance();
+    };
+  }
+
+  // 4. تقسيم الرئيسية بفواصل وعناوين صغيرة عند اختيار "الكل" (الأجهزة -> الغرف -> الترابيزات -> الكافيه)
+  if (typeof renderHomeView === "function") {
+    const _prevRenderHomeView = renderHomeView;
+    renderHomeView = function (container) {
+      _prevRenderHomeView(container);
+      if (ui.homeFilter !== "الكل" || !container) return;
+
+      const grid = container.querySelector(".units-grid");
+      if (!grid) return;
+
+      const allUnits = Array.isArray(state.units) ? state.units : [];
+      const devices = allUnits.filter((u) => u.category === "أجهزة");
+      const rooms = allUnits.filter((u) => u.category === "غرف");
+      const tables = allUnits.filter((u) => u.category === "ترابيزات");
+      const cafe = allUnits.filter((u) => u.category === "كافيه");
+
+      const sections = [
+        { title: "🎮 الأجهزة", list: devices },
+        { title: "🛋️ الغرف", list: rooms },
+        { title: "🏓 الترابيزات", list: tables },
+        { title: "☕ كافيه", list: cafe }
+      ].filter((s) => s.list.length > 0);
+
+      if (sections.length <= 1) return;
+
+      const cardsById = new Map();
+      grid.querySelectorAll("[data-unit-id]").forEach((card) => {
+        cardsById.set(card.getAttribute("data-unit-id"), card);
+      });
+      if (cardsById.size === 0) return;
+
+      const wrapper = document.createElement("div");
+      sections.forEach((sec) => {
+        const divider = document.createElement("div");
+        divider.className = "home-group-divider";
+        divider.innerHTML = `<span>${sec.title}</span><span class="home-group-count">${sec.list.length}</span>`;
+        wrapper.appendChild(divider);
+
+        const subGrid = document.createElement("div");
+        subGrid.className = "units-grid";
+        sec.list.forEach((u) => {
+          const card = cardsById.get(u.id);
+          if (card) subGrid.appendChild(card);
+        });
+        wrapper.appendChild(subGrid);
+      });
+
+      grid.replaceWith(wrapper);
+    };
+  }
+})();
 
 
   renderAll();
