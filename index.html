@@ -2,70 +2,76 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>C.Nopel — نظام إدارة صالات البلايستيشن والكافيه</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
-      <script>
-  try {
-    var t = JSON.parse(localStorage.getItem("FAST_THEME") || "null");
-    if (t) {
-      var r = document.documentElement.style;
-      if (t.p) r.setProperty("--primary", t.p);
-      if (t.ph) r.setProperty("--primary-hover", t.ph);
-      if (t.bm) {
-        r.setProperty("--bg-main", t.bm);
-        r.backgroundColor = t.bm;
-      }
-      if (t.bs) r.setProperty("--bg-surface", t.bs);
-      if (t.bc) r.setProperty("--bg-card", t.bc);
-      if (t.bi) r.setProperty("--bg-input", t.bi);
-      var st = Math.min(100, Math.max(10, Number(t.st == null ? 50 : t.st)));
-      r.setProperty("--wp-opacity", ((st / 100) * 0.9).toFixed(2));
-      r.setProperty("--ui-alpha", Math.max(0.32, 0.96 - (st / 100) * 0.58).toFixed(2));
-      if (t.showWp && t.wp) {
-        r.setProperty("--custom-wallpaper", 'url("' + t.wp + '")');
-      }
-    }
-  } catch (e) {}
-</script>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#090710" id="metaThemeColor" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="stylesheet" href="styles.css?v=20261220" />
 
+  <script>
+    (function () {
+      try {
+        var r = document.documentElement;
+        r.classList.add("no-theme-anim");
+        var params = new URLSearchParams(window.location.search);
+        var shop = (params.get("shop") || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+        var prefix = shop ? ("CNOPEL_SHOP_" + shop + "_") : "";
 
+        var authRaw = localStorage.getItem(prefix + "CNOPEL_LOCAL_AUTH_V8");
+        var activeBr = (authRaw && JSON.parse(authRaw).activeBranchId) || "br-1";
 
+        var fastRaw = localStorage.getItem(prefix + "CNOPEL_FAST_THEME_" + activeBr) || localStorage.getItem("FAST_THEME");
+        var stateRaw = localStorage.getItem(prefix + "CNOPEL_SYSTEM_STATE_V8_" + activeBr) || localStorage.getItem(prefix + "CNOPEL_SYSTEM_STATE_V8");
+        var cfg = (fastRaw && JSON.parse(fastRaw)) || (stateRaw && JSON.parse(stateRaw).appearance);
 
+        if (cfg) {
+          var p = cfg.primaryColor || cfg.p;
+          var ph = cfg.primaryHoverColor || cfg.ph;
+          var bm = cfg.bgMain || cfg.bm;
+          var bs = cfg.bgSurface || cfg.bs;
+          var bc = cfg.bgCard || cfg.bc;
+          var bi = cfg.bgInput || cfg.bi;
 
-<link rel="stylesheet" href="styles.css?v=20261216" />
+          if (p) {
+            r.style.setProperty("--primary", p);
+            r.style.setProperty("--accent", p);
+          }
+          if (ph) r.style.setProperty("--primary-hover", ph);
+          if (bm) {
+            r.style.setProperty("--bg-main", bm);
+            r.style.setProperty("--bg", bm);
+            r.style.backgroundColor = bm;
+            var meta = document.getElementById("metaThemeColor");
+            if (meta) meta.setAttribute("content", bm);
+          }
+          if (bs) r.style.setProperty("--bg-surface", bs);
+          if (bc) r.style.setProperty("--bg-card", bc);
+          if (bi) r.style.setProperty("--bg-input", bi);
 
-  
+          var stVal = cfg.wallpaperStrength != null ? cfg.wallpaperStrength : cfg.st;
+          if (stVal != null) {
+            var st = Math.min(100, Math.max(10, Number(stVal)));
+            r.style.setProperty("--wp-opacity", ((st / 100) * 0.9).toFixed(2));
+            r.style.setProperty("--ui-alpha", Math.max(0.32, 0.96 - (st / 100) * 0.58).toFixed(2));
+          }
 
-<script>
-  try {
-    var r = document.documentElement;
-    var s = localStorage.getItem("CNOPEL_SYSTEM_STATE_V8");
-    var cfg = s && JSON.parse(s).appearance;
-    if (cfg) {
-      if (cfg.primaryColor) {
-        r.style.setProperty("--primary", cfg.primaryColor);
-        r.style.setProperty("--accent", cfg.primaryColor);
-      }
-      if (cfg.primaryHoverColor) {
-        r.style.setProperty("--primary-hover", cfg.primaryHoverColor);
-      }
-      if (cfg.bgMain) {
-        r.style.setProperty("--bg-main", cfg.bgMain);
-        r.style.setProperty("--bg", cfg.bgMain);
-        r.style.backgroundColor = cfg.bgMain;
-      }
-      if (cfg.bgSurface) r.style.setProperty("--bg-surface", cfg.bgSurface);
-      if (cfg.bgCard) r.style.setProperty("--bg-card", cfg.bgCard);
-      if (cfg.bgInput) r.style.setProperty("--bg-input", cfg.bgInput);
-    }
-  } catch (e) {}
-</script>
-
-
+          var wp = cfg.wallpaperUrl || cfg.wp;
+          var showWp = cfg.wallpaperEnabled != null ? cfg.wallpaperEnabled : cfg.showWp;
+          if (showWp && wp) {
+            r.style.setProperty("--custom-wallpaper-url", 'url("' + wp + '")');
+            r.style.setProperty("--custom-wallpaper", 'url("' + wp + '")');
+          }
+        }
+        window.addEventListener("DOMContentLoaded", function () {
+          setTimeout(function () { r.classList.remove("no-theme-anim"); }, 120);
+        });
+      } catch (e) {}
+    })();
+  </script>
 </head>
+
 
 <body>
   <div id="app" class="app-shell">
