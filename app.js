@@ -2151,7 +2151,12 @@
       }
     };
 
-        document.getElementById("confirmPickBuffetQtyBtn").onclick = () => {
+            const confirmBtn = document.getElementById("confirmPickBuffetQtyBtn");
+    let didConfirmPick = false;
+    const handleConfirmPick = (e) => {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      if (didConfirmPick) return;
+      didConfirmPick = true;
       const customInp = document.getElementById("pickCustomTotalInput");
       const customTotal = customInp ? Number(customInp.value) : lineTotal;
       const ok = addBuffetItemToSession(unitId, prod.id, activeBuffetPickQty);
@@ -2168,13 +2173,15 @@
         }
         activeBuffetPickProdId = null;
         activeBuffetPickQty = 1;
-        const addModal = document.getElementById("addBuffetModal");
-        if (addModal && !addModal.classList.contains("hidden")) {
-          renderBuffetCatalogGrid(unitId);
-        }
-        openSessionModal(unitId);
+        if (typeof window.closeSubModal === "function") window.closeSubModal();
+        if (typeof openSessionModal === "function") openSessionModal(unitId);
+      } else {
+        didConfirmPick = false;
       }
     };
+    confirmBtn.onpointerdown = handleConfirmPick;
+    confirmBtn.onclick = handleConfirmPick;
+
 
 
 
