@@ -1,26 +1,41 @@
 (() => {
-	    (function applyInstantThemeBoot() {
+	      (function applyInstantThemeBoot() {
     try {
-      const urlShop = new URLSearchParams(window.location.search).get("shop");
-      const cleanShop = (urlShop || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
-            const prefix = "";
+      const authRaw = window.localStorage.getItem("CNOPEL_LOCAL_AUTH_V8");
+      const activeBr = (authRaw && JSON.parse(authRaw).activeBranchId) || "br-1";
+      const fastRaw =
+        window.localStorage.getItem("CNOPEL_FAST_THEME_" + activeBr) ||
+        window.localStorage.getItem("CNOPEL_ACTIVE_THEME_NOW") ||
+        window.localStorage.getItem("FAST_THEME");
+      const stateRaw =
+        window.localStorage.getItem("CNOPEL_SYSTEM_STATE_V8_" + activeBr) ||
+        window.localStorage.getItem("CNOPEL_SYSTEM_STATE_V8");
 
-      const raw = window.localStorage.getItem(prefix + "CNOPEL_SYSTEM_STATE_V8");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        const appCfg = parsed && parsed.appearance;
-        if (appCfg) {
-          const r = document.documentElement;
-          if (appCfg.primaryColor) r.style.setProperty("--primary", appCfg.primaryColor);
-          if (appCfg.primaryHoverColor) r.style.setProperty("--primary-hover", appCfg.primaryHoverColor);
-          if (appCfg.bgMain) r.style.setProperty("--bg-main", appCfg.bgMain);
-          if (appCfg.bgSurface) r.style.setProperty("--bg-surface", appCfg.bgSurface);
-          if (appCfg.bgCard) r.style.setProperty("--bg-card", appCfg.bgCard);
-          if (appCfg.bgInput) r.style.setProperty("--bg-input", appCfg.bgInput);
+      const appCfg =
+        (fastRaw && JSON.parse(fastRaw)) ||
+        (stateRaw && JSON.parse(stateRaw).appearance);
+
+      if (appCfg) {
+        const r = document.documentElement;
+        const p = appCfg.primaryColor || appCfg.p;
+        const ph = appCfg.primaryHoverColor || appCfg.ph || p;
+        const bm = appCfg.bgMain || appCfg.bm;
+        const bs = appCfg.bgSurface || appCfg.bs;
+        const bc = appCfg.bgCard || appCfg.bc;
+        const bi = appCfg.bgInput || appCfg.bi;
+        if (p) r.style.setProperty("--primary", p);
+        if (ph) r.style.setProperty("--primary-hover", ph);
+        if (bm) {
+          r.style.setProperty("--bg-main", bm);
+          r.style.backgroundColor = bm;
         }
+        if (bs) r.style.setProperty("--bg-surface", bs);
+        if (bc) r.style.setProperty("--bg-card", bc);
+        if (bi) r.style.setProperty("--bg-input", bi);
       }
     } catch (_) {}
   })();
+
 
   const DB_ROOT = ["https://", "cnopel-default-rtdb", ".firebaseio.com"].join("");
   const STORAGE_KEY = "CNOPEL_SYSTEM_STATE_V8";
@@ -784,14 +799,89 @@
   }
 
   function showToast(msg) {
-    const container = document.getElementById("toastContainer");
-    if (!container) return;
-    const el = document.createElement("div");
-    el.className = "toast";
-    el.textContent = msg;
-    container.appendChild(el);
-    setTimeout(() => el.remove(), 2800);
+  const container = document.getElementById("toastContainer");
+  if (!container) return;
+  container.innerHTML = "";
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 1400);
+}
+
+(function initCustomDarkSelects() {
+  function closeAllSelects(except) {
+    document.querySelectorAll(".cn-select-wrap.open").forEach((w) => {
+      if (w !== except) w.classList.remove("open");
+    });
   }
+
+  function enhanceSelect(sel) {
+    if (!sel || sel.dataset.cnEnhanced === "1" || sel.multiple) return;
+    sel.dataset.cnEnhanced = "1";
+    sel.style.display = "none";
+
+    const wrap = document.createElement("div");
+    wrap.className = "cn-select-wrap";
+    if (sel.className) wrap.dataset.origClass = sel.className;
+
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "cn-select-trigger";
+
+    const menu = document.createElement("div");
+    menu.className = "cn-select-menu";
+
+    function syncMenu() {
+      const opts = Array.from(sel.options || []);
+      const cur = opts[sel.selectedIndex] || opts[0];
+      trigger.innerHTML = `<span>${cur ? cur.text : ""}</span><span class="cn-select-arrow">▾</span>`;
+      menu.innerHTML = "";
+      opts.forEach((opt, idx) => {
+        const item = document.createElement("div");
+        item.className = "cn-select-item" + (idx === sel.selectedIndex ? " selected" : "");
+        item.textContent = opt.text;
+        item.addEventListener("click", (e) => {
+          e.stopPropagation();
+          sel.selectedIndex = idx;
+          sel.value = opt.value;
+          sel.dispatchEvent(new Event("change", { bubbles: true }));
+          syncMenu();
+          wrap.classList.remove("open");
+        });
+        menu.appendChild(item);
+      });
+    }
+
+    trigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = !wrap.classList.contains("open");
+      closeAllSelects(wrap);
+      if (willOpen) {
+        syncMenu();
+        wrap.classList.add("open");
+      } else {
+        wrap.classList.remove("open");
+      }
+    });
+
+    sel.addEventListener("change", syncMenu);
+    sel.parentNode.insertBefore(wrap, sel.nextSibling);
+    wrap.appendChild(trigger);
+    wrap.appendChild(menu);
+    syncMenu();
+  }
+
+  document.addEventListener("click", () => closeAllSelects(null));
+  const obs = new MutationObserver(() => {
+    document.querySelectorAll("select").forEach(enhanceSelect);
+  });
+  window.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll("select").forEach(enhanceSelect);
+    obs.observe(document.body, { childList: true, subtree: true });
+  });
+})();
+
 
   function formatClock(sec) {
     const s = Math.max(0, Math.floor(sec));
