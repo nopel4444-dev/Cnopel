@@ -705,9 +705,12 @@
     return unlocked.length > 0 ? unlocked.slice(0, 4) : [state.branches[0]];
   }
 
-  function applyThemeAndWallpaper() {
-  	    try {
-      localStorage.setItem("FAST_THEME", JSON.stringify({
+    function applyThemeAndWallpaper() {
+    const oldFastStyle = document.getElementById("fast-theme-override");
+    if (oldFastStyle) oldFastStyle.remove();
+
+    try {
+      const themeSnapshot = JSON.stringify({
         p: state.appearance.primaryColor || "",
         ph: state.appearance.primaryHoverColor || "",
         bm: state.appearance.bgMain || "",
@@ -715,10 +718,13 @@
         bc: state.appearance.bgCard || "",
         bi: state.appearance.bgInput || "",
         st: state.appearance.wallpaperStrength == null ? 50 : state.appearance.wallpaperStrength,
-        wp: state.appearance.wallpaperDataUrl || state.appearance.customWallpaper || "",
-        showWp: Boolean(state.editionMode === "owner_system" && state.appearance.ownerWallpaperEnabled)
-      }));
+        wp: state.appearance.ownerOnlyWallpaperDataUrl || "",
+        showWp: Boolean(state.editionMode === "owner_system" && state.appearance.ownerOnlyWallpaperEnabled)
+      });
+      localStorage.setItem("FAST_THEME", themeSnapshot);
+      localStorage.setItem("CNOPEL_ACTIVE_THEME_NOW", themeSnapshot);
     } catch (_) {}
+
 
     const appCfg = state.appearance;
     const root = document.documentElement;
