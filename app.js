@@ -1333,18 +1333,43 @@
       <p style="margin-bottom:10px;font-size:0.88rem;">
         نقل الجلسة من <strong>${sourceUnit.name}</strong> (المدة: ${formatClock(bd.displayElapsedSec)} — الإجمالي: <strong>${formatMoney(bd.total)} ج.م</strong>).
       </p>
-      <label style="display:block;font-weight:700;margin-bottom:6px;">اختر الجهاز / الترابيزة الجديدة:</label>
-      <select id="transferTargetSelect" class="select" style="margin-bottom:14px;">
-        ${freeUnits.map((u) => `<option value="${u.id}">${u.name} (${getUnitDisplayBadge(u)})</option>`).join("")}
-      </select>
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn" onclick="window.closeSubModal()">إلغاء</button>
-        <button type="button" class="btn btn-primary" id="confirmTransferBtn">تأكيد نقل الجلسة</button>
-      </div>
-    `);
+          <input type="hidden" id="transferTargetSelect" value="" />
+    <div style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;margin-bottom:12px;">
+      ${freeUnits.map((u) => {
+        const icon = u.category === "طاولات" ? "🏓" : (u.category === "غرف" ? "🛋️" : (u.category === "كافيه" ? "☕" : "🎮"));
+        const rateTxt = Number(u.hourlyRate || u.singleRate || 0) > 0 ? `سعر ${Number(u.hourlyRate || u.singleRate)} ج.م/س` : getUnitDisplayBadge(u);
+        return `
+          <div data-quick-transfer="${u.id}" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:14px;background:var(--bg-card,#181428);border:1px solid rgba(255,255,255,0.1);cursor:pointer;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="font-size:1.35rem;">${icon}</span>
+              <div>
+                <div style="font-weight:800;color:#f8fafc;font-size:0.95rem;">${u.name}</div>
+                <div style="font-size:0.78rem;color:#94a3b8;">${rateTxt}</div>
+              </div>
+            </div>
+            <span style="color:var(--primary,#7c3aed);font-weight:800;font-size:0.88rem;">نقل ←</span>
+          </div>
+        `;
+      }).join("")}
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button type="button" class="btn" onclick="window.closeSubModal()">إلغاء</button>
+      <button type="button" class="btn btn-primary hidden" id="confirmTransferBtn">تأكيد نقل الجلسة</button>
+    </div>
+  `);
 
-    document.getElementById("confirmTransferBtn").onclick = () => {
-      const targetId = document.getElementById("transferTargetSelect").value;
+  document.querySelectorAll("[data-quick-transfer]").forEach((row) => {
+    row.onclick = () => {
+      const sel = document.getElementById("transferTargetSelect");
+      const btn = document.getElementById("confirmTransferBtn");
+      if (sel) sel.value = row.dataset.quickTransfer;
+      if (btn) btn.click();
+    };
+  });
+
+  document.getElementById("confirmTransferBtn").onclick = () => {
+    const targetId = document.getElementById("transferTargetSelect").value;
+
       const targetUnit = state.units.find((u) => u.id === targetId);
       if (!targetUnit || targetUnit.session) return;
 
