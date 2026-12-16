@@ -2727,6 +2727,49 @@
 
       <div class="units-grid">${cardsHtml}</div>
     `;
+      try {
+    if (state && state.appearance) {
+      localStorage.setItem("CNOPEL_ACTIVE_THEME_NOW", JSON.stringify(state.appearance));
+    }
+    if (state.activeUnitFilter === "الكل") {
+      const grid = container.querySelector(".units-grid");
+      if (grid) {
+        const cards = Array.from(grid.querySelectorAll(".unit-card"));
+        const isRoom = (t) => /غرف/i.test(t);
+        const isTable = (t) => /ترابيز|بينج|بنج|بلياردو/i.test(t);
+        const isCafe = (t) => /كافيه|طاول/i.test(t);
+        const groups = [
+          { title: "🎮 الأجهزة", items: [] },
+          { title: "🛋️ الغرف", items: [] },
+          { title: "🏓 الترابيزات", items: [] },
+          { title: "☕ كافيه", items: [] }
+        ];
+        cards.forEach((c) => {
+          const b = c.querySelector(".unit-cat-pill")?.textContent || "";
+          if (isRoom(b)) groups[1].items.push(c);
+          else if (isTable(b)) groups[2].items.push(c);
+          else if (isCafe(b)) groups[3].items.push(c);
+          else groups[0].items.push(c);
+        });
+        const active = groups.filter((g) => g.items.length > 0);
+        if (active.length > 1) {
+          const wrap = document.createElement("div");
+          active.forEach((g) => {
+            const div = document.createElement("div");
+            div.className = "home-group-divider";
+            div.innerHTML = `<span>${g.title}</span><span class="home-group-count">${g.items.length}</span>`;
+            wrap.appendChild(div);
+            const sub = document.createElement("div");
+            sub.className = "units-grid";
+            g.items.forEach((c) => sub.appendChild(c));
+            wrap.appendChild(sub);
+          });
+          grid.replaceWith(wrap);
+        }
+      }
+    }
+  } catch (e) {}
+
   }
 
   function renderManageUnitsView(container, manageType) {
