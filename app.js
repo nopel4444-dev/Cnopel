@@ -572,7 +572,8 @@
         const keepLoggedIn = state.isLoggedIn;
         const keepRole = state.currentRole;
         const keepEmpId = state.currentEmployeeId;
-        const keepTab = state.activeMainTab;
+                const keepTab = state.activeMainTab;
+
         const keepFilter = state.activeUnitFilter;
         const keepSettingsTab = state.activeSettingsTab;
         const keepModalUnit = state.activeSessionUnitId;
