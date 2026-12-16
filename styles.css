@@ -1004,6 +1004,79 @@ input:checked + .slider:before {
   font-size: 0.76rem;
 }
 
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 10px;
+}
+
+.catalog-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 11px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.catalog-card.sold-out {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+th, td { padding: 8px 9px; border-bottom: 1px solid var(--border-subtle); text-align: right; }
+
+.alert-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  background: var(--warn-soft);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fef3c7;
+  font-size: 0.84rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.toast-container {
+  position: fixed;
+  bottom: 72px;
+  left: 14px;
+  z-index: 130;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.toast {
+  background: #1e1638;
+  border: 1px solid var(--border-strong);
+  color: #fff;
+  padding: 9px 13px;
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+.shifts-history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 2px 14px;
+}
+
+.shifts-history-title {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
 .shift-date-pill {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -1029,45 +1102,4 @@ input:checked + .slider:before {
   color: var(--text-muted);
   font-size: 0.88rem;
   padding: 28px 10px;
-}
-
-/* جعل القوائم ونتيجة التاريخ داكنة ومتناسقة مع ألوان البرنامج */
-:root,
-html,
-body,
-select,
-select option,
-input[type="date"] {
-  color-scheme: dark !important;
-}
-select,
-select option {
-  background-color: var(--bg-card, #181428) !important;
-  color: #f8fafc !important;
-}
-/* شبكة أضف بوفيه: 2 في كل صف بالأيقونة والاسم الذهبي */
-#addBuffetBox .catalog-grid,
-.catalog-grid {
-  display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 10px !important;
-}
-#addBuffetBox .catalog-card,
-.catalog-card {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
-  text-align: center !important;
-  padding: 14px 10px !important;
-  border-radius: 14px !important;
-  background: var(--bg-card, #181428) !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  gap: 6px !important;
-  min-height: 82px !important;
-}
-#addBuffetBox .catalog-card > div:first-child {
-  color: #fbbf24 !important;
-  font-weight: 800 !important;
-  font-size: 0.95rem !important;
 }
