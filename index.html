@@ -39,6 +39,22 @@
 
   
 
+<script>
+  try {
+    var raw = localStorage.getItem("CNOPEL_SYSTEM_STATE_V8");
+    var cfg = raw && JSON.parse(raw).appearance;
+    if (cfg) {
+      var r = document.documentElement;
+      if (cfg.primaryColor) r.style.setProperty("--primary", cfg.primaryColor);
+      if (cfg.primaryHoverColor) r.style.setProperty("--primary-hover", cfg.primaryHoverColor);
+      if (cfg.bgMain) r.style.setProperty("--bg-main", cfg.bgMain);
+      if (cfg.bgSurface) r.style.setProperty("--bg-surface", cfg.bgSurface);
+      if (cfg.bgCard) r.style.setProperty("--bg-card", cfg.bgCard);
+      if (cfg.bgInput) r.style.setProperty("--bg-input", cfg.bgInput);
+    }
+  } catch (e) {}
+</script>
+
 </head>
 
 <body>
