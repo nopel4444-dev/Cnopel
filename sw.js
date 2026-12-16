@@ -1,11 +1,11 @@
-const CACHE_NAME = "cnopel-offline-v2";
+const CACHE_NAME = "cnopel-offline-v3";
 const APP_FILES = [
   "./",
   "./index.html",
   "./styles.css",
-  "./styles.css?v=20261220",
+  "./styles.css?v=20261221",
   "./app.js",
-  "./app.js?v=20261220",
+  "./app.js?v=20261221",
   "./saas.js",
   "./manifest.json"
 ];
