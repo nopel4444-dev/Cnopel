@@ -2729,7 +2729,16 @@
     `;
       try {
     if (state && state.appearance) {
-      localStorage.setItem("CNOPEL_ACTIVE_THEME_NOW", JSON.stringify(state.appearance));
+            const cs = getComputedStyle(document.documentElement);
+      localStorage.setItem("CNOPEL_ACTIVE_THEME_NOW", JSON.stringify({
+        p: cs.getPropertyValue("--primary").trim(),
+        ph: cs.getPropertyValue("--primary-hover").trim(),
+        bm: cs.getPropertyValue("--bg-main").trim(),
+        bs: cs.getPropertyValue("--bg-surface").trim(),
+        bc: cs.getPropertyValue("--bg-card").trim(),
+        bi: cs.getPropertyValue("--bg-input").trim()
+      }));
+
     }
     if (state.activeUnitFilter === "الكل") {
       const grid = container.querySelector(".units-grid");
