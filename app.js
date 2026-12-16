@@ -1163,7 +1163,7 @@
     renderAll();
     openSessionModal(unit.id);
   }
-
+  
   function switchSessionMode(unitId, newMode) {
     if (!canOperateActiveShift()) return;
     if (!hasPerm("can_switch_mode")) {
@@ -1183,12 +1183,25 @@
     }
     unit.session.mode = newMode;
     unit.session.segments.push({ mode: newMode, at: now });
+
+    const modalBox = document.getElementById("sessionModalBox");
+    if (modalBox) {
+      const pill = modalBox.querySelector(".unit-cat-pill");
+      if (pill) pill.textContent = newMode === "multi" ? "👥👥 ملتي" : "👥 سنجل";
+      modalBox.querySelectorAll(".mode-btn").forEach((btn) => {
+        const isMultiBtn = btn.getAttribute("aria-label") === "ملتي";
+        btn.classList.toggle("active", newMode === "multi" ? isMultiBtn : !isMultiBtn);
+      });
+    }
+
     addAuditLog("تبديل نمط اللعب", `${unit.name} إلى ${newMode === "multi" ? "👥👥" : "👥"}`, true);
     saveState();
+    state.activeSessionUnitId = unitId;
     renderAll();
-    if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
+    openSessionModal(unitId);
     showToast(`تم التحويل إلى ${newMode === "multi" ? "👥👥" : "👥"} — الحساب يكمل بالسعر الجديد`);
   }
+
 
   function addGameToSession(unitId, delta = 1) {
     if (!canOperateActiveShift()) return;
