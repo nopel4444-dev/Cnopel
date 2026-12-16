@@ -47,10 +47,11 @@
   }
 
   const SUB_CACHE_KEY = `SAAS_SUB_META_${RAW_SHOP || "owner"}`;
+  const TIME_GUARD_KEY = `SAAS_LAST_TIME_${RAW_SHOP || "owner"}`;
 
   function getCachedTenantMeta() {
     try {
-      const raw = localStorage.getItem(SUB_CACHE_KEY);
+      const raw = localStorage.getItem(SUB_CACHE_KEY) || sessionStorage.getItem(SUB_CACHE_KEY);
       return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
@@ -59,13 +60,51 @@
 
   function setCachedTenantMeta(meta) {
     try {
-      localStorage.setItem(SUB_CACHE_KEY, JSON.stringify(meta));
+      const str = JSON.stringify(meta);
+      localStorage.setItem(SUB_CACHE_KEY, str);
+      sessionStorage.setItem(SUB_CACHE_KEY, str);
     } catch {}
+  }
+
+  function checkClockTampering(supportPhone) {
+    if (!RAW_SHOP) return false;
+    try {
+      const now = Date.now();
+      const lastSeen = Math.max(
+        Number(localStorage.getItem(TIME_GUARD_KEY) || 0),
+        Number(sessionStorage.getItem(TIME_GUARD_KEY) || 0)
+      );
+      if (lastSeen > 0 && now < lastSeen - 5 * 60 * 1000) {
+        showLockOverlay(
+          "تم اكتشاف تغيير في تاريخ الجهاز",
+          "يرجى ضبط تاريخ ووقت الجهاز بشكل صحيح والاتصال بالإنترنت لإعادة تشغيل النظام.",
+          supportPhone
+        );
+        return true;
+      }
+      if (now > lastSeen) {
+        localStorage.setItem(TIME_GUARD_KEY, String(now));
+        sessionStorage.setItem(TIME_GUARD_KEY, String(now));
+      }
+    } catch {}
+    return false;
   }
 
   function enforceTenantRules(tenant, supportPhone) {
     if (!RAW_SHOP) return;
-    if (!tenant || tenant.active === false) {
+
+    if (checkClockTampering(supportPhone)) return;
+
+    if (!tenant) {
+      showLockOverlay(
+        "مطلوب الاتصال بالإنترنت للتفعيل",
+        "يرجى الاتصال بالإنترنت مرة واحدة للتحقق من حالة الاشتراك وتفعيل النظام.",
+        supportPhone
+      );
+      return;
+    }
+
+    if (tenant.active === false) {
       showLockOverlay(
         "تم إيقاف هذا الحساب مؤقتاً",
         "يرجى التواصل مع إدارة النظام لتفعيل أو تجديد الاشتراك.",
@@ -79,16 +118,21 @@
     if (exp > 0 && now > exp) {
       const expDate = new Date(exp).toLocaleDateString("ar-EG");
       showLockOverlay(
-        "انتهى فترة الاشتراك الشهري",
+        "انتهت فترة الاشتراك الشهري",
         `انتهى اشتراك محل (${tenant.arabicName || RAW_SHOP}) بتاريخ ${expDate}. يرجى تجديد الاشتراك للمتابعة.`,
         supportPhone
       );
       return;
     }
 
+    const lockEl = document.getElementById("saasLockScreen");
+    if (lockEl) lockEl.remove();
+
     try {
-      const stateKey = "CNOPEL_SYSTEM_STATE_V8";
-      const rawState = localStorage.getItem(stateKey);
+      const authRaw = localStorage.getItem("CNOPEL_LOCAL_AUTH_V8");
+      const activeBr = (authRaw && JSON.parse(authRaw).activeBranchId) || "br-1";
+      const stateKey = `CNOPEL_SYSTEM_STATE_V8_${activeBr}`;
+      const rawState = localStorage.getItem(stateKey) || localStorage.getItem("CNOPEL_SYSTEM_STATE_V8");
       if (rawState) {
         const st = JSON.parse(rawState);
         let changed = false;
@@ -157,12 +201,11 @@
     bar.textContent = `⚠️ تنبيه: متبقي ${daysLeft === 0 ? "أقل من يوم" : daysLeft + " أيام"} على انتهاء اشتراك البرنامج${phone ? " — للتجديد: " + phone : ""}`;
     document.body.prepend(bar);
   }
+
   async function verifyShopSubscription() {
     if (!RAW_SHOP) return;
     const cached = getCachedTenantMeta();
-    if (cached && cached.tenant) {
-      enforceTenantRules(cached.tenant, cached.supportPhone || "");
-    }
+    enforceTenantRules(cached ? cached.tenant : null, cached ? (cached.supportPhone || "") : "");
     if (!navigator.onLine) return;
     try {
       const [tRes, cfgRes] = await Promise.all([
@@ -177,7 +220,7 @@
     } catch {}
   }
 
-  async function openSuperAdminPanel() {
+   async function openSuperAdminPanel() {
     const entered = prompt("🔐 أدخل كلمة مرور لوحة تحكم المبرمج (Super Admin):");
     if (entered !== MASTER_PASS) {
       if (entered !== null) alert("⛔ كلمة المرور غير صحيحة!");
@@ -198,8 +241,8 @@
     let supportPhone = "";
     try {
       const [tRes, cfgRes] = await Promise.all([
-        fetch(`${DB_ROOT}/saas_registry/tenants.json?t=${Date.now()}`, { cache: "no-store" }),
-        fetch(`${DB_ROOT}/saas_registry/config.json?t=${Date.now()}`, { cache: "no-store" })
+        fetch(DB_ROOT + "/saas_registry/tenants.json?t=" + Date.now(), { cache: "no-store" }),
+        fetch(DB_ROOT + "/saas_registry/config.json?t=" + Date.now(), { cache: "no-store" })
       ]);
       tenantsObj = (tRes.ok ? await tRes.json() : {}) || {};
       const cfg = (cfgRes.ok ? await cfgRes.json() : {}) || {};
@@ -217,7 +260,7 @@
           const isExpired = exp > 0 && Date.now() > exp;
           const isActive = t.active !== false && !isExpired;
           const expStr = exp > 0 ? new Date(exp).toLocaleDateString("ar-EG") : "مفتوح";
-          const shopLink = `${baseUrl}?shop=${slug}`;
+          const shopLink = baseUrl + "?shop=" + slug;
 
           return `
             <div style="background:#1e293b;border:1px solid ${isActive ? "rgba(34,197,94,0.45)" : "rgba(239,68,68,0.55)"};border-radius:12px;padding:12px;margin-bottom:10px;">
@@ -296,7 +339,7 @@
 
   window.__saasSaveSupportPhone = async () => {
     const val = document.getElementById("saasSupportPhoneInp").value.trim();
-    await fetch(`${DB_ROOT}/saas_registry/config.json`, {
+    await fetch(DB_ROOT + "/saas_registry/config.json", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ supportPhone: val })
@@ -324,7 +367,7 @@
       expiresAt: Date.now() + days * 24 * 60 * 60 * 1000
     };
 
-    await fetch(`${DB_ROOT}/saas_registry/tenants/${rawSlug}.json`, {
+    await fetch(DB_ROOT + "/saas_registry/tenants/" + rawSlug + ".json", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
@@ -334,7 +377,7 @@
 
   window.__saasRenew = async (slug, days) => {
     const newExp = Date.now() + Number(days || 30) * 24 * 60 * 60 * 1000;
-    await fetch(`${DB_ROOT}/saas_registry/tenants/${slug}.json`, {
+    await fetch(DB_ROOT + "/saas_registry/tenants/" + slug + ".json", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ active: true, expiresAt: newExp })
@@ -343,7 +386,7 @@
   };
 
   window.__saasToggle = async (slug, nextActive) => {
-    await fetch(`${DB_ROOT}/saas_registry/tenants/${slug}.json`, {
+    await fetch(DB_ROOT + "/saas_registry/tenants/" + slug + ".json", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ active: Boolean(nextActive) })
@@ -352,10 +395,10 @@
   };
 
   window.__saasDelete = async (slug) => {
-    if (!confirm(`هل أنت متأكد من حذف العميل (${slug}) وكل بياناته نهائياً؟`)) return;
+    if (!confirm("هل أنت متأكد من حذف العميل (" + slug + ") وكل بياناته نهائياً؟")) return;
     await Promise.all([
-      fetch(`${DB_ROOT}/saas_registry/tenants/${slug}.json`, { method: "DELETE" }),
-      fetch(`${DB_ROOT}/saas_tenants/${slug}.json`, { method: "DELETE" })
+      fetch(DB_ROOT + "/saas_registry/tenants/" + slug + ".json", { method: "DELETE" }),
+      fetch(DB_ROOT + "/saas_tenants/" + slug + ".json", { method: "DELETE" })
     ]);
     openSuperAdminPanel();
   };
@@ -364,7 +407,7 @@
     setTimeout(openSuperAdminPanel, 300);
   } else if (RAW_SHOP) {
     verifyShopSubscription();
-    setInterval(verifyShopSubscription, 60000);
+    setInterval(verifyShopSubscription, 30000);
   }
 
   let tapCount = 0;
