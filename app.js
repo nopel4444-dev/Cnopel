@@ -1438,12 +1438,23 @@
       });
     }
 
-    addAuditLog("إضافة بوفيه", `${prod.name} × ${qty} إلى ${unit.name}`, true);
+       addAuditLog("إضافة بوفيه", `${prod.name} × ${qty} إلى ${unit.name}`, true);
     saveState();
     renderAll();
-    if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
+
+    closeAddBuffetModal();
+    if (state.activeSessionUnitId === unitId) {
+      openSessionModal(unitId);
+    }
+
+    const curInvModal = document.getElementById("currentInvoiceModal");
+    if (curInvModal && !curInvModal.classList.contains("hidden")) {
+      openCurrentInvoiceModal(unitId);
+    }
+
     showToast(`تمت إضافة ${qty} × ${prod.name} إلى ${unit.name}`);
     return true;
+
   }
 
   function changeSessionBuffetQty(unitId, itemId, delta) {
