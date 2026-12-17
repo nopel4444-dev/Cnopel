@@ -22,7 +22,8 @@
         var authRaw = localStorage.getItem(prefix + "CNOPEL_LOCAL_AUTH_V8");
         var activeBr = (authRaw && JSON.parse(authRaw).activeBranchId) || "br-1";
 
-                var fastRaw = localStorage.getItem(prefix + "CNOPEL_ACTIVE_THEME_NOW") || localStorage.getItem("CNOPEL_ACTIVE_THEME_NOW") || localStorage.getItem("FAST_THEME");
+                var fastRaw = localStorage.getItem(prefix + "CNOPEL_FAST_THEME_" + activeBr) || localStorage.getItem("CNOPEL_FAST_THEME_" + activeBr) || localStorage.getItem(prefix + "CNOPEL_ACTIVE_THEME_NOW") || localStorage.getItem("CNOPEL_ACTIVE_THEME_NOW") || localStorage.getItem("FAST_THEME");
+
 
         var stateRaw = localStorage.getItem(prefix + "CNOPEL_SYSTEM_STATE_V8_" + activeBr) || localStorage.getItem(prefix + "CNOPEL_SYSTEM_STATE_V8");
         var cfg = (fastRaw && JSON.parse(fastRaw)) || (stateRaw && JSON.parse(stateRaw).appearance);
@@ -41,7 +42,8 @@
                         r.style.setProperty("--primary-glow", p + "55");
           var st = document.createElement("style");
           st.id = "fast-theme-override";
-          st.textContent = ":root,html,body{--primary:" + p + ";--primary-hover:" + (ph || p) + ";--bg-main:" + (bm || "#090710") + ";--bg-surface:" + (bs || "#120f1e") + ";--bg-card:" + (bc || "#181428") + ";--bg-input:" + (bi || "#0e0b18") + ";}";
+          st.textContent = ":root,html,body{--primary:" + p + " !important;--primary-hover:" + (ph || p) + " !important;--bg-main:" + (bm || "#090710") + " !important;--bg-surface:" + (bs || "#120f1e") + " !important;--bg-card:" + (bc || "#181428") + " !important;--bg-input:" + (bi || "#0e0b18") + " !important;background-color:" + (bm || "#090710") + " !important;}";
+
           document.head.appendChild(st);
 
           }
@@ -228,7 +230,7 @@
   <script src="saas.js"></script>
 
 
-  <script src="app.js?v=20261221"></script>
+  <script src="app.js?v=20261222"></script>
 
 
 <script>
