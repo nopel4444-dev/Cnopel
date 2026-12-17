@@ -1350,7 +1350,7 @@
   }
 
 
-  function openChangeTimeDialog(unitId) {
+    function openChangeTimeDialog(unitId) {
     if (!canOperateActiveShift()) return;
     if (!hasPerm("can_change_time")) {
       showToast("غير مسموح للكاشير بتغيير الوقت");
@@ -1360,57 +1360,119 @@
     if (!unit || !unit.session) return;
     const s = unit.session;
 
+    let selectedType = s.timeType === "fixed" ? "fixed" : "open";
+    const initialMins = s.fixedMinutes && s.fixedMinutes > 0 ? s.fixedMinutes : 60;
+
     const presets = [
-      { label: "10 د", mins: 10 },
-      { label: "15 د", mins: 15 },
-      { label: "20 د", mins: 20 },
-      { label: "30 د", mins: 30 },
-      { label: "60 د", mins: 60 },
-      { label: "90 د", mins: 90 },
-      { label: "120 د", mins: 120 }
+      { label: "ربع ساعه", mins: 15 },
+      { label: "نص ساعه", mins: 30 },
+      { label: "تلت ساعه", mins: 20 },
+      { label: "ساعه", mins: 60 },
+      { label: "ساعه ونص", mins: 90 },
+      { label: "ساعتين", mins: 120 }
     ];
 
-    const initialFixed = Number(s.fixedMinutes || 60) > 0 ? Number(s.fixedMinutes) : 60;
-
     openSubModal(`
-      <div class="modal-header">
-        <h3>تغيير الوقت — ${unit.name}</h3>
-        <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
+      <div style="text-align:right;margin-bottom:14px;">
+        <h3 style="display:flex;align-items:center;gap:6px;margin:0;font-size:1.15rem;">⏳ تغيير الوقت</h3>
+        <div style="font-size:0.84rem;color:var(--text-muted);margin-top:4px;">${unit.name}</div>
       </div>
-      <label style="display:block;font-weight:700;margin-bottom:6px;">نوع الوقت</label>
-      <select id="changeTimeType" class="select" style="margin-bottom:10px;">
-        <option value="open" ${s.timeType === "open" ? "selected" : ""}>⏱️ وقت مفتوح</option>
-        <option value="fixed" ${s.timeType === "fixed" ? "selected" : ""}>⏳ وقت محدد (بالدقائق)</option>
-      </select>
-      <div id="fixedMinutesBox" class="${s.timeType === "fixed" ? "" : "hidden"}" style="margin-bottom:12px;">
-        <div class="duration-presets-grid">
-          ${presets.map(p => `<button type="button" class="dur-preset-btn" data-set-mins="${p.mins}">${p.label}</button>`).join("")}
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+        <button type="button" id="btnTimeTypeOpen"
+          style="padding:13px 10px;border-radius:13px;font-weight:800;font-size:0.92rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.15s ease;">
+          ⏱️ وقت مفتوح
+        </button>
+        <button type="button" id="btnTimeTypeFixed"
+          style="padding:13px 10px;border-radius:13px;font-weight:800;font-size:0.92rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.15s ease;">
+          ⏳ وقت محدد
+        </button>
+      </div>
+
+      <div id="fixedMinutesBox" style="display:${selectedType === "fixed" ? "block" : "none"};margin-bottom:16px;">
+        <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px;font-weight:700;">حدد المدة من الآن:</div>
+        <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;margin-bottom:12px;">
+          ${presets.map((p) => `
+            <button type="button" class="time-preset-chip" data-set-mins="${p.mins}"
+              style="padding:10px 6px;border-radius:11px;background:var(--bg-card);border:1px solid var(--border-subtle, rgba(255,255,255,0.08));color:#fff;font-weight:700;font-size:0.82rem;cursor:pointer;transition:all 0.15s ease;">
+              ${p.label}
+            </button>
+          `).join("")}
         </div>
-        <label style="display:block;font-weight:700;margin-bottom:6px;">المدة المحددة (دقيقة)</label>
-        <input id="changeFixedMinutes" type="number" min="1" step="1" class="input" value="${initialFixed}" />
+        <div style="display:flex;align-items:center;gap:8px;">
+          <input id="changeFixedMinutes" type="number" min="1" max="1440" value="${initialMins}" placeholder="أو اكتب وقت بالدقايق..."
+            style="flex:1;padding:12px 14px;border-radius:12px;background:var(--bg-input);border:1px solid var(--border-subtle, rgba(255,255,255,0.1));color:#fff;font-weight:700;font-size:0.92rem;outline:none;" />
+          <span style="font-size:0.85rem;color:var(--text-muted);font-weight:700;white-space:nowrap;">دقيقة</span>
+        </div>
       </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn" onclick="window.closeSubModal()">إلغاء</button>
-        <button type="button" class="btn btn-primary" id="saveTimeChangeBtn">حفظ الوقت</button>
+
+      <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:10px;margin-top:6px;">
+        <button type="button" id="saveTimeChangeBtn"
+          style="padding:13px;border-radius:13px;background:var(--primary);border:none;color:#fff;font-weight:900;font-size:0.96rem;cursor:pointer;">
+          تأكيد
+        </button>
+        <button type="button" onclick="window.closeSubModal()"
+          style="padding:13px;border-radius:13px;background:var(--bg-card);border:1px solid var(--border-subtle, rgba(255,255,255,0.1));color:#fff;font-weight:800;font-size:0.94rem;cursor:pointer;">
+          إلغاء
+        </button>
       </div>
     `);
 
-    const sel = document.getElementById("changeTimeType");
+    const btnOpen = document.getElementById("btnTimeTypeOpen");
+    const btnFixed = document.getElementById("btnTimeTypeFixed");
+    const fixedBox = document.getElementById("fixedMinutesBox");
     const fixedInp = document.getElementById("changeFixedMinutes");
+    const chips = document.querySelectorAll(".time-preset-chip");
 
-    sel.onchange = () => {
-      document.getElementById("fixedMinutesBox").classList.toggle("hidden", sel.value !== "fixed");
-    };
+    function syncTimeButtonsUI() {
+      const activeStyle = "background:color-mix(in srgb, var(--primary) 22%, var(--bg-card));border:1.5px solid var(--primary);color:#fff;box-shadow:0 0 0 1px color-mix(in srgb, var(--primary) 35%, transparent);";
+      const idleStyle = "background:var(--bg-card);border:1px solid var(--border-subtle, rgba(255,255,255,0.08));color:var(--text-muted);box-shadow:none;";
+      if (btnOpen) btnOpen.style.cssText += selectedType === "open" ? activeStyle : idleStyle;
+      if (btnFixed) btnFixed.style.cssText += selectedType === "fixed" ? activeStyle : idleStyle;
+      if (fixedBox) fixedBox.style.display = selectedType === "fixed" ? "block" : "none";
+    }
 
-    document.querySelectorAll("[data-set-mins]").forEach((btn) => {
-      btn.onclick = () => {
-        if (fixedInp) fixedInp.value = String(Number(btn.dataset.setMins));
+    function syncPresetChipsUI() {
+      const currentVal = Number(fixedInp ? fixedInp.value : 0);
+      chips.forEach((chip) => {
+        const isMatch = Number(chip.dataset.setMins) === currentVal;
+        chip.style.borderColor = isMatch ? "var(--primary)" : "rgba(255,255,255,0.08)";
+        chip.style.background = isMatch ? "color-mix(in srgb, var(--primary) 24%, var(--bg-card))" : "var(--bg-card)";
+      });
+    }
+
+    if (btnOpen) {
+      btnOpen.onclick = () => {
+        selectedType = "open";
+        syncTimeButtonsUI();
+      };
+    }
+
+    if (btnFixed) {
+      btnFixed.onclick = () => {
+        selectedType = "fixed";
+        syncTimeButtonsUI();
+        syncPresetChipsUI();
+      };
+    }
+
+    chips.forEach((chip) => {
+      chip.onclick = () => {
+        if (fixedInp) fixedInp.value = String(Number(chip.dataset.setMins) || 60);
+        syncPresetChipsUI();
       };
     });
 
+    if (fixedInp) {
+      fixedInp.oninput = () => syncPresetChipsUI();
+    }
+
+    syncTimeButtonsUI();
+    syncPresetChipsUI();
+
     document.getElementById("saveTimeChangeBtn").onclick = () => {
-      s.timeType = sel.value;
-      if (sel.value === "fixed") {
+      s.timeType = selectedType;
+      if (selectedType === "fixed") {
         const rawMins = parseInt(fixedInp ? fixedInp.value : "60", 10);
         s.fixedMinutes = Number.isFinite(rawMins) && rawMins > 0 ? rawMins : 60;
       } else {
@@ -1422,7 +1484,7 @@
         expiredNotifiedSessions.delete(s.sessionKey);
       }
 
-      addAuditLog("تغيير وقت الجلسة", `${unit.name} (${s.timeType === "fixed" ? s.fixedMinutes + " دقيقة" : "مفتوح"})`, true);
+      addAuditLog("تغيير وقت الجلسة", `${unit.name} -> ${s.timeType === "fixed" ? s.fixedMinutes + " دقيقة" : "وقت مفتوح"}`, true);
       saveState();
       closeSubModal();
       renderAll();
@@ -1430,6 +1492,7 @@
       showToast(s.timeType === "fixed" ? `تم ضبط الوقت على ${s.fixedMinutes} دقيقة` : "تم تحويل الجلسة إلى وقت مفتوح");
     };
   }
+
 
   function addBuffetItemToSession(unitId, catalogId, qtyToAdd = 1) {
     if (!canOperateActiveShift()) return false;
