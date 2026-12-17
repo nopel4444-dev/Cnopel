@@ -1,9 +1,9 @@
 (() => {
-	    (function applyInstantThemeBoot() {
+  (function applyInstantThemeBoot() {
     try {
       const urlShop = new URLSearchParams(window.location.search).get("shop");
       const cleanShop = (urlShop || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
-            const prefix = "";
+      const prefix = cleanShop ? `SHOP_${cleanShop}_` : "";
 
       const raw = window.localStorage.getItem(prefix + "CNOPEL_SYSTEM_STATE_V8");
       if (raw) {
@@ -22,9 +22,16 @@
     } catch (_) {}
   })();
 
-  const DB_ROOT = ["https://", "cnopel-default-rtdb", ".firebaseio.com"].join("");
-  const STORAGE_KEY = "CNOPEL_SYSTEM_STATE_V8";
-  const LOCAL_AUTH_KEY = "CNOPEL_LOCAL_AUTH_V8";
+  const ACTIVE_SHOP_ID = (new URLSearchParams(window.location.search).get("shop") || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "");
+  const SHOP_STORAGE_PREFIX = ACTIVE_SHOP_ID ? `SHOP_${ACTIVE_SHOP_ID}_` : "";
+  const BASE_DB_ROOT = ["https://", "cnopel-default-rtdb", ".firebaseio.com"].join("");
+  const DB_ROOT = ACTIVE_SHOP_ID ? `${BASE_DB_ROOT}/shops/${ACTIVE_SHOP_ID}` : BASE_DB_ROOT;
+  const STORAGE_KEY = SHOP_STORAGE_PREFIX + "CNOPEL_SYSTEM_STATE_V8";
+  const LOCAL_AUTH_KEY = SHOP_STORAGE_PREFIX + "CNOPEL_LOCAL_AUTH_V8";
+
 
   const THEME_PRESETS = [
     {
