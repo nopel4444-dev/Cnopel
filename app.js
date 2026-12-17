@@ -28,7 +28,8 @@
     .replace(/[^a-z0-9_-]/g, "");
   const SHOP_STORAGE_PREFIX = ACTIVE_SHOP_ID ? `SHOP_${ACTIVE_SHOP_ID}_` : "";
   const BASE_DB_ROOT = ["https://", "cnopel-default-rtdb", ".firebaseio.com"].join("");
-    const DB_ROOT = BASE_DB_ROOT;
+      const DB_ROOT = ACTIVE_SHOP_ID ? `${BASE_DB_ROOT}/saas_tenants/${ACTIVE_SHOP_ID}` : BASE_DB_ROOT;
+
 
   const STORAGE_KEY = SHOP_STORAGE_PREFIX + "CNOPEL_SYSTEM_STATE_V8";
   const LOCAL_AUTH_KEY = SHOP_STORAGE_PREFIX + "CNOPEL_LOCAL_AUTH_V8";
