@@ -5170,7 +5170,10 @@
   }
 })();
       document.addEventListener("click", function (e) {
-    const btn = e.target.closest("#confirmPickBuffetQtyBtn, #sessionBuffetList button");
+        const clickedBtn = e.target.closest("button");
+    const isModeBtn = clickedBtn && clickedBtn.closest("#sessionModal") && /سنجل|ملتي/.test(clickedBtn.textContent);
+    const btn = e.target.closest("#confirmPickBuffetQtyBtn, #sessionBuffetList button") || (isModeBtn ? clickedBtn : null);
+
     if (!btn) return;
     const uid = state.activeSessionUnitId;
     if (!uid) return;
