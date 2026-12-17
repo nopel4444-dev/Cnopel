@@ -5170,7 +5170,8 @@
   }
 })();
     document.addEventListener("click", function (e) {
-    const btn = e.target.closest("#confirmPickBuffetQtyBtn, #sessionBuffetList button");
+        const btn = e.target.closest("#confirmPickBuffetQtyBtn, #sessionBuffetList button, #singleModeBtn, #multiModeBtn, [data-mode]");
+
     if (!btn) return;
     const uid = state.activeSessionUnitId;
     if (!uid) return;
