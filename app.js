@@ -256,24 +256,17 @@
       { id: "ps-2", name: "جهاز 2", category: "بلايستيشن", psModel: "PS 4", singleRate: 10, multiRate: 20, gameRate: 15, maintenance: false, session: null },
       { id: "ps-3", name: "جهاز 3", category: "بلايستيشن", psModel: "PS 5", singleRate: 12, multiRate: 24, gameRate: 15, maintenance: false, session: null },
       { id: "pp-1", name: "بينج بونج", category: "بينج بونج", psModel: "", singleRate: 25, multiRate: 25, gameRate: 25, maintenance: false, session: null },
-      { id: "pp-2", name: "اندومي ومشاريب بدون اجهزة", category: "بينج بونج", psModel: "", singleRate: 0, multiRate: 0, gameRate: 0, maintenance: false, session: null },
-      { id: "pp-3", name: "كارت النت", category: "بينج بونج", psModel: "", singleRate: 10, multiRate: 10, gameRate: 10, maintenance: false, session: null },
+      
       { id: "bl-1", name: "بلياردو 1", category: "بلياردو", psModel: "", singleRate: 30, multiRate: 30, gameRate: 20, maintenance: false, session: null },
       { id: "rm-1", name: "غرفة VIP 1", category: "غرف", psModel: "", singleRate: 40, multiRate: 60, gameRate: 30, maintenance: false, session: null },
       { id: "cf-1", name: "طاولة كافيه 1", category: "كافيه", psModel: "", singleRate: 0, multiRate: 0, gameRate: 0, maintenance: false, session: null }
     ],
 
     buffetCatalog: [
-      { id: "b1", name: "اندومي صغير", price: 15, category: "وجبات", stock: 12 },
-      { id: "b2", name: "اندومي كبير", price: 20, category: "وجبات", stock: 8 },
-      { id: "b3", name: "بطاطس بانيه", price: 30, category: "وجبات", stock: 5 },
-      { id: "b4", name: "رز بلبن", price: 20, category: "أخرى", stock: 0 },
+      
       { id: "b5", name: "شاي", price: 10, category: "مشروبات", stock: 25 },
-      { id: "b6", name: "قهوة", price: 20, category: "مشروبات", stock: 15 },
-      { id: "b7", name: "كارت نت صغير", price: 5, category: "أخرى", stock: 14 },
-      { id: "b8", name: "كارت نت كبير", price: 10, category: "أخرى", stock: 9 },
-      { id: "b9", name: "كولا بلاستيك صغير", price: 10, category: "مشروبات", stock: 0 }
-    ],
+      { id: "b6", name: "قهوة", price: 20, category: "مشروبات", stock: 15 }
+      ],
 
     qrOrders: [],
     activeShift: null,
