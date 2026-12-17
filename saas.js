@@ -162,9 +162,10 @@
     } catch {}
 
     const daysLeft = Math.ceil((exp - now) / (24 * 60 * 60 * 1000));
-    if (exp > 0 && daysLeft <= 3 && daysLeft >= 0) {
-      showExpiryWarningBar(daysLeft, supportPhone);
+        if (exp > 0 && daysLeft <= 3 && daysLeft >= 0) {
+      showExpiryWarningBar(daysLeft, supportPhone, tenant.arabicName || RAW_SHOP);
     }
+
   }
 
   function showLockOverlay(title, desc, phone) {
@@ -193,14 +194,26 @@
     `;
   }
 
-  function showExpiryWarningBar(daysLeft, phone) {
-    if (document.getElementById("saasWarnBar")) return;
-    const bar = document.createElement("div");
-    bar.id = "saasWarnBar";
-    bar.style.cssText = "background:linear-gradient(90deg,#b45309,#d97706);color:#fff;text-align:center;padding:7px 12px;font-size:0.82rem;font-weight:800;position:relative;z-index:950;";
-    bar.textContent = `⚠️ تنبيه: متبقي ${daysLeft === 0 ? "أقل من يوم" : daysLeft + " أيام"} على انتهاء اشتراك البرنامج${phone ? " — للتجديد: " + phone : ""}`;
-    document.body.prepend(bar);
+    function showExpiryWarningBar(daysLeft, phone, shopName) {
+    let bar = document.getElementById("saasWarnBar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "saasWarnBar";
+      document.body.prepend(bar);
+    }
+    const isLastDay = daysLeft <= 1;
+    const cleanPhone = String(phone || "").replace(/[^\d]/g, "");
+    const waPhone = cleanPhone.startsWith("01") && cleanPhone.length === 11 ? "2" + cleanPhone : cleanPhone;
+    const msg = encodeURIComponent(`أهلاً، أريد تجديد اشتراك البرنامج لمحل (${shopName || RAW_SHOP}).`);
+    const waUrl = waPhone ? ("https:" + SLASH + SLASH + "wa.me" + SLASH + waPhone + "?text=" + msg) : "";
+
+    bar.style.cssText = `background:${isLastDay ? "linear-gradient(90deg,#dc2626,#b91c1c)" : "linear-gradient(90deg,#b45309,#d97706)"};color:#fff;text-align:center;padding:6px 10px;font-size:0.8rem;font-weight:800;position:relative;z-index:950;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;direction:rtl;`;
+    bar.innerHTML = `
+      <span>⚠️ تنبيه: متبقي ${isLastDay ? "أقل من 24 ساعة (يوم واحد)" : daysLeft + " أيام"} على انتهاء الاشتراك${phone ? " • للتجديد: " + phone : ""}</span>
+      ${waUrl ? `<a href="${waUrl}" target="_blank" style="background:#16a34a;color:#fff;text-decoration:none;padding:3px 10px;border-radius:6px;font-size:0.75rem;font-weight:800;">📲 تجديد واتساب</a>` : ""}
+    `;
   }
+
 
   async function verifyShopSubscription() {
     if (!RAW_SHOP) return;
