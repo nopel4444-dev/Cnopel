@@ -4815,11 +4815,27 @@
     closeDrawer();
     openQrModal(null);
   });
-  (function initOwnerClientsManager() {
+    (function initOwnerClientsManager() {
     if (ACTIVE_SHOP_ID) return;
     const firstDrawerItem = document.querySelector(".drawer-item");
     const menuParent = firstDrawerItem ? firstDrawerItem.parentElement : null;
     if (!menuParent || document.getElementById("btnOwnerClientsDrawer")) return;
+
+    const CLIENTS_KEY = "CNOPEL_OWNER_CLIENTS_V1";
+    function loadClientsList() {
+      try {
+        const raw = localStorage.getItem(CLIENTS_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch (_) {
+        return [];
+      }
+    }
+    function saveClientsList(arr) {
+      try {
+        localStorage.setItem(CLIENTS_KEY, JSON.stringify(arr));
+      } catch (_) {}
+    }
 
     const btn = document.createElement("button");
     btn.type = "button";
@@ -4830,12 +4846,12 @@
     menuParent.appendChild(btn);
 
     function renderClientsModal() {
-      if (!Array.isArray(state.managedClients)) state.managedClients = [];
+      const clients = loadClientsList();
       const baseUrl = window.location.origin + window.location.pathname;
 
-      const listHtml = state.managedClients.length === 0
+      const listHtml = clients.length === 0
         ? `<div style="text-align:center;padding:22px 12px;color:var(--text-muted);font-size:0.86rem;background:var(--bg-card);border-radius:14px;">لا يوجد عملاء مضافون بعد — أضف أول عميل من الأعلى</div>`
-        : state.managedClients.map((c, idx) => {
+        : clients.map((c, idx) => {
             const clientLink = `${baseUrl}?shop=${c.code}`;
             return `
               <div style="padding:12px 14px;border-radius:14px;background:var(--bg-card);border:1px solid rgba(255,255,255,0.08);display:flex;flex-direction:column;gap:9px;">
@@ -4847,7 +4863,7 @@
                   <button type="button" data-del-client="${idx}" style="padding:6px 10px;border-radius:9px;background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.35);color:#fca5a5;font-weight:700;font-size:0.78rem;cursor:pointer;">حذف</button>
                 </div>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                  <button type="button" data-copy-link="${clientLink}" style="padding:9px;border-radius:10px;background:var(--bg-input);border:1px solid rgba(255,255,255,0.1);color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;">🔗 نسخ الرابط</button>
+                  <button type="button" data-copy-link="${clientLink}" style="padding:9px;border-radius:10px;background:var(--bg-input);border:1px solid rgba(255,255,255,0.12);color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;">🔗 نسخ الرابط</button>
                   <a href="${clientLink}" target="_blank" rel="noopener" style="padding:9px;border-radius:10px;background:var(--primary);color:#fff;font-weight:800;font-size:0.8rem;text-align:center;text-decoration:none;">⚙️ فتح / الاشتراك</a>
                 </div>
               </div>
@@ -4865,10 +4881,10 @@
 
         <div style="padding:12px;border-radius:14px;background:var(--bg-card);border:1px solid rgba(255,255,255,0.08);margin-bottom:14px;display:flex;flex-direction:column;gap:9px;">
           <input id="newClientNameInp" type="text" placeholder="اسم العميل أو المحل (مثال: آدم - المحلة)"
-            style="padding:11px 12px;border-radius:10px;background:var(--bg-input);border:1px solid rgba(255,255,255,0.1);color:#fff;font-weight:700;font-size:0.88rem;" />
+            style="padding:11px 12px;border-radius:10px;background:#120f1e !important;border:1px solid rgba(255,255,255,0.16);color:#fff !important;font-weight:700;font-size:0.88rem;" />
           <div style="display:flex;gap:8px;">
             <input id="newClientCodeInp" type="text" placeholder="كود بالإنجليزي (مثال: adam1)"
-              style="flex:1;padding:11px 12px;border-radius:10px;background:var(--bg-input);border:1px solid rgba(255,255,255,0.1);color:#fff;font-weight:700;font-size:0.88rem;direction:ltr;" />
+              style="flex:1;padding:11px 12px;border-radius:10px;background:#120f1e !important;border:1px solid rgba(255,255,255,0.16);color:#fff !important;font-weight:700;font-size:0.88rem;direction:ltr;" />
             <button type="button" id="btnAddNewClient"
               style="padding:11px 16px;border-radius:10px;background:var(--primary);border:none;color:#fff;font-weight:900;font-size:0.88rem;cursor:pointer;white-space:nowrap;">+ إضافة</button>
           </div>
@@ -4879,45 +4895,49 @@
         </div>
       `);
 
-      const addBtn = document.getElementById("btnAddNewClient");
-      if (addBtn) {
-        addBtn.onclick = () => {
-          const nameVal = (document.getElementById("newClientNameInp")?.value || "").trim();
-          const rawCode = (document.getElementById("newClientCodeInp")?.value || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
-          if (!nameVal || !rawCode) {
-            showToast("اكتب اسم العميل والكود بالإنجليزي");
-            return;
-          }
-          if (state.managedClients.some((c) => c.code === rawCode)) {
-            showToast("الكود ده مستخدم لعميل تاني، اختار كود مختلف");
-            return;
-          }
-          state.managedClients.unshift({ name: nameVal, code: rawCode, createdAt: Date.now() });
-          saveState();
-          renderClientsModal();
-          showToast(`تمت إضافة العميل: ${nameVal}`);
-        };
-      }
+      setTimeout(() => {
+        const addBtn = document.getElementById("btnAddNewClient");
+        if (addBtn) {
+          addBtn.onclick = () => {
+            const nameVal = (document.getElementById("newClientNameInp")?.value || "").trim();
+            const rawCode = (document.getElementById("newClientCodeInp")?.value || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+            if (!nameVal || !rawCode) {
+              showToast("اكتب اسم العميل والكود بالإنجليزي");
+              return;
+            }
+            const current = loadClientsList();
+            if (current.some((c) => c.code === rawCode)) {
+              showToast("الكود ده مستخدم لعميل تاني، اختار كود مختلف");
+              return;
+            }
+            current.unshift({ name: nameVal, code: rawCode, createdAt: Date.now() });
+            saveClientsList(current);
+            renderClientsModal();
+            showToast(`تمت إضافة العميل: ${nameVal}`);
+          };
+        }
 
-      document.querySelectorAll("[data-copy-link]").forEach((el) => {
-        el.onclick = () => {
-          const link = el.getAttribute("data-copy-link");
-          if (navigator.clipboard && link) {
-            navigator.clipboard.writeText(link);
-            showToast("تم نسخ رابط العميل بنجاح");
-          }
-        };
-      });
+        document.querySelectorAll("[data-copy-link]").forEach((el) => {
+          el.onclick = () => {
+            const link = el.getAttribute("data-copy-link");
+            if (navigator.clipboard && link) {
+              navigator.clipboard.writeText(link);
+              showToast("تم نسخ رابط العميل بنجاح");
+            }
+          };
+        });
 
-      document.querySelectorAll("[data-del-client]").forEach((el) => {
-        el.onclick = () => {
-          const idx = Number(el.getAttribute("data-del-client"));
-          state.managedClients.splice(idx, 1);
-          saveState();
-          renderClientsModal();
-          showToast("تم حذف العميل من القائمة");
-        };
-      });
+        document.querySelectorAll("[data-del-client]").forEach((el) => {
+          el.onclick = () => {
+            const idx = Number(el.getAttribute("data-del-client"));
+            const current = loadClientsList();
+            current.splice(idx, 1);
+            saveClientsList(current);
+            renderClientsModal();
+            showToast("تم حذف العميل من القائمة");
+          };
+        });
+      }, 30);
     }
 
     btn.onclick = () => {
@@ -4925,6 +4945,7 @@
       renderClientsModal();
     };
   })();
+
 
   window.openSubModal = (html) => {
     document.getElementById("subModalBox").innerHTML = html;
