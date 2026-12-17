@@ -1438,12 +1438,26 @@
       });
     }
 
-    addAuditLog("إضافة بوفيه", `${prod.name} × ${qty} إلى ${unit.name}`, true);
+       addAuditLog("إضافة بوفيه", `${prod.name} × ${qty} إلى ${unit.name}`, true);
     saveState();
     renderAll();
-    if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
+
+        closeAddBuffetModal();
+    const _abModal = document.getElementById("addBuffetModal");
+    if (_abModal) _abModal.classList.add("hidden");
+
+    if (state.activeSessionUnitId === unitId) {
+      openSessionModal(unitId);
+    }
+
+    const curInvModal = document.getElementById("currentInvoiceModal");
+    if (curInvModal && !curInvModal.classList.contains("hidden")) {
+      openCurrentInvoiceModal(unitId);
+    }
+
     showToast(`تمت إضافة ${qty} × ${prod.name} إلى ${unit.name}`);
     return true;
+
   }
 
   function changeSessionBuffetQty(unitId, itemId, delta) {
@@ -2077,17 +2091,20 @@
           }
         };
 
-        document.getElementById("confirmPickBuffetQtyBtn").onclick = () => {
+                        document.getElementById("confirmPickBuffetQtyBtn").onclick = () => {
           const ok = addBuffetItemToSession(unitId, prod.id, activeBuffetPickQty);
           if (ok) {
             activeBuffetPickProdId = null;
             activeBuffetPickQty = 1;
-            const addModal = document.getElementById("addBuffetModal");
-            if (addModal && !addModal.classList.contains("hidden")) {
-              renderBuffetCatalogGrid(unitId);
-            }
+            closeAddBuffetModal();
+            const _abModal = document.getElementById("addBuffetModal");
+            if (_abModal) _abModal.classList.add("hidden");
+            openSessionModal(unitId);
           }
         };
+
+
+
 
         document.getElementById("cancelPickBuffetQtyBtn").onclick = () => {
           activeBuffetPickProdId = null;
@@ -2727,6 +2744,58 @@
 
       <div class="units-grid">${cardsHtml}</div>
     `;
+      try {
+    if (state && state.appearance) {
+            const cs = getComputedStyle(document.documentElement);
+      localStorage.setItem("CNOPEL_ACTIVE_THEME_NOW", JSON.stringify({
+        p: cs.getPropertyValue("--primary").trim(),
+        ph: cs.getPropertyValue("--primary-hover").trim(),
+        bm: cs.getPropertyValue("--bg-main").trim(),
+        bs: cs.getPropertyValue("--bg-surface").trim(),
+        bc: cs.getPropertyValue("--bg-card").trim(),
+        bi: cs.getPropertyValue("--bg-input").trim()
+      }));
+
+    }
+    if (state.activeUnitFilter === "الكل") {
+      const grid = container.querySelector(".units-grid");
+      if (grid) {
+        const cards = Array.from(grid.querySelectorAll(".unit-card"));
+        const isRoom = (t) => /غرف/i.test(t);
+        const isTable = (t) => /ترابيز|بينج|بنج|بلياردو/i.test(t);
+        const isCafe = (t) => /كافيه|طاول/i.test(t);
+        const groups = [
+          { title: "🎮 الأجهزة", items: [] },
+          { title: "🛋️ الغرف", items: [] },
+          { title: "🏓 الترابيزات", items: [] },
+          { title: "☕ كافيه", items: [] }
+        ];
+        cards.forEach((c) => {
+          const b = c.querySelector(".unit-cat-pill")?.textContent || "";
+          if (isRoom(b)) groups[1].items.push(c);
+          else if (isTable(b)) groups[2].items.push(c);
+          else if (isCafe(b)) groups[3].items.push(c);
+          else groups[0].items.push(c);
+        });
+        const active = groups.filter((g) => g.items.length > 0);
+        if (active.length > 1) {
+          const wrap = document.createElement("div");
+          active.forEach((g) => {
+            const div = document.createElement("div");
+            div.className = "home-group-divider";
+            div.innerHTML = `<span>${g.title}</span><span class="home-group-count">${g.items.length}</span>`;
+            wrap.appendChild(div);
+            const sub = document.createElement("div");
+            sub.className = "units-grid";
+            g.items.forEach((c) => sub.appendChild(c));
+            wrap.appendChild(sub);
+          });
+          grid.replaceWith(wrap);
+        }
+      }
+    }
+  } catch (e) {}
+
   }
 
   function renderManageUnitsView(container, manageType) {
@@ -4962,7 +5031,139 @@
     _origRenderAllWithLang();
     applyLanguageSystem();
   };
+// ===== تحديثات: فصل الفروع محلياً + حفظ الثيم السريع + فواصل الرئيسية =====
+(() => {
+  const BASE_KEY = "CNOPEL_SYSTEM_STATE_V8";
+  const getBrKey = (brId) => `${BASE_KEY}_${brId || (authSession && authSession.activeBranchId) || "br-1"}`;
 
+  function syncFastThemeCache() {
+    try {
+      const br = (authSession && authSession.activeBranchId) || "br-1";
+      if (state && state.appearance) {
+        localStorage.setItem(`CNOPEL_FAST_THEME_${br}`, JSON.stringify(state.appearance));
+      }
+    } catch {}
+  }
 
-  renderAll();
+  // 1. ترقية بيانات الفرع الحالي لمفتاح مستقل لمنع أي تداخل بين الفروع
+  try {
+    const activeBr = (authSession && authSession.activeBranchId) || "br-1";
+    const brSpecificRaw = localStorage.getItem(getBrKey(activeBr));
+    if (brSpecificRaw) {
+      const parsedBr = JSON.parse(brSpecificRaw);
+      if (parsedBr && typeof parsedBr === "object") {
+        state = Object.assign(defaultState(), parsedBr);
+      }
+    } else {
+      localStorage.setItem(getBrKey(activeBr), JSON.stringify(state));
+    }
+    syncFastThemeCache();
+  } catch {}
+
+  // 2. حفظ كل فرع في ذاكرته المستقلة + تحديث الثيم الفوري لمنع وميض الريفريش
+  const _prevSaveState = saveState;
+  saveState = function (skipCloud = false) {
+    try {
+      const activeBr = (authSession && authSession.activeBranchId) || "br-1";
+      localStorage.setItem(getBrKey(activeBr), JSON.stringify(state));
+      syncFastThemeCache();
+      if (!skipCloud && typeof scheduleCloudSync === "function") {
+        scheduleCloudSync();
+      }
+    } catch (e) {
+      _prevSaveState(skipCloud);
+    }
+  };
+
+  // 3. عند تبديل الفرع: تحميل بيانات الفرع الجديد من ذاكرته المستقلة أو تهيئته نظيفاً بدون بقايا الفرع السابق
+  if (typeof switchBranch === "function") {
+    const _prevSwitchBranch = switchBranch;
+    switchBranch = function (targetBranchId) {
+      try {
+        const curBr = (authSession && authSession.activeBranchId) || "br-1";
+        localStorage.setItem(getBrKey(curBr), JSON.stringify(state));
+      } catch {}
+
+      const prevBranches = Array.isArray(state.branches) ? JSON.parse(JSON.stringify(state.branches)) : [];
+      const prevProfile = state.profile ? JSON.parse(JSON.stringify(state.profile)) : {};
+      const prevEdition = state.editionMode;
+
+      try {
+        const nextRaw = localStorage.getItem(getBrKey(targetBranchId));
+        if (nextRaw) {
+          state = Object.assign(defaultState(), JSON.parse(nextRaw));
+        } else {
+          const fresh = defaultState();
+          fresh.branches = prevBranches;
+          fresh.profile = prevProfile;
+          fresh.editionMode = prevEdition;
+          state = fresh;
+        }
+      } catch {}
+
+      _prevSwitchBranch(targetBranchId);
+      syncFastThemeCache();
+      if (typeof applyAppearance === "function") applyAppearance();
+    };
+  }
+
+    // 4. تقسيم الرئيسية بفواصل وعناوين صغيرة عند اختيار "الكل" (الأجهزة -> الغرف -> الترابيزات -> الكافيه)
+  if (typeof renderHomeView === "function") {
+    const _prevRenderHomeView = renderHomeView;
+    renderHomeView = function (container) {
+      _prevRenderHomeView(container);
+      try {
+        if (state && state.appearance) {
+          localStorage.setItem("CNOPEL_ACTIVE_THEME_NOW", JSON.stringify(state.appearance));
+        }
+      } catch {}
+
+      if (ui.homeFilter !== "الكل" || !container) return;
+      const grid = container.querySelector(".units-grid");
+      if (!grid) return;
+
+      const cards = Array.from(grid.querySelectorAll(".unit-card"));
+      if (cards.length === 0) return;
+
+      const isRoom = (t) => /غرف/i.test(t);
+      const isTable = (t) => /ترابيز|بينج|بنج|بلياردو/i.test(t);
+      const isCafe = (t) => /كافيه|طاول/i.test(t);
+
+      const groups = [
+        { title: "🎮 الأجهزة", items: [] },
+        { title: "🛋️ الغرف", items: [] },
+        { title: "🏓 الترابيزات", items: [] },
+        { title: "☕ كافيه", items: [] }
+      ];
+
+      cards.forEach((card) => {
+        const badgeText = (card.querySelector(".unit-type-badge, .unit-badge, .pill")?.textContent || card.textContent || "");
+        if (isRoom(badgeText)) groups[1].items.push(card);
+        else if (isTable(badgeText)) groups[2].items.push(card);
+        else if (isCafe(badgeText)) groups[3].items.push(card);
+        else groups[0].items.push(card);
+      });
+
+      const activeGroups = groups.filter((g) => g.items.length > 0);
+      if (activeGroups.length <= 1) return;
+
+      const wrapper = document.createElement("div");
+      activeGroups.forEach((g) => {
+        const divider = document.createElement("div");
+        divider.className = "home-group-divider";
+        divider.innerHTML = `<span>${g.title}</span><span class="home-group-count">${g.items.length}</span>`;
+        wrapper.appendChild(divider);
+
+        const subGrid = document.createElement("div");
+        subGrid.className = "units-grid";
+        g.items.forEach((c) => subGrid.appendChild(c));
+        wrapper.appendChild(subGrid);
+      });
+
+      grid.replaceWith(wrapper);
+    };
+  }
+})();
+
+renderAll();
 })();
