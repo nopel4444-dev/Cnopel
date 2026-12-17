@@ -5169,6 +5169,25 @@
     };
   }
 })();
+  const _origAddBuffet = addBuffetItemToSession;
+  addBuffetItemToSession = function(unitId, catalogId, qtyToAdd) {
+    const res = _origAddBuffet.apply(this, arguments);
+    if (res) {
+      try { closeAddBuffetModal(); } catch(e) {}
+      try { closeSessionModal(); } catch(e) {}
+      setTimeout(() => openSessionModal(unitId), 20);
+    }
+    return res;
+  };
+
+  const _origChangeQty = window.changeSessionBuffetQty || changeSessionBuffetQty;
+  const _fixedChangeQty = function(unitId, itemId, delta) {
+    _origChangeQty.apply(this, arguments);
+    try { closeSessionModal(); } catch(e) {}
+    setTimeout(() => openSessionModal(unitId), 20);
+  };
+  changeSessionBuffetQty = _fixedChangeQty;
+  window.changeSessionBuffetQty = _fixedChangeQty;
 
 renderAll();
 })();
