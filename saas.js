@@ -34,7 +34,8 @@
     const origFetch = window.fetch.bind(window);
     window.fetch = function (input, init) {
       let urlStr = typeof input === "string" ? input : (input && input.url ? input.url : "");
-      if (urlStr.includes("cnopel_sync_")) {
+          if (urlStr.includes("cnopel_sync_") && !urlStr.includes("saas_tenants")) {
+
         urlStr = urlStr.replace("cnopel_sync_", "saas_tenants" + SLASH + RAW_SHOP + SLASH + "cnopel_sync_");
         if (typeof input === "string") {
           input = urlStr;
