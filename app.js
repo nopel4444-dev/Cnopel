@@ -706,75 +706,34 @@
   }
 
   function applyThemeAndWallpaper() {
-    const appCfg = state.appearance || {};
-    const primary = appCfg.primaryColor || "#7c3aed";
-    const hover = appCfg.primaryHoverColor || "#6d28d9";
-    const bgMain = appCfg.bgMain || "#090710";
-    const bgSurface = appCfg.bgSurface || "#120f1e";
-    const bgCard = appCfg.bgCard || "#181428";
-    const bgInput = appCfg.bgInput || "#0e0b18";
-
-    try {
+  	    try {
       localStorage.setItem("FAST_THEME", JSON.stringify({
-        p: primary,
-        ph: hover,
-        bm: bgMain,
-        bs: bgSurface,
-        bc: bgCard,
-        bi: bgInput,
-        st: appCfg.wallpaperStrength == null ? 50 : appCfg.wallpaperStrength,
-        wp: appCfg.ownerOnlyWallpaperDataUrl || "",
-        showWp: Boolean(state.editionMode === "owner_system" && appCfg.ownerOnlyWallpaperEnabled)
-      }));
-      localStorage.setItem("CNOPEL_ACTIVE_THEME_NOW", JSON.stringify({
-        p: primary,
-        ph: hover,
-        bm: bgMain,
-        bs: bgSurface,
-        bc: bgCard,
-        bi: bgInput
+        p: state.appearance.primaryColor || "",
+        ph: state.appearance.primaryHoverColor || "",
+        bm: state.appearance.bgMain || "",
+        bs: state.appearance.bgSurface || "",
+        bc: state.appearance.bgCard || "",
+        bi: state.appearance.bgInput || "",
+        st: state.appearance.wallpaperStrength == null ? 50 : state.appearance.wallpaperStrength,
+        wp: state.appearance.wallpaperDataUrl || state.appearance.customWallpaper || "",
+        showWp: Boolean(state.editionMode === "owner_system" && state.appearance.ownerWallpaperEnabled)
       }));
     } catch (_) {}
 
-    const targets = [document.documentElement, document.body].filter(Boolean);
-    targets.forEach((el) => {
-      el.style.setProperty("--primary", primary, "important");
-      el.style.setProperty("--primary-hover", hover, "important");
-      el.style.setProperty("--bg-main", bgMain, "important");
-      el.style.setProperty("--bg-surface", bgSurface, "important");
-      el.style.setProperty("--bg-card", bgCard, "important");
-      el.style.setProperty("--bg-input", bgInput, "important");
-    });
+    const appCfg = state.appearance;
+    const root = document.documentElement;
+    root.style.setProperty("--primary", appCfg.primaryColor || "#7c3aed");
+    root.style.setProperty("--primary-hover", appCfg.primaryHoverColor || "#6d28d9");
+    root.style.setProperty("--bg-main", appCfg.bgMain || "#090710");
+    root.style.setProperty("--bg-surface", appCfg.bgSurface || "#120f1e");
+    root.style.setProperty("--bg-card", appCfg.bgCard || "#181428");
+    root.style.setProperty("--bg-input", appCfg.bgInput || "#0e0b18");
 
     const strength = Math.min(100, Math.max(10, Number(appCfg.wallpaperStrength ?? 50)));
     const wpOpacity = (strength / 100) * 0.9;
     const uiAlpha = Math.max(0.32, 0.96 - (strength / 100) * 0.58);
-    targets.forEach((el) => {
-      el.style.setProperty("--wp-opacity", wpOpacity.toFixed(2), "important");
-      el.style.setProperty("--ui-alpha", uiAlpha.toFixed(2), "important");
-    });
-
-    let liveStyleTag = document.getElementById("cnopel-live-theme-override");
-    if (!liveStyleTag) {
-      liveStyleTag = document.createElement("style");
-      liveStyleTag.id = "cnopel-live-theme-override";
-      document.head.appendChild(liveStyleTag);
-    }
-    liveStyleTag.textContent = `
-      :root, html, body {
-        --primary: ${primary} !important;
-        --primary-hover: ${hover} !important;
-        --bg-main: ${bgMain} !important;
-        --bg-surface: ${bgSurface} !important;
-        --bg-card: ${bgCard} !important;
-        --bg-input: ${bgInput} !important;
-        --wp-opacity: ${wpOpacity.toFixed(2)} !important;
-        --ui-alpha: ${uiAlpha.toFixed(2)} !important;
-      }
-      body {
-        background-color: ${bgMain} !important;
-      }
-    `;
+    root.style.setProperty("--wp-opacity", wpOpacity.toFixed(2));
+    root.style.setProperty("--ui-alpha", uiAlpha.toFixed(2));
 
     const showOwnerWallpaper =
       state.editionMode === "owner_system" &&
@@ -783,13 +742,12 @@
 
     if (showOwnerWallpaper) {
       document.body.classList.add("has-custom-wallpaper");
-      document.documentElement.style.setProperty("--custom-wallpaper-url", `url("${appCfg.ownerOnlyWallpaperDataUrl}")`);
+      root.style.setProperty("--custom-wallpaper-url", `url("${appCfg.ownerOnlyWallpaperDataUrl}")`);
     } else {
       document.body.classList.remove("has-custom-wallpaper");
-      document.documentElement.style.removeProperty("--custom-wallpaper-url");
+      root.style.removeProperty("--custom-wallpaper-url");
     }
   }
-
 
   function openDrawer() {
     document.getElementById("sideDrawer")?.classList.add("open");
