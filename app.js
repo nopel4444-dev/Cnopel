@@ -1,41 +1,26 @@
 (() => {
-	      (function applyInstantThemeBoot() {
+	    (function applyInstantThemeBoot() {
     try {
-      const authRaw = window.localStorage.getItem("CNOPEL_LOCAL_AUTH_V8");
-      const activeBr = (authRaw && JSON.parse(authRaw).activeBranchId) || "br-1";
-      const fastRaw =
-        window.localStorage.getItem("CNOPEL_FAST_THEME_" + activeBr) ||
-        window.localStorage.getItem("CNOPEL_ACTIVE_THEME_NOW") ||
-        window.localStorage.getItem("FAST_THEME");
-      const stateRaw =
-        window.localStorage.getItem("CNOPEL_SYSTEM_STATE_V8_" + activeBr) ||
-        window.localStorage.getItem("CNOPEL_SYSTEM_STATE_V8");
+      const urlShop = new URLSearchParams(window.location.search).get("shop");
+      const cleanShop = (urlShop || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+            const prefix = "";
 
-      const appCfg =
-        (fastRaw && JSON.parse(fastRaw)) ||
-        (stateRaw && JSON.parse(stateRaw).appearance);
-
-      if (appCfg) {
-        const r = document.documentElement;
-        const p = appCfg.primaryColor || appCfg.p;
-        const ph = appCfg.primaryHoverColor || appCfg.ph || p;
-        const bm = appCfg.bgMain || appCfg.bm;
-        const bs = appCfg.bgSurface || appCfg.bs;
-        const bc = appCfg.bgCard || appCfg.bc;
-        const bi = appCfg.bgInput || appCfg.bi;
-        if (p) r.style.setProperty("--primary", p);
-        if (ph) r.style.setProperty("--primary-hover", ph);
-        if (bm) {
-          r.style.setProperty("--bg-main", bm);
-          r.style.backgroundColor = bm;
+      const raw = window.localStorage.getItem(prefix + "CNOPEL_SYSTEM_STATE_V8");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const appCfg = parsed && parsed.appearance;
+        if (appCfg) {
+          const r = document.documentElement;
+          if (appCfg.primaryColor) r.style.setProperty("--primary", appCfg.primaryColor);
+          if (appCfg.primaryHoverColor) r.style.setProperty("--primary-hover", appCfg.primaryHoverColor);
+          if (appCfg.bgMain) r.style.setProperty("--bg-main", appCfg.bgMain);
+          if (appCfg.bgSurface) r.style.setProperty("--bg-surface", appCfg.bgSurface);
+          if (appCfg.bgCard) r.style.setProperty("--bg-card", appCfg.bgCard);
+          if (appCfg.bgInput) r.style.setProperty("--bg-input", appCfg.bgInput);
         }
-        if (bs) r.style.setProperty("--bg-surface", bs);
-        if (bc) r.style.setProperty("--bg-card", bc);
-        if (bi) r.style.setProperty("--bg-input", bi);
       }
     } catch (_) {}
   })();
-
 
   const DB_ROOT = ["https://", "cnopel-default-rtdb", ".firebaseio.com"].join("");
   const STORAGE_KEY = "CNOPEL_SYSTEM_STATE_V8";
@@ -720,12 +705,9 @@
     return unlocked.length > 0 ? unlocked.slice(0, 4) : [state.branches[0]];
   }
 
-    function applyThemeAndWallpaper() {
-    const oldFastStyle = document.getElementById("fast-theme-override");
-    if (oldFastStyle) oldFastStyle.remove();
-
-    try {
-      const themeSnapshot = JSON.stringify({
+  function applyThemeAndWallpaper() {
+  	    try {
+      localStorage.setItem("FAST_THEME", JSON.stringify({
         p: state.appearance.primaryColor || "",
         ph: state.appearance.primaryHoverColor || "",
         bm: state.appearance.bgMain || "",
@@ -733,13 +715,10 @@
         bc: state.appearance.bgCard || "",
         bi: state.appearance.bgInput || "",
         st: state.appearance.wallpaperStrength == null ? 50 : state.appearance.wallpaperStrength,
-        wp: state.appearance.ownerOnlyWallpaperDataUrl || "",
-        showWp: Boolean(state.editionMode === "owner_system" && state.appearance.ownerOnlyWallpaperEnabled)
-      });
-      localStorage.setItem("FAST_THEME", themeSnapshot);
-      localStorage.setItem("CNOPEL_ACTIVE_THEME_NOW", themeSnapshot);
+        wp: state.appearance.wallpaperDataUrl || state.appearance.customWallpaper || "",
+        showWp: Boolean(state.editionMode === "owner_system" && state.appearance.ownerWallpaperEnabled)
+      }));
     } catch (_) {}
-
 
     const appCfg = state.appearance;
     const root = document.documentElement;
@@ -798,25 +777,15 @@
     if (!skipSave) saveState();
   }
 
-  let _toastTimer = null;
-function showToast(msg) {
-  const container = document.getElementById("toastContainer");
-  if (!container) return;
-  container.innerHTML = "";
-  if (_toastTimer) clearTimeout(_toastTimer);
-  const el = document.createElement("div");
-  el.className = "toast";
-  el.textContent = msg;
-  container.appendChild(el);
-  _toastTimer = setTimeout(() => {
-    el.remove();
-    _toastTimer = null;
-  }, 1800);
-}
-
-
-
-
+  function showToast(msg) {
+    const container = document.getElementById("toastContainer");
+    if (!container) return;
+    const el = document.createElement("div");
+    el.className = "toast";
+    el.textContent = msg;
+    container.appendChild(el);
+    setTimeout(() => el.remove(), 2800);
+  }
 
   function formatClock(sec) {
     const s = Math.max(0, Math.floor(sec));
@@ -1194,7 +1163,7 @@ function showToast(msg) {
     renderAll();
     openSessionModal(unit.id);
   }
-  
+
   function switchSessionMode(unitId, newMode) {
     if (!canOperateActiveShift()) return;
     if (!hasPerm("can_switch_mode")) {
@@ -1214,25 +1183,12 @@ function showToast(msg) {
     }
     unit.session.mode = newMode;
     unit.session.segments.push({ mode: newMode, at: now });
-
-    const modalBox = document.getElementById("sessionModalBox");
-    if (modalBox) {
-      const pill = modalBox.querySelector(".unit-cat-pill");
-      if (pill) pill.textContent = newMode === "multi" ? "👥👥 ملتي" : "👥 سنجل";
-      modalBox.querySelectorAll(".mode-btn").forEach((btn) => {
-        const isMultiBtn = btn.getAttribute("aria-label") === "ملتي";
-        btn.classList.toggle("active", newMode === "multi" ? isMultiBtn : !isMultiBtn);
-      });
-    }
-
     addAuditLog("تبديل نمط اللعب", `${unit.name} إلى ${newMode === "multi" ? "👥👥" : "👥"}`, true);
     saveState();
-    state.activeSessionUnitId = unitId;
     renderAll();
-    openSessionModal(unitId);
+    if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
     showToast(`تم التحويل إلى ${newMode === "multi" ? "👥👥" : "👥"} — الحساب يكمل بالسعر الجديد`);
   }
-
 
   function addGameToSession(unitId, delta = 1) {
     if (!canOperateActiveShift()) return;
@@ -1339,43 +1295,18 @@ function showToast(msg) {
       <p style="margin-bottom:10px;font-size:0.88rem;">
         نقل الجلسة من <strong>${sourceUnit.name}</strong> (المدة: ${formatClock(bd.displayElapsedSec)} — الإجمالي: <strong>${formatMoney(bd.total)} ج.م</strong>).
       </p>
-          <input type="hidden" id="transferTargetSelect" value="" />
-    <div style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;margin-bottom:12px;">
-      ${freeUnits.map((u) => {
-        const icon = u.category === "طاولات" ? "🏓" : (u.category === "غرف" ? "🛋️" : (u.category === "كافيه" ? "☕" : "🎮"));
-        const rateTxt = Number(u.hourlyRate || u.singleRate || 0) > 0 ? `سعر ${Number(u.hourlyRate || u.singleRate)} ج.م/س` : getUnitDisplayBadge(u);
-        return `
-          <div data-quick-transfer="${u.id}" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:14px;background:var(--bg-card,#181428);border:1px solid rgba(255,255,255,0.1);cursor:pointer;">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <span style="font-size:1.35rem;">${icon}</span>
-              <div>
-                <div style="font-weight:800;color:#f8fafc;font-size:0.95rem;">${u.name}</div>
-                <div style="font-size:0.78rem;color:#94a3b8;">${rateTxt}</div>
-              </div>
-            </div>
-            <span style="color:var(--primary,#7c3aed);font-weight:800;font-size:0.88rem;">نقل ←</span>
-          </div>
-        `;
-      }).join("")}
-    </div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;">
-      <button type="button" class="btn" onclick="window.closeSubModal()">إلغاء</button>
-      <button type="button" class="btn btn-primary hidden" id="confirmTransferBtn">تأكيد نقل الجلسة</button>
-    </div>
-  `);
+      <label style="display:block;font-weight:700;margin-bottom:6px;">اختر الجهاز / الترابيزة الجديدة:</label>
+      <select id="transferTargetSelect" class="select" style="margin-bottom:14px;">
+        ${freeUnits.map((u) => `<option value="${u.id}">${u.name} (${getUnitDisplayBadge(u)})</option>`).join("")}
+      </select>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn" onclick="window.closeSubModal()">إلغاء</button>
+        <button type="button" class="btn btn-primary" id="confirmTransferBtn">تأكيد نقل الجلسة</button>
+      </div>
+    `);
 
-  document.querySelectorAll("[data-quick-transfer]").forEach((row) => {
-    row.onclick = () => {
-      const sel = document.getElementById("transferTargetSelect");
-      const btn = document.getElementById("confirmTransferBtn");
-      if (sel) sel.value = row.dataset.quickTransfer;
-      if (btn) btn.click();
-    };
-  });
-
-  document.getElementById("confirmTransferBtn").onclick = () => {
-    const targetId = document.getElementById("transferTargetSelect").value;
-
+    document.getElementById("confirmTransferBtn").onclick = () => {
+      const targetId = document.getElementById("transferTargetSelect").value;
       const targetUnit = state.units.find((u) => u.id === targetId);
       if (!targetUnit || targetUnit.session) return;
 
@@ -1413,35 +1344,27 @@ function showToast(msg) {
     const initialFixed = Number(s.fixedMinutes || 60) > 0 ? Number(s.fixedMinutes) : 60;
 
     openSubModal(`
-    <div style="padding:4px 2px;">
-      <div style="margin-bottom:14px;text-align:right;">
-        <div style="font-size:1.15rem;font-weight:900;color:#f8fafc;display:flex;align-items:center;gap:6px;">
-          <span>⏳</span><span>تغيير الوقت</span>
+      <div class="modal-header">
+        <h3>تغيير الوقت — ${unit.name}</h3>
+        <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
+      </div>
+      <label style="display:block;font-weight:700;margin-bottom:6px;">نوع الوقت</label>
+      <select id="changeTimeType" class="select" style="margin-bottom:10px;">
+        <option value="open" ${s.timeType === "open" ? "selected" : ""}>⏱️ وقت مفتوح</option>
+        <option value="fixed" ${s.timeType === "fixed" ? "selected" : ""}>⏳ وقت محدد (بالدقائق)</option>
+      </select>
+      <div id="fixedMinutesBox" class="${s.timeType === "fixed" ? "" : "hidden"}" style="margin-bottom:12px;">
+        <div class="duration-presets-grid">
+          ${presets.map(p => `<button type="button" class="dur-preset-btn" data-set-mins="${p.mins}">${p.label}</button>`).join("")}
         </div>
-        <div style="font-size:0.85rem;color:var(--text-muted);margin-top:2px;">${unit.name}</div>
+        <label style="display:block;font-weight:700;margin-bottom:6px;">المدة المحددة (دقيقة)</label>
+        <input id="changeFixedMinutes" type="number" min="1" step="1" class="input" value="${initialFixed}" />
       </div>
-
-      <input type="hidden" id="changeTimeType" value="${s.timeType === "fixed" ? "fixed" : "open"}" />
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
-        <button type="button" id="timeTypeOpenPill" onclick="var i=document.getElementById('changeTimeType');i.value='open';i.dispatchEvent(new Event('change'));this.style.border='1.5px solid var(--primary)';this.style.background='var(--bg-card)';this.style.color='#f8fafc';var f=document.getElementById('timeTypeFixedPill');f.style.border='1px solid rgba(255,255,255,0.08)';f.style.background='transparent';f.style.color='var(--text-muted)';" style="padding:12px 10px;border-radius:14px;font-family:inherit;font-size:0.92rem;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.2s;${s.timeType !== "fixed" ? "border:1.5px solid var(--primary);background:var(--bg-card);color:#f8fafc;" : "border:1px solid rgba(255,255,255,0.08);background:transparent;color:var(--text-muted);"}">⏱️ وقت مفتوح</button>
-        <button type="button" id="timeTypeFixedPill" onclick="var i=document.getElementById('changeTimeType');i.value='fixed';i.dispatchEvent(new Event('change'));this.style.border='1.5px solid var(--primary)';this.style.background='var(--bg-card)';this.style.color='#f8fafc';var o=document.getElementById('timeTypeOpenPill');o.style.border='1px solid rgba(255,255,255,0.08)';o.style.background='transparent';o.style.color='var(--text-muted)';" style="padding:12px 10px;border-radius:14px;font-family:inherit;font-size:0.92rem;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.2s;${s.timeType === "fixed" ? "border:1.5px solid var(--primary);background:var(--bg-card);color:#f8fafc;" : "border:1px solid rgba(255,255,255,0.08);background:transparent;color:var(--text-muted);"}">⏳ وقت محدد</button>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn" onclick="window.closeSubModal()">إلغاء</button>
+        <button type="button" class="btn btn-primary" id="saveTimeChangeBtn">حفظ الوقت</button>
       </div>
-
-      <div id="fixedMinutesBox" class="${s.timeType === "fixed" ? "" : "hidden"}" style="margin-bottom:14px;">
-        <div class="duration-presets-grid" style="margin-bottom:10px;">
-          ${presets.map(p => `<button type="button" class="btn" data-set-mins="${p.mins}" style="padding:8px 6px;font-size:0.85rem;border-radius:10px;">${p.label}</button>`).join("")}
-        </div>
-        <label style="display:block;font-weight:700;font-size:0.82rem;color:var(--text-muted);margin-bottom:6px;">أو اكتب المدة بالدقائق:</label>
-        <input id="changeFixedMinutes" type="number" min="1" value="${initialFixed > 0 ? initialFixed : 60}" style="width:100%;padding:10px 12px;border-radius:12px;background:var(--bg-input);border:1px solid var(--border-subtle);color:#f8fafc;font-weight:800;font-size:0.95rem;text-align:center;" />
-      </div>
-
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <button type="button" class="btn btn-primary" id="saveTimeChangesBtn" style="padding:13px 10px;border-radius:14px;font-size:0.98rem;font-weight:900;">تأكيد</button>
-        <button type="button" class="btn" onclick="window.closeSubModal()" style="padding:13px 10px;border-radius:14px;font-size:0.95rem;font-weight:800;background:rgba(255,255,255,0.05);">إلغاء</button>
-      </div>
-    </div>
-  `);
-
+    `);
 
     const sel = document.getElementById("changeTimeType");
     const fixedInp = document.getElementById("changeFixedMinutes");
@@ -1515,19 +1438,13 @@ function showToast(msg) {
       });
     }
 
-      addAuditLog("إضافة بوفيه", `${prod.name} × ${qty} إلى ${unit.name}`, true);
-  state.activeSessionUnitId = unitId;
-  saveState();
-  renderAll();
-  openSessionModal(unitId);
-  const curInvModal = document.getElementById("currentInvoiceModal");
-  if (curInvModal && !curInvModal.classList.contains("hidden")) {
-    openCurrentInvoiceModal(unitId);
+    addAuditLog("إضافة بوفيه", `${prod.name} × ${qty} إلى ${unit.name}`, true);
+    saveState();
+    renderAll();
+    if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
+    showToast(`تمت إضافة ${qty} × ${prod.name} إلى ${unit.name}`);
+    return true;
   }
-  showToast(`تمت إضافة ${qty} × ${prod.name} إلى ${unit.name}`);
-  return true;
-}
-
 
   function changeSessionBuffetQty(unitId, itemId, delta) {
     if (!canOperateActiveShift()) return;
@@ -1559,11 +1476,8 @@ function showToast(msg) {
     addAuditLog("تعديل كمية بوفيه", `${item.name} في ${unit.name} (${delta > 0 ? "+1" : "-1"})`, true);
     saveState();
     renderAll();
-      state.activeSessionUnitId = unitId;
-  openSessionModal(unitId);
- }
-
-
+    if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
+  }
 
   function removeSessionBuffetItem(unitId, itemId) {
     if (!canOperateActiveShift()) return;
@@ -1584,9 +1498,7 @@ function showToast(msg) {
     addAuditLog("حذف صنف بوفيه", `${item.name} من ${unit.name}`, true);
     saveState();
     renderAll();
-      state.activeSessionUnitId = unitId;
-  openSessionModal(unitId);
-
+    if (state.activeSessionUnitId === unitId) openSessionModal(unitId);
   }
       function getLastClosedInvoice() {
     if (lastClosedInvoiceSession) return lastClosedInvoiceSession;
@@ -2124,85 +2036,58 @@ function showToast(msg) {
         activeBuffetPickQty = Math.min(maxQty, Math.max(1, Number(activeBuffetPickQty) || 1));
         const lineTotal = roundMoney(roundMoney(prod.price) * activeBuffetPickQty);
 
-            grid.style.display = "flex";
-    grid.style.justifyContent = "center";
-    grid.innerHTML = `
-      <div class="buffet-box" style="width:100%;max-width:265px;margin:6px auto;padding:14px 12px;text-align:center;border-radius:16px;">
-        <div style="font-size:1.05rem;font-weight:800;margin-bottom:3px;color:#fbbf24;">${prod.name}</div>
-        <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:10px;">${formatMoney(unitPrice)} ج.م × الكمية</div>
+        grid.style.display = "block";
+        grid.innerHTML = `
+          <div class="buffet-box" style="padding:18px;text-align:center;margin:8px 0;">
+            <div style="font-size:1.15rem;font-weight:800;margin-bottom:4px;">${prod.name}</div>
+            <div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:14px;">${formatMoney(prod.price)} ج.م × الكمية</div>
 
-        <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:10px;">
-          <button type="button" class="btn" id="pickQtyPlusBtn" style="width:38px;height:38px;font-size:1.15rem;font-weight:800;border-radius:10px;">+</button>
-          <div style="min-width:74px;padding:7px 12px;border-radius:10px;background:var(--bg-input);border:1px solid var(--border-subtle);font-size:1.15rem;font-weight:900;">
-            ${activeBuffetPickQty}
+            <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:14px;">
+              <button type="button" class="btn" id="pickQtyPlusBtn" style="width:44px;height:44px;font-size:1.25rem;font-weight:800;">+</button>
+              <div style="min-width:96px;padding:10px 16px;border-radius:12px;background:var(--bg-input);border:1px solid var(--border-strong);font-size:1.1rem;font-weight:800;">
+                ${activeBuffetPickQty}
+              </div>
+              <button type="button" class="btn" id="pickQtyMinusBtn" style="width:44px;height:44px;font-size:1.25rem;font-weight:800;">-</button>
+            </div>
+
+            <div style="font-size:0.96rem;font-weight:800;color:#60a5fa;margin-bottom:16px;">
+              الإجمالي: ${formatMoney(lineTotal)} ج.م
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <button type="button" class="btn btn-primary" id="confirmPickBuffetQtyBtn">✅ إضافة ${activeBuffetPickQty}</button>
+              <button type="button" class="btn" id="cancelPickBuffetQtyBtn">إلغاء</button>
+            </div>
           </div>
-          <button type="button" class="btn" id="pickQtyMinusBtn" style="width:38px;height:38px;font-size:1.15rem;font-weight:800;border-radius:10px;">-</button>
-        </div>
+        `;
 
-        <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:12px;">
-          <span style="font-size:0.85rem;font-weight:800;color:var(--text-muted);">الإجمالي:</span>
-          <input type="number" id="pickCustomTotalInput" value="${lineTotal}" min="0" step="0.5" style="width:84px;padding:5px 8px;border-radius:8px;background:var(--bg-input);border:1px solid var(--primary);color:#60a5fa;font-weight:900;font-size:0.95rem;text-align:center;" />
-          <span style="font-size:0.85rem;font-weight:800;color:#60a5fa;">ج.م</span>
-        </div>
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          <button type="button" class="btn btn-primary" id="confirmPickBuffetQtyBtn" style="padding:9px 8px;font-size:0.88rem;">✅ إضافة ${activeBuffetPickQty}</button>
-          <button type="button" class="btn" id="cancelPickBuffetQtyBtn" style="padding:9px 8px;font-size:0.88rem;">إلغاء</button>
-        </div>
-      </div>
-    `;
-
-    document.getElementById("pickQtyPlusBtn").onclick = () => {
-      if (activeBuffetPickQty < maxQty) {
-        activeBuffetPickQty += 1;
-        renderBuffetCatalogGrid(unitId);
-      } else {
-        showToast(`الحد الأقصى المتاح في المخزون هو (${maxQty})`);
-      }
-    };
-
-    document.getElementById("pickQtyMinusBtn").onclick = () => {
-      if (activeBuffetPickQty > 1) {
-        activeBuffetPickQty -= 1;
-        renderBuffetCatalogGrid(unitId);
-      }
-    };
-
-            const confirmBtn = document.getElementById("confirmPickBuffetQtyBtn");
-    let didConfirmPick = false;
-    const handleConfirmPick = (e) => {
-      if (e) { e.preventDefault(); e.stopPropagation(); }
-      if (didConfirmPick) return;
-      didConfirmPick = true;
-      const customInp = document.getElementById("pickCustomTotalInput");
-      const customTotal = customInp ? Number(customInp.value) : lineTotal;
-      const ok = addBuffetItemToSession(unitId, prod.id, activeBuffetPickQty);
-            if (ok !== false) {
-
-        if (!Number.isNaN(customTotal) && customTotal >= 0 && customTotal !== lineTotal) {
-          const u = state.units.find((x) => x.id === unitId);
-          const sItem = u && u.session && (u.session.buffetItems || []).find((b) => b.id === prod.id);
-          if (sItem) {
-            const oldTotal = roundMoney(Number(sItem.price) * Number(sItem.qty));
-            const diff = roundMoney(customTotal - lineTotal);
-            sItem.price = roundMoney((oldTotal + diff) / Number(sItem.qty));
-            saveState();
+        document.getElementById("pickQtyPlusBtn").onclick = () => {
+          if (activeBuffetPickQty < maxQty) {
+            activeBuffetPickQty += 1;
+            renderBuffetCatalogGrid(unitId);
+          } else {
+            showToast(`الحد الأقصى المتاح في المخزون هو ${maxQty}`);
           }
-        }
-        activeBuffetPickProdId = null;
-        activeBuffetPickQty = 1;
-                closeAddBuffetModal();
-        openSessionModal(unitId);
+        };
 
-      } else {
-        didConfirmPick = false;
-      }
-    };
-    confirmBtn.onpointerdown = handleConfirmPick;
-    confirmBtn.onclick = handleConfirmPick;
+        document.getElementById("pickQtyMinusBtn").onclick = () => {
+          if (activeBuffetPickQty > 1) {
+            activeBuffetPickQty -= 1;
+            renderBuffetCatalogGrid(unitId);
+          }
+        };
 
-
-
+        document.getElementById("confirmPickBuffetQtyBtn").onclick = () => {
+          const ok = addBuffetItemToSession(unitId, prod.id, activeBuffetPickQty);
+          if (ok) {
+            activeBuffetPickProdId = null;
+            activeBuffetPickQty = 1;
+            const addModal = document.getElementById("addBuffetModal");
+            if (addModal && !addModal.classList.contains("hidden")) {
+              renderBuffetCatalogGrid(unitId);
+            }
+          }
+        };
 
         document.getElementById("cancelPickBuffetQtyBtn").onclick = () => {
           activeBuffetPickProdId = null;
@@ -4561,21 +4446,18 @@ function showToast(msg) {
   }
 
   function selectThemePreset(presetId) {
-  const preset = THEME_PRESETS.find((t) => t.id === presetId);
-  if (!preset) return;
-  state.appearance.themeId = preset.id;
-  state.appearance.primaryColor = preset.primary;
-  state.appearance.primaryHoverColor = preset.hover;
-  state.appearance.bgMain = preset.bgMain;
-  state.appearance.bgSurface = preset.bgSurface;
-  state.appearance.bgCard = preset.bgCard;
-  state.appearance.bgInput = preset.bgInput;
-  applyThemeAndWallpaper();
-  saveState();
-  renderAll();
-  showToast(`تم تغيير لون التطبيق إلى: ${preset.name}`);
-}
-
+    const preset = THEME_PRESETS.find((t) => t.id === presetId) || THEME_PRESETS[0];
+    state.appearance.themeId = preset.id;
+    state.appearance.primaryColor = preset.primary;
+    state.appearance.primaryHoverColor = preset.hover;
+    state.appearance.bgMain = preset.bgMain;
+    state.appearance.bgSurface = preset.bgSurface;
+    state.appearance.bgCard = preset.bgCard;
+    state.appearance.bgInput = preset.bgInput;
+    saveState();
+    renderAll();
+    showToast(`تم تغيير لون التطبيق إلى: ${preset.name}`);
+  }
 
   function renderAlertsAndHeader() {
     applyThemeAndWallpaper();
