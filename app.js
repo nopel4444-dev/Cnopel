@@ -1442,13 +1442,18 @@
     saveState();
     renderAll();
 
-        closeAddBuffetModal();
-    const _abModal = document.getElementById("addBuffetModal");
-    if (_abModal) _abModal.classList.add("hidden");
+            try { closeAddBuffetModal(); } catch {}
+    document.querySelectorAll(".modal, .modal-backdrop, [id*='buffet' i][id*='modal' i], [id*='Buffet']").forEach((el) => {
+      if (el.id !== "sessionBuffetList" && !el.closest("#sessionModal")) {
+        el.classList.add("hidden");
+      }
+    });
 
-    if (state.activeSessionUnitId === unitId) {
-      openSessionModal(unitId);
-    }
+    state.activeSessionUnitId = unitId;
+    openSessionModal(unitId);
+    const _sessModal = document.getElementById("sessionModal");
+    if (_sessModal) _sessModal.classList.remove("hidden");
+
 
     const curInvModal = document.getElementById("currentInvoiceModal");
     if (curInvModal && !curInvModal.classList.contains("hidden")) {
