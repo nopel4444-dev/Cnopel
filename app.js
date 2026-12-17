@@ -28,7 +28,8 @@
     .replace(/[^a-z0-9_-]/g, "");
   const SHOP_STORAGE_PREFIX = ACTIVE_SHOP_ID ? `SHOP_${ACTIVE_SHOP_ID}_` : "";
   const BASE_DB_ROOT = ["https://", "cnopel-default-rtdb", ".firebaseio.com"].join("");
-  const DB_ROOT = ACTIVE_SHOP_ID ? `${BASE_DB_ROOT}/shops/${ACTIVE_SHOP_ID}` : BASE_DB_ROOT;
+    const DB_ROOT = BASE_DB_ROOT;
+
   const STORAGE_KEY = SHOP_STORAGE_PREFIX + "CNOPEL_SYSTEM_STATE_V8";
   const LOCAL_AUTH_KEY = SHOP_STORAGE_PREFIX + "CNOPEL_LOCAL_AUTH_V8";
 
@@ -503,7 +504,9 @@
         appearance: payload.appearance,
         lastClosedInvoice: payload.lastClosedInvoice
       });
-      const res = await fetch(`${DB_ROOT}/cnopel_sync_${branchKey}.json`, {
+            const res = await fetch(`${DB_ROOT}/cnopel_sync_${ACTIVE_SHOP_ID ? ACTIVE_SHOP_ID + "_" : ""}${branchKey}.json`, {
+
+
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -548,7 +551,11 @@
     const timeoutId = setTimeout(() => controller.abort(), 5000);
     try {
       const branchKey = state.activeBranchId || "br-1";
-      const res = await fetch(`${DB_ROOT}/cnopel_sync_${branchKey}.json?t=${Date.now()}`, {
+            const res = await fetch(`${DB_ROOT}/cnopel_sync_${ACTIVE_SHOP_ID ? ACTIVE_SHOP_ID + "_" : ""}${branchKey}.json?t=${Date.now()}`, {
+
+
+
+
         signal: controller.signal
       });
       if (!res.ok) return;
