@@ -1271,7 +1271,7 @@
     };
   }
 
-  function openTransferDialog(unitId) {
+    function openTransferDialog(unitId) {
     if (!canOperateActiveShift()) return;
     if (!hasPerm("can_transfer_session")) {
       showToast("غير مسموح للكاشير بنقل الحجز");
@@ -1286,40 +1286,69 @@
       return;
     }
 
-    const bd = computeSessionBreakdown(sourceUnit);
+    const getCatIcon = (cat) => {
+      if (cat === "غرف") return "🛋️";
+      if (cat === "بينج بونج" || cat === "بلياردو") return "🏓";
+      if (cat === "كافيه") return "☕";
+      return "🎮";
+    };
+
+    const rowsHtml = freeUnits.map((u) => {
+      const badge = getUnitDisplayBadge(u);
+      const rateVal = u.singleRate > 0 ? `${formatMoney(u.singleRate)} ج.م/س` : "بدون رسوم وقت";
+      return `
+        <div class="transfer-unit-row" data-target-id="${u.id}" role="button" tabindex="0"
+          style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:14px;background:var(--bg-card);border:1px solid var(--border-subtle, rgba(255,255,255,0.08));cursor:pointer;transition:transform 0.12s ease, border-color 0.15s ease;">
+          <div style="display:flex;align-items:center;gap:11px;min-width:0;">
+            <div style="width:40px;height:40px;border-radius:11px;background:var(--bg-input);border:1px solid var(--border-subtle, rgba(255,255,255,0.08));display:flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0;">
+              ${getCatIcon(u.category)}
+            </div>
+            <div style="min-width:0;">
+              <div style="font-weight:800;font-size:0.96rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${u.name}</div>
+              <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">${badge} • ${rateVal}</div>
+            </div>
+          </div>
+          <span style="padding:7px 13px;border-radius:10px;background:color-mix(in srgb, var(--primary) 18%, transparent);border:1px solid color-mix(in srgb, var(--primary) 45%, transparent);color:#fff;font-weight:800;font-size:0.84rem;white-space:nowrap;flex-shrink:0;">
+            نقل ←
+          </span>
+        </div>
+      `;
+    }).join("");
+
     openSubModal(`
-      <div class="modal-header">
-        <h3>تأكيد نقل الحجز</h3>
+      <div class="modal-header" style="margin-bottom:12px;">
+        <div>
+          <h3 style="display:flex;align-items:center;gap:6px;margin:0;">🔀 نقل الحجز</h3>
+          <div style="font-size:0.8rem;color:var(--text-muted);margin-top:3px;">
+            اختر المكان الجديد — الحجز والبوفيه هيتنقلوا معاه
+          </div>
+        </div>
         <button type="button" class="icon-btn" onclick="window.closeSubModal()">✕</button>
       </div>
-      <p style="margin-bottom:10px;font-size:0.88rem;">
-        نقل الجلسة من <strong>${sourceUnit.name}</strong> (المدة: ${formatClock(bd.displayElapsedSec)} — الإجمالي: <strong>${formatMoney(bd.total)} ج.م</strong>).
-      </p>
-      <label style="display:block;font-weight:700;margin-bottom:6px;">اختر الجهاز / الترابيزة الجديدة:</label>
-      <select id="transferTargetSelect" class="select" style="margin-bottom:14px;">
-        ${freeUnits.map((u) => `<option value="${u.id}">${u.name} (${getUnitDisplayBadge(u)})</option>`).join("")}
-      </select>
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn" onclick="window.closeSubModal()">إلغاء</button>
-        <button type="button" class="btn btn-primary" id="confirmTransferBtn">تأكيد نقل الجلسة</button>
+
+      <div id="transferUnitsList" style="display:flex;flex-direction:column;gap:9px;max-height:62vh;overflow-y:auto;padding-left:2px;">
+        ${rowsHtml}
       </div>
     `);
 
-    document.getElementById("confirmTransferBtn").onclick = () => {
-      const targetId = document.getElementById("transferTargetSelect").value;
-      const targetUnit = state.units.find((u) => u.id === targetId);
-      if (!targetUnit || targetUnit.session) return;
+    document.querySelectorAll("#transferUnitsList .transfer-unit-row").forEach((row) => {
+      row.onclick = () => {
+        const targetId = row.dataset.targetId;
+        const targetUnit = state.units.find((u) => u.id === targetId);
+        if (!targetUnit || targetUnit.session) return;
 
-      targetUnit.session = sourceUnit.session;
-      sourceUnit.session = null;
-      addAuditLog("نقل حجز", `من ${sourceUnit.name} إلى ${targetUnit.name}`, true);
-      saveState();
-      closeSubModal();
-      renderAll();
-      openSessionModal(targetUnit.id);
-      showToast(`تم نقل الجلسة إلى ${targetUnit.name}`);
-    };
+        targetUnit.session = sourceUnit.session;
+        sourceUnit.session = null;
+        addAuditLog("نقل حجز", `من ${sourceUnit.name} إلى ${targetUnit.name}`, true);
+        saveState();
+        closeSubModal();
+        renderAll();
+        openSessionModal(targetUnit.id);
+        showToast(`تم نقل الجلسة إلى ${targetUnit.name}`);
+      };
+    });
   }
+
 
   function openChangeTimeDialog(unitId) {
     if (!canOperateActiveShift()) return;
