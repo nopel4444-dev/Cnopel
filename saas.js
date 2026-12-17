@@ -245,6 +245,18 @@
       };
       replaceOzilBrand();
       setInterval(replaceOzilBrand, 1200);
+            if (Number(tenant.maxBranches || 1) <= 1) {
+        const hideSwitchBranch = () => {
+          document.querySelectorAll("button, a").forEach((el) => {
+            if (el.textContent && el.textContent.includes("تبديل الفرع")) {
+              el.style.display = "none";
+            }
+          });
+        };
+        hideSwitchBranch();
+        setInterval(hideSwitchBranch, 1200);
+      }
+
     }
 
     } catch {}
