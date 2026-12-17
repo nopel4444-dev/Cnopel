@@ -5169,25 +5169,21 @@
     };
   }
 })();
-  const _origAddBuffet = addBuffetItemToSession;
-  addBuffetItemToSession = function(unitId, catalogId, qtyToAdd) {
-    const res = _origAddBuffet.apply(this, arguments);
-    if (res) {
-      try { closeAddBuffetModal(); } catch(e) {}
-      try { closeSessionModal(); } catch(e) {}
-      setTimeout(() => openSessionModal(unitId), 20);
-    }
-    return res;
-  };
+    document.addEventListener("click", function (e) {
+    const btn = e.target.closest("#confirmPickBuffetQtyBtn, #sessionBuffetList button");
+    if (!btn) return;
+    const uid = state.activeSessionUnitId;
+    if (!uid) return;
+    setTimeout(function () {
+      try { closeAddBuffetModal(); } catch (err) {}
+      const closeX = document.querySelector("#sessionModal .close-btn, #sessionModal [id*='close' i], #closeSessionModalBtn");
+      if (closeX) closeX.click();
+      setTimeout(function () {
+        openSessionModal(uid);
+      }, 60);
+    }, 50);
+  }, false);
 
-  const _origChangeQty = window.changeSessionBuffetQty || changeSessionBuffetQty;
-  const _fixedChangeQty = function(unitId, itemId, delta) {
-    _origChangeQty.apply(this, arguments);
-    try { closeSessionModal(); } catch(e) {}
-    setTimeout(() => openSessionModal(unitId), 20);
-  };
-  changeSessionBuffetQty = _fixedChangeQty;
-  window.changeSessionBuffetQty = _fixedChangeQty;
 
 renderAll();
 })();
