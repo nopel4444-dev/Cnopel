@@ -311,7 +311,10 @@
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
             <select id="saasNewDays" style="padding:9px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;">
+            
+                            <option value="3">3 أيام (عرض تجريبي)</option>
               <option value="7">7 أيام (فترة تجريبية)</option>
+
               <option value="30" selected>30 يوم (اشتراك شهري)</option>
               <option value="90">90 يوم (3 شهور)</option>
               <option value="365">365 يوم (سنة كاملة)</option>
@@ -359,7 +362,9 @@
     }
 
     const payload = {
-      slug: rawSlug,
+       secretKey: MASTER_PASS,
+
+  slug: rawSlug,
       arabicName: arabicName || rawSlug,
       active: true,
       maxBranches,
@@ -380,7 +385,8 @@
     await fetch(DB_ROOT + "/saas_registry/tenants/" + slug + ".json", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ active: true, expiresAt: newExp })
+            body: JSON.stringify({ secretKey: MASTER_PASS, active: true, expiresAt: newExp })
+
     });
     openSuperAdminPanel();
   };
@@ -389,7 +395,8 @@
     await fetch(DB_ROOT + "/saas_registry/tenants/" + slug + ".json", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ active: Boolean(nextActive) })
+           body: JSON.stringify({ secretKey: MASTER_PASS, active: Boolean(nextActive) })
+
     });
     openSuperAdminPanel();
   };
