@@ -430,4 +430,22 @@
       openSuperAdminPanel();
     }
   });
+    const hookClientsBtn = () => {
+    const btn = document.getElementById("btnManageClients") || document.querySelector("[data-action='clients'], #navClientsBtn");
+    if (btn && !btn.dataset.saasHooked) {
+      btn.dataset.saasHooked = "1";
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        openSuperAdminPanel();
+      }, true);
+    }
+    const oldModal = document.getElementById("clientsManagerModal");
+    if (oldModal && oldModal.style.display !== "none" && !oldModal.classList.contains("hidden")) {
+      oldModal.classList.add("hidden");
+      openSuperAdminPanel();
+    }
+  };
+  setInterval(hookClientsBtn, 800);
+
 })();
