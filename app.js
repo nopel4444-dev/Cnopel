@@ -4467,7 +4467,7 @@
     showToast(`تم حذف ${removed.name}`);
   }
 
-  function selectThemePreset(presetId) {
+   function selectThemePreset(presetId) {
     const preset = THEME_PRESETS.find((t) => t.id === presetId) || THEME_PRESETS[0];
     state.appearance.themeId = preset.id;
     state.appearance.primaryColor = preset.primary;
@@ -4476,10 +4476,33 @@
     state.appearance.bgSurface = preset.bgSurface;
     state.appearance.bgCard = preset.bgCard;
     state.appearance.bgInput = preset.bgInput;
+
+    let clickStyle = document.getElementById("user-clicked-theme");
+    if (!clickStyle) {
+      clickStyle = document.createElement("style");
+      clickStyle.id = "user-clicked-theme";
+      document.head.appendChild(clickStyle);
+    }
+    clickStyle.textContent = `
+      :root, html, body {
+        --primary: ${preset.primary} !important;
+        --primary-hover: ${preset.hover} !important;
+        --bg-main: ${preset.bgMain} !important;
+        --bg-surface: ${preset.bgSurface} !important;
+        --bg-card: ${preset.bgCard} !important;
+        --bg-input: ${preset.bgInput} !important;
+      }
+      body { background-color: ${preset.bgMain} !important; }
+    `;
+
+    const tc = document.getElementById("toastContainer");
+    if (tc) tc.innerHTML = "";
+
     saveState();
     renderAll();
     showToast(`تم تغيير لون التطبيق إلى: ${preset.name}`);
   }
+
 
   function renderAlertsAndHeader() {
     applyThemeAndWallpaper();
