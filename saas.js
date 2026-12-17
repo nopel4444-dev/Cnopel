@@ -231,6 +231,22 @@
       const supportPhone = (cfg && cfg.supportPhone) || "";
       setCachedTenantMeta({ tenant, supportPhone, checkedAt: Date.now() });
       enforceTenantRules(tenant, supportPhone);
+          if (tenant) {
+      const displayShopName = (tenant.nameLang === "ar" && tenant.arabicName) ? tenant.arabicName : (tenant.slug || RAW_SHOP);
+      const replaceOzilBrand = () => {
+        if (!displayShopName) return;
+        const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        let n;
+        while ((n = walk.nextNode())) {
+          if (n.nodeValue && n.nodeValue.includes("Ozil PS")) {
+            n.nodeValue = n.nodeValue.replace(/Ozil PS\s*2?/g, displayShopName);
+          }
+        }
+      };
+      replaceOzilBrand();
+      setInterval(replaceOzilBrand, 1200);
+    }
+
     } catch {}
   }
 
@@ -340,6 +356,11 @@
               <option value="4">4 فروع</option>
             </select>
           </div>
+                  <select id="saasNewNameLang" style="width:100%;margin-bottom:10px;padding:10px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;font-weight:700;">
+          <option value="en" selected>🔠 اسم المحل في الواجهة: بالإنجليزي (كود المحل)</option>
+          <option value="ar">🔤 اسم المحل في الواجهة: بالعربي (الاسم العربي)</option>
+        </select>
+
           <button type="button" onclick="window.__saasCreateTenant()" style="width:100%;background:#16a34a;color:#fff;border:none;padding:10px;border-radius:8px;font-weight:800;cursor:pointer;">✅ إنشاء وتفعيل رابط العميل</button>
         </div>
 
@@ -369,6 +390,7 @@
     const arabicName = document.getElementById("saasNewArabic").value.trim();
     const days = Number(document.getElementById("saasNewDays").value || 30);
     const maxBranches = Number(document.getElementById("saasNewBranches").value || 1);
+const nameLang = document.getElementById("saasNewNameLang")?.value || "en";
 
     if (!rawSlug) {
       alert("⚠️ يرجى كتابة كود المحل بالإنجليزي بدون مسافات (مثال: royal)");
@@ -379,6 +401,8 @@
        secretKey: MASTER_PASS,
 
   slug: rawSlug,
+        nameLang,
+
       arabicName: arabicName || rawSlug,
       active: true,
       maxBranches,
