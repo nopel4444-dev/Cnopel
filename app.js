@@ -5169,9 +5169,8 @@
     };
   }
 })();
-    document.addEventListener("click", function (e) {
-        const btn = e.target.closest("#confirmPickBuffetQtyBtn, #sessionBuffetList button, #singleModeBtn, #multiModeBtn, [data-mode]");
-
+      document.addEventListener("click", function (e) {
+    const btn = e.target.closest("#confirmPickBuffetQtyBtn, #sessionBuffetList button");
     if (!btn) return;
     const uid = state.activeSessionUnitId;
     if (!uid) return;
@@ -5181,9 +5180,11 @@
       if (closeX) closeX.click();
       setTimeout(function () {
         openSessionModal(uid);
+        renderAll();
       }, 60);
     }, 50);
   }, false);
+
 
 
 renderAll();
