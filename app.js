@@ -562,7 +562,7 @@
       const cloud = await res.json();
       updateNetworkIndicator("online");
       if (!cloud || !Array.isArray(cloud.units)) {
-        await pushToFirebase();
+        
         return;
       }
       if (!forceRender && Date.now() - lastLocalMutationTs < 4000) return;
@@ -2571,10 +2571,10 @@
         state.pendingCloudPush = false;
         state.activeBranchId = nextBranch;
         try {
-          const prevLock = JSON.parse(localStorage.getItem("CASHIER_LOCK") || "null");
+          const prevLock = JSON.parse(localStorage.getItem(SHOP_STORAGE_PREFIX +"CASHIER_LOCK") || "null");
           if (prevLock) {
             prevLock.branchId = nextBranch;
-            localStorage.setItem("CASHIER_LOCK", JSON.stringify(prevLock));
+            localStorage.setItem(SHOP_STORAGE_PREFIX + "CASHIER_LOCK", JSON.stringify(prevLock));
           }
         } catch {}
         saveLocalAuth();
@@ -2626,7 +2626,8 @@
       await Promise.all(
         branchIds.map(async (bId) => {
           try {
-            const res = await fetch(`${DB_ROOT}/cnopel_sync_${bId}.json?t=${Date.now()}`);
+                        const res = await fetch(`${DB_ROOT}/cnopel_sync_${ACTIVE_SHOP_ID ? ACTIVE_SHOP_ID + "_" : ""}${bId}.json?t=${Date.now()}`);
+
             if (!res.ok) return;
             const data = await res.json();
             if (data && Array.isArray(data.employees)) {
@@ -2698,7 +2699,8 @@
       state.activeBranchId = targetBranchId;
       state.isLoggedIn = true;
 
-      localStorage.setItem(
+      localStorage.setItem(SHOP_STORAGE_PREFIX + 
+
         "CASHIER_LOCK",
         JSON.stringify({
           id: finalId,
@@ -2737,7 +2739,7 @@
 
   function logoutSystem() {
     state.isLoggedIn = false;
-    localStorage.removeItem("CASHIER_LOCK");
+    localStorage.removeItem(SHOP_STORAGE_PREFIX +"CASHIER_LOCK");
 
     saveLocalAuth();
     closeDrawer();
@@ -4027,8 +4029,12 @@
             <div>
               <label style="display:block;font-weight:700;margin-bottom:6px;">نظام المدة</label>
               <select id="cfgSubCycle" class="select">
-                <option value="30_days" ${sub.billingCycle === "30_days" ? "selected" : ""}>30 يوماً</option>
-                <option value="calendar_month" ${sub.billingCycle === "calendar_month" ? "selected" : ""}>حسب أيام الشهر بالضبط</option>
+               
+ <option value="3_days" ${sub.billingCycle === "3_days" ? "selected" : ""}>3 أيام (عرض تجريبي)</option>
+<option value="7_days" ${sub.billingCycle === "7_days" ? "selected" : ""}>7 أيام (أسبوع)</option>
+<option value="30_days" ${sub.billingCycle === "30_days" ? "selected" : ""}>30 يوماً</option>
+<option value="calendar_month" ${sub.billingCycle === "calendar_month" ? "selected" : ""}>نهاية الشهر</option>
+
               </select>
             </div>
             <div style="display:flex;align-items:flex-end;">
@@ -4296,10 +4302,15 @@
       state.subscription.billingCycle = cycle;
 
       if (enabledSub && prevCycle !== cycle) {
-        state.subscription.expiresAt =
-          cycle === "calendar_month"
-            ? getEndOfCurrentMonthTimestamp(Date.now())
-            : addThirtyDaysTimestamp(Date.now());
+          state.subscription.expiresAt =
+    cycle === "3_days"
+      ? Date.now() + 3 * 24 * 60 * 60 * 1000
+      : cycle === "7_days"
+      ? Date.now() + 7 * 24 * 60 * 60 * 1000
+      : cycle === "calendar_month"
+      ? getEndOfCurrentMonthTimestamp(Date.now())
+      : addThirtyDaysTimestamp(Date.now());
+
       }
 
       const allowed = getAvailableBranchesForCurrentMode();
@@ -4316,6 +4327,10 @@
     document.getElementById("btnRenewSubNow")?.addEventListener("click", () => {
       state.subscription.billingCycle = document.getElementById("cfgSubCycle").value;
       renewClientSubscription();
+        const cNow = state.subscription.billingCycle;
+  if (cNow === "3_days") { state.subscription.expiresAt = Date.now() + 3 * 24 * 60 * 60 * 1000; saveState(); renderAll(); }
+  else if (cNow === "7_days") { state.subscription.expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000; saveState(); renderAll(); }
+
     });
 
     document.getElementById("btnResetThemeColor")?.addEventListener("click", () => {
@@ -4701,7 +4716,7 @@
 
   function renderAll() {
   	try {
-  const _lk = JSON.parse(localStorage.getItem("CASHIER_LOCK") || "null");
+  const _lk = JSON.parse(localStorage.getItem(SHOP_STORAGE_PREFIX + "CASHIER_LOCK") || "null");
   if (_lk && _lk.id) {
     state.isLoggedIn = true;
     state.currentEmployeeId = _lk.id;
@@ -5298,79 +5313,7 @@
   };
 // ===== تحديثات: فصل الفروع محلياً + حفظ الثيم السريع + فواصل الرئيسية =====
 (() => {
-  const BASE_KEY = "CNOPEL_SYSTEM_STATE_V8";
-  const getBrKey = (brId) => `${BASE_KEY}_${brId || (authSession && authSession.activeBranchId) || "br-1"}`;
-
-  function syncFastThemeCache() {
-    try {
-      const br = (authSession && authSession.activeBranchId) || "br-1";
-      if (state && state.appearance) {
-        localStorage.setItem(`CNOPEL_FAST_THEME_${br}`, JSON.stringify(state.appearance));
-      }
-    } catch {}
-  }
-
-  // 1. ترقية بيانات الفرع الحالي لمفتاح مستقل لمنع أي تداخل بين الفروع
-  try {
-    const activeBr = (authSession && authSession.activeBranchId) || "br-1";
-    const brSpecificRaw = localStorage.getItem(getBrKey(activeBr));
-    if (brSpecificRaw) {
-      const parsedBr = JSON.parse(brSpecificRaw);
-      if (parsedBr && typeof parsedBr === "object") {
-        state = Object.assign(defaultState(), parsedBr);
-      }
-    } else {
-      localStorage.setItem(getBrKey(activeBr), JSON.stringify(state));
-    }
-    syncFastThemeCache();
-  } catch {}
-
-  // 2. حفظ كل فرع في ذاكرته المستقلة + تحديث الثيم الفوري لمنع وميض الريفريش
-  const _prevSaveState = saveState;
-  saveState = function (skipCloud = false) {
-    try {
-      const activeBr = (authSession && authSession.activeBranchId) || "br-1";
-      localStorage.setItem(getBrKey(activeBr), JSON.stringify(state));
-      syncFastThemeCache();
-      if (!skipCloud && typeof scheduleCloudSync === "function") {
-        scheduleCloudSync();
-      }
-    } catch (e) {
-      _prevSaveState(skipCloud);
-    }
-  };
-
-  // 3. عند تبديل الفرع: تحميل بيانات الفرع الجديد من ذاكرته المستقلة أو تهيئته نظيفاً بدون بقايا الفرع السابق
-  if (typeof switchBranch === "function") {
-    const _prevSwitchBranch = switchBranch;
-    switchBranch = function (targetBranchId) {
-      try {
-        const curBr = (authSession && authSession.activeBranchId) || "br-1";
-        localStorage.setItem(getBrKey(curBr), JSON.stringify(state));
-      } catch {}
-
-      const prevBranches = Array.isArray(state.branches) ? JSON.parse(JSON.stringify(state.branches)) : [];
-      const prevProfile = state.profile ? JSON.parse(JSON.stringify(state.profile)) : {};
-      const prevEdition = state.editionMode;
-
-      try {
-        const nextRaw = localStorage.getItem(getBrKey(targetBranchId));
-        if (nextRaw) {
-          state = Object.assign(defaultState(), JSON.parse(nextRaw));
-        } else {
-          const fresh = defaultState();
-          fresh.branches = prevBranches;
-          fresh.profile = prevProfile;
-          fresh.editionMode = prevEdition;
-          state = fresh;
-        }
-      } catch {}
-
-      _prevSwitchBranch(targetBranchId);
-      syncFastThemeCache();
-      if (typeof applyAppearance === "function") applyAppearance();
-    };
-  }
+  
 
     // 4. تقسيم الرئيسية بفواصل وعناوين صغيرة عند اختيار "الكل" (الأجهزة -> الغرف -> الترابيزات -> الكافيه)
   if (typeof renderHomeView === "function") {
