@@ -2088,17 +2088,17 @@
           }
         };
 
-        document.getElementById("confirmPickBuffetQtyBtn").onclick = () => {
+                document.getElementById("confirmPickBuffetQtyBtn").onclick = () => {
           const ok = addBuffetItemToSession(unitId, prod.id, activeBuffetPickQty);
           if (ok) {
             activeBuffetPickProdId = null;
             activeBuffetPickQty = 1;
-            const addModal = document.getElementById("addBuffetModal");
-            if (addModal && !addModal.classList.contains("hidden")) {
-              renderBuffetCatalogGrid(unitId);
-            }
+            closeAddBuffetModal();
+            openSessionModal(unitId);
           }
         };
+
+
 
         document.getElementById("cancelPickBuffetQtyBtn").onclick = () => {
           activeBuffetPickProdId = null;
