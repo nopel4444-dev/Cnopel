@@ -5439,7 +5439,56 @@
   document.getElementById("btnMenuDrawer")?.addEventListener("click", syncShiftVisibilityNow);
   setInterval(syncShiftVisibilityNow, 800);
 })();
+const __notifiedQrIds = new Set();
+  const __handledQrIds = new Set();
 
+  window.__cnShowToast = showToast;
+  window.__cnQrBridge = {
+    getContext() {
+      const brId = state.activeBranchId || "br-1";
+      const brObj = (state.branches || []).find((b) => b.id === brId);
+      (state.qrOrders || []).forEach((o) => {
+        if (o && o.id && o.status !== "pending") __handledQrIds.add(o.id);
+      });
+      return {
+        baseDb: BASE_DB_ROOT,
+        shopId: ACTIVE_SHOP_ID,
+        branchId: brId,
+        branchName: (brObj && brObj.name) || (state.profile && state.profile.businessName) || "C.Nopel",
+        qrEnabled: Boolean(state.settings && state.settings.qr && state.settings.qr.enabled),
+        units: state.units || [],
+        pendingCount: (state.qrOrders || []).filter((o) => o.status === "pending").length,
+        orders: state.qrOrders || []
+      };
+    },
+    ingestInboxOrders(list) {
+      if (!Array.isArray(list)) return 0;
+      if (!Array.isArray(state.qrOrders)) state.qrOrders = [];
+      const existingMap = new Map(state.qrOrders.map((o) => [o.id, o]));
+      let addedNew = 0;
+      let freshBell = 0;
+      list.forEach((ord) => {
+        if (!ord || !ord.id || ord.status !== "pending") return;
+        if (__handledQrIds.has(ord.id)) return;
+        if (!existingMap.has(ord.id)) {
+          state.qrOrders.unshift(ord);
+          addedNew++;
+          if (!__notifiedQrIds.has(ord.id)) {
+            __notifiedQrIds.add(ord.id);
+            freshBell++;
+          }
+        }
+      });
+      if (addedNew > 0) {
+        if (state.qrOrders.length > 80) state.qrOrders.length = 80;
+        renderAlertsAndHeader();
+        if (freshBell > 0 && typeof window.__onNewQrOrderArrived === "function") {
+          window.__onNewQrOrderArrived(freshBell);
+        }
+      }
+      return addedNew;
+    }
+  };
 
 renderAll();
 })();
