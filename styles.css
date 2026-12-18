@@ -1004,79 +1004,6 @@ input:checked + .slider:before {
   font-size: 0.76rem;
 }
 
-.catalog-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
-  margin-top: 10px;
-}
-
-.catalog-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 11px;
-  text-align: center;
-  cursor: pointer;
-}
-
-.catalog-card.sold-out {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.table-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-th, td { padding: 8px 9px; border-bottom: 1px solid var(--border-subtle); text-align: right; }
-
-.alert-banner {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 12px;
-  border-radius: var(--radius-md);
-  background: var(--warn-soft);
-  border: 1px solid rgba(245, 158, 11, 0.45);
-  color: #fef3c7;
-  font-size: 0.84rem;
-  font-weight: 700;
-  margin-bottom: 8px;
-}
-
-.toast-container {
-  position: fixed;
-  bottom: 72px;
-  left: 14px;
-  z-index: 130;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.toast {
-  background: #1e1638;
-  border: 1px solid var(--border-strong);
-  color: #fff;
-  padding: 9px 13px;
-  border-radius: var(--radius-sm);
-  font-size: 0.84rem;
-  font-weight: 700;
-}
-.shifts-history-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin: 18px 2px 14px;
-}
-
-.shifts-history-title {
-  font-size: 0.96rem;
-  font-weight: 800;
-  color: var(--text-main);
-}
-
 .shift-date-pill {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -1102,4 +1029,509 @@ th, td { padding: 8px 9px; border-bottom: 1px solid var(--border-subtle); text-a
   color: var(--text-muted);
   font-size: 0.88rem;
   padding: 28px 10px;
+}
+
+/* جعل القوائم ونتيجة التاريخ داكنة ومتناسقة مع ألوان البرنامج */
+:root,
+html,
+body,
+select,
+select option,
+input[type="date"] {
+  color-scheme: dark !important;
+}
+select,
+select option {
+  background-color: var(--bg-card, #181428) !important;
+  color: #f8fafc !important;
+}
+/* شبكة أضف بوفيه: 2 في كل صف بالأيقونة والاسم الذهبي */
+#addBuffetBox .catalog-grid,
+.catalog-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+#addBuffetBox .catalog-card,
+.catalog-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  padding: 14px 10px !important;
+  border-radius: 14px !important;
+  background: var(--bg-card, #181428) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  gap: 6px !important;
+  min-height: 82px !important;
+}
+#addBuffetBox .catalog-card > div:first-child {
+  color: #fbbf24 !important;
+  font-weight: 800 !important;
+  font-size: 0.95rem !important;
+}
+/* ===== Animated & Interactive SVG Icon System ===== */
+.cn-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  vertical-align: middle;
+  line-height: 1;
+  transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.2s ease, filter 0.2s ease;
+  will-change: transform;
+}
+
+.cn-ico svg {
+  width: 1.18em;
+  height: 1.18em;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.95;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+
+.cn-ico-sm svg { width: 1em; height: 1em; }
+.cn-ico-lg svg { width: 1.45em; height: 1.45em; }
+.cn-ico-xl svg { width: 1.85em; height: 1.85em; }
+.cn-ico-hero svg { width: 2.2em; height: 2.2em; color: var(--primary); }
+
+.cn-ico-play svg .play-tri { fill: currentColor; }
+.cn-ico-spark svg .sp-star { fill: currentColor; }
+
+.drawer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.drawer-icon.cn-ico {
+  width: 22px;
+  height: 22px;
+}
+
+.unit-cat-anim-ico {
+  color: var(--primary);
+  background: var(--primary-soft);
+  border: 1px solid var(--border-strong);
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+
+.unit-cat-anim-ico svg {
+  width: 15px;
+  height: 15px;
+}
+
+.unit-card.busy .unit-cat-anim-ico {
+  color: #4ade80;
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(34, 197, 94, 0.45);
+}
+
+.unit-card.maintenance-card .unit-cat-anim-ico {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+/* Status Dots & Radar Pulse */
+.cn-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.cn-dot-green {
+  background: #22c55e;
+  box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6);
+  animation: cnRadarPulse 2s infinite;
+}
+.cn-dot-muted { background: #64748b; }
+.cn-dot-red {
+  background: #ef4444;
+  box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6);
+  animation: cnRadarPulseRed 1.8s infinite;
+}
+
+.status-dot-indicator.busy,
+.online-indicator .pulse-dot {
+  animation: cnRadarPulse 2.1s infinite;
+}
+
+/* Hourglass Wrapper */
+.hourglass-badge-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.hourglass-text-only {
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+}
+
+/* Button layout polish for icon + label */
+.btn,
+.start-gradient-btn,
+.refresh-pill-btn,
+.pill-btn,
+.filter-chip,
+.mode-btn,
+.pay-btn,
+.mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* Tap Micro-Bounce */
+.cn-ico.cn-tap-pop {
+  animation: cnTapPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Interactive Hover / Active Micro-Interactions */
+button:hover .cn-ico,
+.drawer-item:hover .cn-ico,
+.unit-card:hover .unit-cat-anim-ico,
+.manage-unit-card:hover .unit-cat-anim-ico,
+.buffet-prod-card:hover .cn-ico,
+.catalog-card:hover .cn-ico,
+.start-choice-card:hover .cn-ico,
+.transfer-unit-row:hover .cn-ico,
+.filter-chip:hover .cn-ico {
+  transform: scale(1.14);
+}
+
+@keyframes cnTapPop {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.8) rotate(-8deg); }
+  75% { transform: scale(1.22) rotate(4deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+@keyframes cnRadarPulse {
+  0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55); }
+  70% { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+}
+
+@keyframes cnRadarPulseRed {
+  0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
+  70% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+/* Sparkle (Brand) */
+.cn-ico-spark .sp-star {
+  transform-origin: center;
+  animation: cnSparkTwinkle 3.4s ease-in-out infinite;
+}
+@keyframes cnSparkTwinkle {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.9; }
+  50% { transform: scale(1.18) rotate(22deg); opacity: 1; filter: drop-shadow(0 0 6px var(--primary)); }
+}
+
+/* Menu Hamburger Morph */
+.cn-ico-menu line {
+  transform-origin: center;
+  transition: transform 0.24s ease, opacity 0.2s ease;
+}
+.menu-trigger-btn:hover .cn-ico-menu .bar-1 { transform: translateX(-2px); }
+.menu-trigger-btn:hover .cn-ico-menu .bar-3 { transform: translateX(2px); }
+.menu-trigger-btn.is-open .cn-ico-menu .bar-1 { transform: translateY(5px) rotate(45deg); }
+.menu-trigger-btn.is-open .cn-ico-menu .bar-2 { opacity: 0; transform: scaleX(0.2); }
+.menu-trigger-btn.is-open .cn-ico-menu .bar-3 { transform: translateY(-5px) rotate(-45deg); }
+
+/* Close X */
+.cn-ico-close .x-cross {
+  transform-origin: center;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+button:hover .cn-ico-close .x-cross { transform: rotate(90deg); }
+
+/* Refresh */
+.cn-ico-refresh .ref-arc {
+  transform-origin: center;
+  transition: transform 0.35s ease;
+}
+.refresh-pill-btn:hover .cn-ico-refresh .ref-arc { transform: rotate(180deg); }
+.cn-ico-refresh.cn-spinning .ref-arc {
+  animation: cnSpin360 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+}
+@keyframes cnSpin360 {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Settings Gear */
+.cn-ico-settings .gear-wheel {
+  transform-origin: 12px 12px;
+  transition: transform 0.45s ease;
+}
+.drawer-item:hover .cn-ico-settings .gear-wheel,
+.filter-chip:hover .cn-ico-settings .gear-wheel {
+  transform: rotate(90deg);
+}
+.drawer-item.active .cn-ico-settings .gear-wheel,
+.filter-chip.active .cn-ico-settings .gear-wheel {
+  animation: cnGearSpin 9s linear infinite;
+}
+@keyframes cnGearSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Clock Hands */
+.cn-ico-clock .clk-min,
+.cn-ico-alarm .clk-min,
+.cn-ico-clock .clk-hour,
+.cn-ico-alarm .clk-hour {
+  transform-origin: 12px 12px;
+}
+.drawer-item:hover .cn-ico-clock .clk-min,
+.drawer-item.active .cn-ico-clock .clk-min,
+.filter-chip.active .cn-ico-clock .clk-min {
+  animation: cnClockTick 3.5s linear infinite;
+}
+@keyframes cnClockTick {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Cafe Rising Steam */
+.cn-ico-cafe .cf-steam { opacity: 0.75; }
+.drawer-item:hover .cn-ico-cafe .steam-1,
+.drawer-item.active .cn-ico-cafe .steam-1,
+.unit-card:hover .cn-ico-cafe .steam-1,
+.cn-ico-cafe.is-live .steam-1 {
+  animation: cnSteamRise 1.6s ease-in-out infinite;
+}
+.drawer-item:hover .cn-ico-cafe .steam-2,
+.drawer-item.active .cn-ico-cafe .steam-2,
+.unit-card:hover .cn-ico-cafe .steam-2,
+.cn-ico-cafe.is-live .steam-2 {
+  animation: cnSteamRise 1.6s ease-in-out 0.45s infinite;
+}
+@keyframes cnSteamRise {
+  0% { transform: translateY(1.5px); opacity: 0.25; }
+  50% { transform: translateY(-2px); opacity: 1; }
+  100% { transform: translateY(-3.5px); opacity: 0; }
+}
+
+/* Gamepad Live / Hover */
+.cn-ico-gamepad .gp-body {
+  transform-origin: center;
+  transition: transform 0.25s ease;
+}
+.drawer-item:hover .cn-ico-gamepad .gp-body,
+.unit-card:hover .cn-ico-gamepad .gp-body,
+.start-choice-card:hover .cn-ico-gamepad .gp-body {
+  transform: rotate(-7deg) scale(1.06);
+}
+.cn-ico-gamepad.is-live .gp-body {
+  animation: cnGamepadFloat 2.6s ease-in-out infinite;
+}
+.cn-ico-gamepad.is-live .gp-btn-1,
+.drawer-item.active .cn-ico-gamepad .gp-btn-1 {
+  animation: cnBtnPulse 1.4s ease-in-out infinite;
+}
+.cn-ico-gamepad.is-live .gp-btn-2,
+.drawer-item.active .cn-ico-gamepad .gp-btn-2 {
+  animation: cnBtnPulse 1.4s ease-in-out 0.7s infinite;
+}
+@keyframes cnGamepadFloat {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-2px) rotate(-4deg); }
+}
+@keyframes cnBtnPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+/* Ping Pong Bounce */
+.cn-ico-pingpong .pp-ball { transform-origin: center; }
+.drawer-item:hover .cn-ico-pingpong .pp-ball,
+.drawer-item.active .cn-ico-pingpong .pp-ball,
+.unit-card:hover .cn-ico-pingpong .pp-ball,
+.cn-ico-pingpong.is-live .pp-ball {
+  animation: cnBallBounce 0.9s ease-in-out infinite;
+}
+@keyframes cnBallBounce {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(-2px, -3px); }
+}
+
+/* Billiard Spin */
+.cn-ico-billiard .bl-inner,
+.cn-ico-billiard .bl-dot {
+  transform-origin: 12px 12px;
+  transition: transform 0.35s ease;
+}
+.unit-card:hover .cn-ico-billiard .bl-inner,
+.cn-ico-billiard.is-live .bl-inner {
+  animation: cnSpin360 4s linear infinite;
+}
+
+/* VIP Room Star */
+.cn-ico-room .rm-star { transform-origin: 12px 3.5px; }
+.drawer-item:hover .cn-ico-room .rm-star,
+.drawer-item.active .cn-ico-room .rm-star,
+.unit-card:hover .cn-ico-room .rm-star,
+.cn-ico-room.is-live .rm-star {
+  animation: cnSparkTwinkle 2s ease-in-out infinite;
+}
+
+/* Charts Bar Wave */
+.cn-ico-chart rect { transform-origin: bottom; }
+.drawer-item:hover .cn-ico-chart .bar-1,
+.drawer-item.active .cn-ico-chart .bar-1 { animation: cnBarGrow 1.1s ease-in-out infinite; }
+.drawer-item:hover .cn-ico-chart .bar-2,
+.drawer-item.active .cn-ico-chart .bar-2 { animation: cnBarGrow 1.1s ease-in-out 0.2s infinite; }
+.drawer-item:hover .cn-ico-chart .bar-3,
+.drawer-item.active .cn-ico-chart .bar-3 { animation: cnBarGrow 1.1s ease-in-out 0.4s infinite; }
+@keyframes cnBarGrow {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.62); }
+}
+
+/* Audit Scan Line */
+.drawer-item:hover .cn-ico-audit .audit-scan,
+.drawer-item.active .cn-ico-audit .audit-scan {
+  animation: cnScanY 1.5s ease-in-out infinite;
+}
+@keyframes cnScanY {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(6px); }
+}
+
+/* QR Laser Beam */
+.cn-ico-qr .qr-beam {
+  stroke: var(--primary);
+  animation: cnQrScan 1.8s ease-in-out infinite;
+}
+@keyframes cnQrScan {
+  0%, 100% { transform: translateY(-6px); opacity: 0.45; }
+  50% { transform: translateY(6px); opacity: 1; }
+}
+
+/* Cart Roll */
+.cn-ico-cart .cart-body {
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.drawer-item:hover .cn-ico-cart .cart-body,
+button:hover .cn-ico-cart .cart-body {
+  transform: translateX(-2.5px);
+}
+
+/* Home Lift */
+.cn-ico-home .home-roof { transition: transform 0.22s ease; }
+.drawer-item:hover .cn-ico-home .home-roof { transform: translateY(-1.5px); }
+
+/* Play & Arrow Nudge */
+.cn-ico-play .play-tri,
+.cn-ico-arrowLeft .arr-l {
+  transition: transform 0.2s ease;
+}
+button:hover .cn-ico-play .play-tri,
+button:hover .cn-ico-arrowLeft .arr-l {
+  transform: translateX(-2.5px);
+}
+
+/* Floating Invoice Gentle Float */
+.floating-invoice-btn .cn-ico-invoice .inv-paper {
+  animation: cnFloatGentle 2.6s ease-in-out infinite;
+}
+@keyframes cnFloatGentle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+/* Hourglass Flip & Urgent Pulse */
+.cn-ico-hourglass .hg-glass { transform-origin: 12px 12px; }
+.cn-ico-hourglass.is-ticking .hg-glass { animation: cnHgFlip 3.2s ease-in-out infinite; }
+.cn-ico-hourglass.is-urgent { color: #f87171; }
+.cn-ico-hourglass.is-urgent .hg-glass { animation: cnUrgentShake 0.9s ease-in-out infinite; }
+@keyframes cnHgFlip {
+  0%, 70% { transform: rotate(0deg); }
+  90%, 100% { transform: rotate(180deg); }
+}
+@keyframes cnUrgentShake {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-10deg) scale(1.1); }
+  75% { transform: rotate(10deg) scale(1.1); }
+}
+
+/* Maintenance Wrench */
+.cn-ico-wrench .wr-tool { transform-origin: 12px 12px; }
+.cn-ico-wrench.is-maint .wr-tool,
+button:hover .cn-ico-wrench .wr-tool {
+  animation: cnWrenchRock 2.2s ease-in-out infinite;
+}
+@keyframes cnWrenchRock {
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: rotate(-16deg); }
+  60% { transform: rotate(12deg); }
+}
+
+/* Trash Lid & Edit Pencil */
+.cn-ico-trash .tr-lid {
+  transform-origin: 6px 6px;
+  transition: transform 0.22s ease;
+}
+button:hover .cn-ico-trash .tr-lid { transform: rotate(-16deg) translateY(-1px); }
+.cn-ico-edit .ed-pen { transition: transform 0.22s ease; }
+button:hover .cn-ico-edit .ed-pen { transform: translate(-1.5px, 1.5px) rotate(-8deg); }
+
+/* Logout Exit Slide */
+.cn-ico-logout .exit-arrow { transition: transform 0.22s ease; }
+button:hover .cn-ico-logout .exit-arrow { transform: translateX(2.5px); }
+
+/* Checkmark Draw Animation */
+.cn-ico-check.cn-draw .chk-mark {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: cnCheckDraw 0.55s ease forwards 0.1s;
+}
+@keyframes cnCheckDraw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* Crown & Globe */
+.cn-ico-crown .crown-gem { animation: cnSparkTwinkle 2.2s ease-in-out infinite; }
+button:hover .cn-ico-globe .globe-ring { animation: cnGlobePulse 1.4s ease-in-out infinite; }
+@keyframes cnGlobePulse {
+  0%, 100% { rx: 4; }
+  50% { rx: 7; }
+}
+
+/* Target & Stopwatch */
+.start-choice-card:hover .cn-ico-target .tgt-core,
+.start-choice-card.active .cn-ico-target .tgt-core {
+  animation: cnBtnPulse 1.1s ease-in-out infinite;
+}
+.start-choice-card.active .cn-ico-stopwatch .sw-hand {
+  transform-origin: 12px 13px;
+  animation: cnClockTick 2.5s linear infinite;
+}
+
+/* Transfer Swap Arrows */
+button:hover .cn-ico-transfer .tr-top { transform: translateX(2px); }
+button:hover .cn-ico-transfer .tr-bot { transform: translateX(-2px); }
+.cn-ico-transfer .tr-top,
+.cn-ico-transfer .tr-bot {
+  transition: transform 0.22s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cn-ico,
+  .cn-ico * {
+    animation: none !important;
+    transition: none !important;
+  }
 }
