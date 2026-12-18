@@ -5412,6 +5412,33 @@
     }
   };
 })();
+// === إخفاء نظام الشيفتات نهائياً من القائمة والصفحة ومنع رجوعه ===
+(() => {
+  function syncShiftVisibilityNow() {
+    const reqShift = Boolean(state.settings?.shiftConfig?.requireShiftEnabled);
+    const hasActiveShift = Boolean(state.activeShift);
+    const showShiftUI = reqShift || hasActiveShift;
+
+    const shiftBtn = document.querySelector('#sideDrawer [data-view="shifts"], .drawer-item[data-view="shifts"]');
+    if (shiftBtn) {
+      shiftBtn.style.setProperty("display", showShiftUI ? "" : "none", "important");
+    }
+
+    if (state.activeMainTab === "shifts" && !showShiftUI) {
+      state.activeMainTab = "home";
+      renderAll();
+    }
+  }
+
+  const _baseRenderAll = renderAll;
+  renderAll = function () {
+    _baseRenderAll();
+    syncShiftVisibilityNow();
+  };
+
+  document.getElementById("btnMenuDrawer")?.addEventListener("click", syncShiftVisibilityNow);
+  setInterval(syncShiftVisibilityNow, 800);
+})();
 
 
 renderAll();
