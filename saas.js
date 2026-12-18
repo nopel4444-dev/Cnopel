@@ -163,9 +163,23 @@
     } catch {}
 
     const daysLeft = Math.ceil((exp - now) / (24 * 60 * 60 * 1000));
-        if (exp > 0 && daysLeft <= 3 && daysLeft >= 0) {
-      showExpiryWarningBar(daysLeft, supportPhone, tenant.arabicName || RAW_SHOP);
-    }
+if (exp > 0 && daysLeft <= 3 && daysLeft >= 0) {
+  const cachedMeta = getCachedTenantMeta();
+  const lastChecked = Number(cachedMeta?.checkedAt || 0);
+  const isOfflineTooLong = !navigator.onLine && (Date.now() - lastChecked > 12 * 60 * 60 * 1000);
+
+  if (isOfflineTooLong) {
+    showLockOverlay(
+      "مطلوب الاتصال بالإنترنت",
+      `أوشك اشتراكك على الانتهاء (متبقي ${daysLeft <= 1 ? "أقل من يوم" : daysLeft + " أيام"}). يرجى تشغيل الإنترنت للتحقق من حالة الاشتراك ومتابعة العمل.`,
+      supportPhone
+    );
+    return;
+  }
+
+  showExpiryWarningBar(daysLeft, supportPhone, tenant.arabicName || RAW_SHOP);
+}
+
 
   }
 
