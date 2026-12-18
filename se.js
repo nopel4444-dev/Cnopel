@@ -1,11 +1,13 @@
-const CACHE_NAME = "cnopel-offline-v2";
+const CACHE_NAME = "cnopel-offline-v3";
 const APP_FILES = [
   "./",
   "./index.html",
+  "./qr.html",
   "./styles.css",
   "./app.js",
   "./saas.js",
-  "./icons.js"
+  "./icons.js",
+  "./qr-system.js"
 ];
 
 self.addEventListener("install", (event) => {
