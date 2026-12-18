@@ -334,7 +334,8 @@ if (exp > 0 && daysLeft <= 3 && daysLeft >= 0) {
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
                   <button type="button" onclick="window.__saasCopyLink('${shopLink}')" style="background:#2563eb;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:700;cursor:pointer;font-size:0.78rem;">📋 نسخ الرابط</button>
-                  <button type="button" onclick="window.__saasRenew('${slug}', 30)" style="background:#16a34a;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:700;cursor:pointer;font-size:0.78rem;">🔄 تجديد 30 يوم</button>
+                                    <button type="button" onclick="window.__saasRenew('${slug}')" style="background:#16a34a;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:700;cursor:pointer;font-size:0.78rem;">🔄 تمديد / تجديد</button>
+
                   <button type="button" onclick="window.__saasToggle('${slug}', ${t.active === false})" style="background:#d97706;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:700;cursor:pointer;font-size:0.78rem;">${t.active === false ? "▶️ تشغيل" : "⏸️ إيقاف"}</button>
                   <button type="button" onclick="window.__saasDelete('${slug}')" style="background:#dc2626;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:700;cursor:pointer;font-size:0.78rem;">🗑️ حذف</button>
                 </div>
@@ -447,16 +448,24 @@ const nameLang = document.getElementById("saasNewNameLang")?.value || "en";
     openSuperAdminPanel();
   };
 
-  window.__saasRenew = async (slug, days) => {
-    const newExp = Date.now() + Number(days || 30) * 24 * 60 * 60 * 1000;
+    window.__saasRenew = async (slug) => {
+    const input = prompt(`أدخل عدد الأيام لتمديد اشتراك (${slug}):\n(مثال: 1 ليوم واحد، 3 لـ 3 أيام، 7 لأسبوع، 30 لشهر)`, "30");
+    if (input === null) return;
+    const days = Number(input.trim());
+    if (!days || days <= 0) {
+      alert("⚠️ يرجى كتابة رقم أيام صحيح أكبر من 0");
+      return;
+    }
+    const newExp = Date.now() + days * 24 * 60 * 60 * 1000;
     await fetch(DB_ROOT + "/saas_registry/tenants/" + slug + ".json", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ secretKey: MASTER_PASS, active: true, expiresAt: newExp })
-
+      body: JSON.stringify({ secretKey: MASTER_PASS, active: true, expiresAt: newExp })
     });
+    alert(`✅ تم تمديد اشتراك (${slug}) لمدة ${days} يوم بنجاح`);
     openSuperAdminPanel();
   };
+
 
   window.__saasToggle = async (slug, nextActive) => {
     await fetch(DB_ROOT + "/saas_registry/tenants/" + slug + ".json", {
