@@ -34,8 +34,7 @@
     const origFetch = window.fetch.bind(window);
     window.fetch = function (input, init) {
       let urlStr = typeof input === "string" ? input : (input && input.url ? input.url : "");
-          if (urlStr.includes("cnopel_sync_") && !urlStr.includes("saas_tenants")) {
-
+      if (urlStr.includes("cnopel_sync_") && !urlStr.includes("saas_tenants")) {
         urlStr = urlStr.replace("cnopel_sync_", "saas_tenants" + SLASH + RAW_SHOP + SLASH + "cnopel_sync_");
         if (typeof input === "string") {
           input = urlStr;
@@ -49,6 +48,7 @@
 
   const SUB_CACHE_KEY = `SAAS_SUB_META_${RAW_SHOP || "owner"}`;
   const TIME_GUARD_KEY = `SAAS_LAST_TIME_${RAW_SHOP || "owner"}`;
+  const POPUP_SEEN_KEY = `SAAS_REMIND_SEEN_${RAW_SHOP || "owner"}`;
 
   function getCachedTenantMeta() {
     try {
@@ -96,9 +96,7 @@
 
     if (checkClockTampering(supportPhone)) return;
 
-            if (!tenant || tenant._deleted) {
-
-
+    if (!tenant || tenant._deleted) {
       showLockOverlay(
         "مطلوب الاتصال بالإنترنت للتفعيل",
         "يرجى الاتصال بالإنترنت مرة واحدة للتحقق من حالة الاشتراك وتفعيل النظام.",
@@ -165,24 +163,29 @@
     } catch {}
 
     const daysLeft = Math.ceil((exp - now) / (24 * 60 * 60 * 1000));
-if (exp > 0 && daysLeft <= 3 && daysLeft >= 0) {
-  const cachedMeta = getCachedTenantMeta();
-  const lastChecked = Number(cachedMeta?.checkedAt || 0);
-  const isOfflineTooLong = !navigator.onLine && (Date.now() - lastChecked > 12 * 60 * 60 * 1000);
+    if (exp > 0 && daysLeft <= 3 && daysLeft >= 0) {
+      const cachedMeta = getCachedTenantMeta();
+      const lastChecked = Number(cachedMeta?.checkedAt || 0);
+      const isOfflineTooLong = !navigator.onLine && (Date.now() - lastChecked > 12 * 60 * 60 * 1000);
 
-  if (isOfflineTooLong) {
-    showLockOverlay(
-      "مطلوب الاتصال بالإنترنت",
-      `أوشك اشتراكك على الانتهاء (متبقي ${daysLeft <= 1 ? "أقل من يوم" : daysLeft + " أيام"}). يرجى تشغيل الإنترنت للتحقق من حالة الاشتراك ومتابعة العمل.`,
-      supportPhone
-    );
-    return;
-  }
+      if (isOfflineTooLong) {
+        showLockOverlay(
+          "مطلوب الاتصال بالإنترنت",
+          `أوشك اشتراكك على الانتهاء (متبقي ${daysLeft <= 1 ? "أقل من يوم" : daysLeft + " أيام"}). يرجى تشغيل الإنترنت للتحقق من حالة الاشتراك ومتابعة العمل.`,
+          supportPhone
+        );
+        return;
+      }
 
-  showExpiryWarningBar(daysLeft, supportPhone, tenant.arabicName || RAW_SHOP);
-}
-
-
+      const shopDisplay = tenant.arabicName || RAW_SHOP;
+      showExpiryWarningBar(daysLeft, supportPhone, shopDisplay);
+      showDailyExpiryPopup(daysLeft, supportPhone, shopDisplay, exp);
+    } else {
+      const warnBar = document.getElementById("saasWarnBar");
+      if (warnBar) warnBar.remove();
+      const remPopup = document.getElementById("saasReminderPopup");
+      if (remPopup) remPopup.remove();
+    }
   }
 
   function showLockOverlay(title, desc, phone) {
@@ -211,7 +214,7 @@ if (exp > 0 && daysLeft <= 3 && daysLeft >= 0) {
     `;
   }
 
-    function showExpiryWarningBar(daysLeft, phone, shopName) {
+  function showExpiryWarningBar(daysLeft, phone, shopName) {
     let bar = document.getElementById("saasWarnBar");
     if (!bar) {
       bar = document.createElement("div");
@@ -231,6 +234,91 @@ if (exp > 0 && daysLeft <= 3 && daysLeft >= 0) {
     `;
   }
 
+  function showDailyExpiryPopup(daysLeft, phone, shopName, expTs) {
+    if (document.getElementById("saasReminderPopup")) return;
+
+    const isLastDay = daysLeft <= 1;
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const seenToken = `${todayIso}_${isLastDay ? "last" : "warn"}`;
+
+    try {
+      if (localStorage.getItem(POPUP_SEEN_KEY) === seenToken) return;
+    } catch {}
+
+    const cleanPhone = String(phone || "").replace(/[^\d]/g, "");
+    const waPhone = cleanPhone.startsWith("01") && cleanPhone.length === 11 ? "2" + cleanPhone : cleanPhone;
+    const daysText = daysLeft === 0
+      ? "ينتهي الاشتراك اليوم!"
+      : isLastDay
+      ? "آخر يوم — أقل من 24 ساعة على الإيقاف"
+      : daysLeft === 2
+      ? "متبقي يومان على الانتهاء"
+      : `متبقي ${daysLeft} أيام على الانتهاء`;
+
+    const msg = encodeURIComponent(
+      `أهلاً، أريد تجديد اشتراك البرنامج لمحل (${shopName || RAW_SHOP}) — ${daysText}.`
+    );
+    const waUrl = waPhone ? ("https:" + SLASH + SLASH + "wa.me" + SLASH + waPhone + "?text=" + msg) : "";
+    const expDateStr = expTs > 0 ? new Date(expTs).toLocaleDateString("ar-EG") : "";
+
+    const modal = document.createElement("div");
+    modal.id = "saasReminderPopup";
+    modal.style.cssText = "position:fixed;inset:0;z-index:99990;background:rgba(6,4,14,0.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:inherit;";
+
+    const borderClr = isLastDay ? "rgba(239,68,68,0.65)" : "rgba(245,158,11,0.55)";
+    const iconBg = isLastDay ? "rgba(239,68,68,0.18)" : "rgba(245,158,11,0.16)";
+    const iconBrd = isLastDay ? "rgba(239,68,68,0.5)" : "rgba(245,158,11,0.45)";
+    const pillClr = isLastDay ? "#fca5a5" : "#fcd34d";
+
+    modal.innerHTML = `
+      <div style="max-width:400px;width:100%;background:var(--bg-surface,#120f1e);border:1px solid ${borderClr};border-radius:20px;padding:22px 18px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.75);color:#f5f3ff;">
+        <div style="width:58px;height:58px;margin:0 auto 12px;border-radius:16px;background:${iconBg};border:1px solid ${iconBrd};display:flex;align-items:center;justify-content:center;font-size:1.75rem;color:${pillClr};">⏳</div>
+
+        <h3 style="font-size:1.18rem;font-weight:800;margin-bottom:8px;color:#fff;">تنبيه قرب انتهاء الاشتراك</h3>
+
+        <div style="display:inline-block;padding:5px 14px;border-radius:999px;background:${iconBg};border:1px solid ${iconBrd};color:${pillClr};font-size:0.84rem;font-weight:800;margin-bottom:10px;">
+          ${daysText}
+        </div>
+
+        <p style="font-size:0.86rem;color:var(--text-muted,#a59cc4);line-height:1.65;margin-bottom:14px;">
+          اشتراك محل <strong style="color:#fff;">(${shopName || RAW_SHOP})</strong>${expDateStr ? ` سينتهي بتاريخ <strong style="color:#fff;">${expDateStr}</strong>` : ""}.<br/>
+          يرجى التجديد قبل الموعد لضمان استمرار النظام بدون توقف.
+        </p>
+
+        ${phone ? `
+          <div style="background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.38);border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:0.85rem;font-weight:800;color:#86efac;">
+            📞 فودافون كاش / إنستاباي: ${phone}
+          </div>
+        ` : ""}
+
+        ${waUrl ? `
+          <a id="saasRemWaBtn" href="${waUrl}" target="_blank" rel="noopener"
+             style="display:block;width:100%;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;text-decoration:none;padding:12px;border-radius:12px;font-weight:800;font-size:0.94rem;margin-bottom:9px;">
+            📲 تواصل واتساب للتجديد الآن
+          </a>
+        ` : ""}
+
+        <button type="button" id="saasRemLaterBtn"
+           style="width:100%;background:var(--bg-card,#181428);border:1px solid rgba(167,139,250,0.22);color:var(--text-main,#f5f3ff);padding:10px;border-radius:12px;font-weight:700;font-size:0.86rem;cursor:pointer;font-family:inherit;">
+          متابعة العمل لاحقاً
+        </button>
+      </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    const dismiss = () => {
+      try {
+        localStorage.setItem(POPUP_SEEN_KEY, seenToken);
+      } catch {}
+      modal.remove();
+    };
+
+    document.getElementById("saasRemLaterBtn")?.addEventListener("click", dismiss);
+    document.getElementById("saasRemWaBtn")?.addEventListener("click", () => {
+      setTimeout(dismiss, 200);
+    });
+  }
 
   async function verifyShopSubscription() {
     if (!RAW_SHOP) return;
@@ -247,38 +335,36 @@ if (exp > 0 && daysLeft <= 3 && daysLeft >= 0) {
       const supportPhone = (cfg && cfg.supportPhone) || "";
       setCachedTenantMeta({ tenant, supportPhone, checkedAt: Date.now() });
       enforceTenantRules(tenant, supportPhone);
-          if (tenant) {
-      const displayShopName = (tenant.nameLang === "ar" && tenant.arabicName) ? tenant.arabicName : (tenant.slug || RAW_SHOP);
-      const replaceOzilBrand = () => {
-        if (!displayShopName) return;
-        const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-        let n;
-        while ((n = walk.nextNode())) {
-          if (n.nodeValue && n.nodeValue.includes("Ozil PS")) {
-            n.nodeValue = n.nodeValue.replace(/Ozil PS\s*2?/g, displayShopName);
-          }
-        }
-      };
-      replaceOzilBrand();
-      setInterval(replaceOzilBrand, 1200);
-            if (Number(tenant.maxBranches || 1) <= 1) {
-        const hideSwitchBranch = () => {
-          document.querySelectorAll("button, a").forEach((el) => {
-            if (el.textContent && el.textContent.includes("تبديل الفرع")) {
-              el.style.display = "none";
+      if (tenant) {
+        const displayShopName = (tenant.nameLang === "ar" && tenant.arabicName) ? tenant.arabicName : (tenant.slug || RAW_SHOP);
+        const replaceOzilBrand = () => {
+          if (!displayShopName) return;
+          const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          let n;
+          while ((n = walk.nextNode())) {
+            if (n.nodeValue && n.nodeValue.includes("Ozil PS")) {
+              n.nodeValue = n.nodeValue.replace(/Ozil PS\s*2?/g, displayShopName);
             }
-          });
+          }
         };
-        hideSwitchBranch();
-        setInterval(hideSwitchBranch, 1200);
+        replaceOzilBrand();
+        setInterval(replaceOzilBrand, 1200);
+        if (Number(tenant.maxBranches || 1) <= 1) {
+          const hideSwitchBranch = () => {
+            document.querySelectorAll("button, a").forEach((el) => {
+              if (el.textContent && el.textContent.includes("تبديل الفرع")) {
+                el.style.display = "none";
+              }
+            });
+          };
+          hideSwitchBranch();
+          setInterval(hideSwitchBranch, 1200);
+        }
       }
-
-    }
-
     } catch {}
   }
 
-   async function openSuperAdminPanel() {
+  async function openSuperAdminPanel() {
     const entered = prompt("🔐 أدخل كلمة مرور لوحة تحكم المبرمج (Super Admin):");
     if (entered !== MASTER_PASS) {
       if (entered !== null) alert("⛔ كلمة المرور غير صحيحة!");
@@ -310,7 +396,6 @@ if (exp > 0 && daysLeft <= 3 && daysLeft >= 0) {
     const baseUrl = window.location.origin + window.location.pathname;
     const keys = Object.keys(tenantsObj).filter((k) => tenantsObj[k] && !tenantsObj[k]._deleted);
 
-
     const rowsHtml = keys.length === 0
       ? `<div style="text-align:center;color:#94a3b8;padding:20px;">لا يوجد عملاء مسجلين بعد. أضف أول عميل من الأعلى!</div>`
       : keys.map((slug) => {
@@ -334,8 +419,7 @@ if (exp > 0 && daysLeft <= 3 && daysLeft >= 0) {
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
                   <button type="button" onclick="window.__saasCopyLink('${shopLink}')" style="background:#2563eb;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:700;cursor:pointer;font-size:0.78rem;">📋 نسخ الرابط</button>
-                                    <button type="button" onclick="window.__saasRenew('${slug}')" style="background:#16a34a;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:700;cursor:pointer;font-size:0.78rem;">🔄 تمديد / تجديد</button>
-
+                  <button type="button" onclick="window.__saasRenew('${slug}')" style="background:#16a34a;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:700;cursor:pointer;font-size:0.78rem;">🔄 تمديد / تجديد</button>
                   <button type="button" onclick="window.__saasToggle('${slug}', ${t.active === false})" style="background:#d97706;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:700;cursor:pointer;font-size:0.78rem;">${t.active === false ? "▶️ تشغيل" : "⏸️ إيقاف"}</button>
                   <button type="button" onclick="window.__saasDelete('${slug}')" style="background:#dc2626;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:700;cursor:pointer;font-size:0.78rem;">🗑️ حذف</button>
                 </div>
@@ -371,10 +455,8 @@ if (exp > 0 && daysLeft <= 3 && daysLeft >= 0) {
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
             <select id="saasNewDays" style="padding:9px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;">
-            
-                            <option value="3">3 أيام (عرض تجريبي)</option>
+              <option value="3">3 أيام (عرض تجريبي)</option>
               <option value="7">7 أيام (فترة تجريبية)</option>
-
               <option value="30" selected>30 يوم (اشتراك شهري)</option>
               <option value="90">90 يوم (3 شهور)</option>
               <option value="365">365 يوم (سنة كاملة)</option>
@@ -386,10 +468,10 @@ if (exp > 0 && daysLeft <= 3 && daysLeft >= 0) {
               <option value="4">4 فروع</option>
             </select>
           </div>
-                  <select id="saasNewNameLang" style="width:100%;margin-bottom:10px;padding:10px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;font-weight:700;">
-          <option value="en" selected>🔠 اسم المحل في الواجهة: بالإنجليزي (كود المحل)</option>
-          <option value="ar">🔤 اسم المحل في الواجهة: بالعربي (الاسم العربي)</option>
-        </select>
+          <select id="saasNewNameLang" style="width:100%;margin-bottom:10px;padding:10px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;font-weight:700;">
+            <option value="en" selected>🔠 اسم المحل في الواجهة: بالإنجليزي (كود المحل)</option>
+            <option value="ar">🔤 اسم المحل في الواجهة: بالعربي (الاسم العربي)</option>
+          </select>
 
           <button type="button" onclick="window.__saasCreateTenant()" style="width:100%;background:#16a34a;color:#fff;border:none;padding:10px;border-radius:8px;font-weight:800;cursor:pointer;">✅ إنشاء وتفعيل رابط العميل</button>
         </div>
@@ -420,7 +502,7 @@ if (exp > 0 && daysLeft <= 3 && daysLeft >= 0) {
     const arabicName = document.getElementById("saasNewArabic").value.trim();
     const days = Number(document.getElementById("saasNewDays").value || 30);
     const maxBranches = Number(document.getElementById("saasNewBranches").value || 1);
-const nameLang = document.getElementById("saasNewNameLang")?.value || "en";
+    const nameLang = document.getElementById("saasNewNameLang")?.value || "en";
 
     if (!rawSlug) {
       alert("⚠️ يرجى كتابة كود المحل بالإنجليزي بدون مسافات (مثال: royal)");
@@ -428,11 +510,9 @@ const nameLang = document.getElementById("saasNewNameLang")?.value || "en";
     }
 
     const payload = {
-       secretKey: MASTER_PASS,
-
-  slug: rawSlug,
-        nameLang,
-
+      secretKey: MASTER_PASS,
+      slug: rawSlug,
+      nameLang,
       arabicName: arabicName || rawSlug,
       active: true,
       maxBranches,
@@ -448,7 +528,7 @@ const nameLang = document.getElementById("saasNewNameLang")?.value || "en";
     openSuperAdminPanel();
   };
 
-    window.__saasRenew = async (slug) => {
+  window.__saasRenew = async (slug) => {
     const input = prompt(`أدخل عدد الأيام لتمديد اشتراك (${slug}):\n(مثال: 1 ليوم واحد، 3 لـ 3 أيام، 7 لأسبوع، 30 لشهر)`, "30");
     if (input === null) return;
     const days = Number(input.trim());
@@ -466,18 +546,16 @@ const nameLang = document.getElementById("saasNewNameLang")?.value || "en";
     openSuperAdminPanel();
   };
 
-
   window.__saasToggle = async (slug, nextActive) => {
     await fetch(DB_ROOT + "/saas_registry/tenants/" + slug + ".json", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-           body: JSON.stringify({ secretKey: MASTER_PASS, active: Boolean(nextActive) })
-
+      body: JSON.stringify({ secretKey: MASTER_PASS, active: Boolean(nextActive) })
     });
     openSuperAdminPanel();
   };
 
-      window.__saasDelete = async (slug) => {
+  window.__saasDelete = async (slug) => {
     if (!confirm(`هل أنت متأكد من حذف العميل (${slug}) نهائياً؟`)) return;
     try {
       const urlRegistry = `${DB_ROOT}/saas_registry/tenants/${slug}.json`;
@@ -505,8 +583,6 @@ const nameLang = document.getElementById("saasNewNameLang")?.value || "en";
     }
   };
 
-
-
   if (IS_ADMIN_ROUTE) {
     setTimeout(openSuperAdminPanel, 300);
   } else if (RAW_SHOP) {
@@ -527,9 +603,8 @@ const nameLang = document.getElementById("saasNewNameLang")?.value || "en";
       openSuperAdminPanel();
     }
   });
-    
-  
-      document.addEventListener("click", (e) => {
+
+  document.addEventListener("click", (e) => {
     const btn = e.target.closest("button, a, div");
     if (btn && btn.textContent && btn.textContent.includes("إدارة العملاء") && !btn.closest("#superAdminModal")) {
       e.preventDefault();
@@ -537,6 +612,4 @@ const nameLang = document.getElementById("saasNewNameLang")?.value || "en";
       openSuperAdminPanel();
     }
   }, true);
-
-
 })();
