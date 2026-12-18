@@ -5385,6 +5385,33 @@
     }, 50);
   }, false);
 
+// === إخفاء نظام الشيفتات بالكامل من القائمة والصفحة عند إيقافه ===
+(() => {
+  const _baseRenderAll = renderAll;
+  renderAll = function () {
+    _baseRenderAll();
+
+    const reqShift = Boolean(state.settings?.shiftConfig?.requireShiftEnabled);
+    const hasActiveShift = Boolean(state.activeShift);
+    const showShiftUI = reqShift || hasActiveShift;
+
+    // 1. إخفاء زر الشيفت من القائمة الجانبية تماماً عند إيقاف النظام
+    const shiftBtn = document.querySelector('#sideDrawer [data-view="shifts"], .drawer-item[data-view="shifts"]');
+    if (shiftBtn) {
+      shiftBtn.style.setProperty("display", showShiftUI ? "" : "none", "important");
+    }
+
+    // 2. لو المستخدم فاتح صفحة الشيفت والنظام مقفول -> إخفاء كارت "بدء الشيفت"
+    if (state.activeMainTab === "shifts" && !showShiftUI) {
+      const mainEl = document.getElementById("mainContent");
+      const startBtn = mainEl?.querySelector('button[onclick*="openNewShift"]');
+      if (startBtn) {
+        const card = startBtn.closest(".panel");
+        if (card) card.remove();
+      }
+    }
+  };
+})();
 
 
 renderAll();
