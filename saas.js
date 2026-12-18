@@ -465,14 +465,39 @@ const nameLang = document.getElementById("saasNewNameLang")?.value || "en";
     openSuperAdminPanel();
   };
 
-  window.__saasDelete = async (slug) => {
-    if (!confirm("هل أنت متأكد من حذف العميل (" + slug + ") وكل بياناته نهائياً؟")) return;
-    await Promise.all([
-      fetch(DB_ROOT + "/saas_registry/tenants/" + slug + ".json", { method: "DELETE" }),
-      fetch(DB_ROOT + "/saas_tenants/" + slug + ".json", { method: "DELETE" })
-    ]);
-    openSuperAdminPanel();
+    window.__saasDelete = async (slug) => {
+    try {
+      const [res1] = await Promise.all([
+        fetch(DB_ROOT + "/saas_registry/tenants/" + slug + ".json", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ secretKey: MASTER_PASS })
+        }),
+        fetch(DB_ROOT + "/saas_tenants/" + slug + ".json", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ secretKey: MASTER_PASS })
+        })
+      ]);
+
+      if (!res1.ok) {
+        await fetch(DB_ROOT + "/saas_registry/tenants/" + slug + ".json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: "null"
+        });
+      }
+
+      const btn = document.querySelector(`button[onclick*="'${slug}'"][onclick*="__saasDelete"]`);
+      const card = btn ? btn.closest("div[style*='border-radius:12px']") : null;
+      if (card) card.remove();
+
+      alert("✅ تم حذف العميل (" + slug + ") بنجاح");
+    } catch (err) {
+      alert("❌ حدث خطأ أثناء الحذف: " + err.message);
+    }
   };
+
 
   if (IS_ADMIN_ROUTE) {
     setTimeout(openSuperAdminPanel, 300);
