@@ -1,4 +1,4 @@
-const CACHE_NAME = "cnopel-offline-v9";
+const CACHE_NAME = "cnopel-auto-cache";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -36,8 +36,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // جلب أحدث ملف دائماً من السيرفر أولاً وتحديث الكاش تلقائياً
   event.respondWith(
-    fetch(event.request, { cache: "no-store" })
+    fetch(event.request, { cache: "reload" })
       .then((res) => {
         if (res && res.status === 200) {
           const copy = res.clone();
@@ -45,6 +46,8 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request, { ignoreSearch: true }).then((cached) => cached || caches.match("./index.html")))
+      .catch(() =>
+        caches.match(event.request, { ignoreSearch: true }).then((cached) => cached || caches.match("./index.html"))
+      )
   );
 });
