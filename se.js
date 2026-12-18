@@ -1,10 +1,11 @@
-const CACHE_NAME = "cnopel-offline-v1";
+const CACHE_NAME = "cnopel-offline-v2";
 const APP_FILES = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
-  "./saas.js"
+  "./saas.js",
+  "./icons.js"
 ];
 
 self.addEventListener("install", (event) => {
@@ -44,6 +45,8 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match("./index.html")))
+      .catch(() =>
+        caches.match(event.request, { ignoreSearch: true }).then((cached) => cached || caches.match("./index.html"))
+      )
   );
 });
