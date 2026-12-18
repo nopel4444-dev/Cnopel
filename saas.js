@@ -96,7 +96,9 @@
 
     if (checkClockTampering(supportPhone)) return;
 
-    if (!tenant) {
+            if (!tenant || tenant._deleted) {
+
+
       showLockOverlay(
         "مطلوب الاتصال بالإنترنت للتفعيل",
         "يرجى الاتصال بالإنترنت مرة واحدة للتحقق من حالة الاشتراك وتفعيل النظام.",
@@ -306,7 +308,8 @@ if (exp > 0 && daysLeft <= 3 && daysLeft >= 0) {
     } catch {}
 
     const baseUrl = window.location.origin + window.location.pathname;
-    const keys = Object.keys(tenantsObj);
+    const keys = Object.keys(tenantsObj).filter((k) => tenantsObj[k] && !tenantsObj[k]._deleted);
+
 
     const rowsHtml = keys.length === 0
       ? `<div style="text-align:center;color:#94a3b8;padding:20px;">لا يوجد عملاء مسجلين بعد. أضف أول عميل من الأعلى!</div>`
@@ -465,38 +468,34 @@ const nameLang = document.getElementById("saasNewNameLang")?.value || "en";
     openSuperAdminPanel();
   };
 
-    window.__saasDelete = async (slug) => {
+      window.__saasDelete = async (slug) => {
+    if (!confirm(`هل أنت متأكد من حذف العميل (${slug}) نهائياً؟`)) return;
     try {
-      const [res1] = await Promise.all([
-        fetch(DB_ROOT + "/saas_registry/tenants/" + slug + ".json", {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ secretKey: MASTER_PASS })
-        }),
-        fetch(DB_ROOT + "/saas_tenants/" + slug + ".json", {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ secretKey: MASTER_PASS })
-        })
-      ]);
+      const urlRegistry = `${DB_ROOT}/saas_registry/tenants/${slug}.json`;
+      const urlTenantData = `${DB_ROOT}/saas_tenants/${slug}.json`;
+
+      let res1 = await fetch(urlRegistry, { method: "DELETE" });
+      await fetch(urlTenantData, { method: "DELETE" }).catch(() => {});
 
       if (!res1.ok) {
-        await fetch(DB_ROOT + "/saas_registry/tenants/" + slug + ".json", {
+        await fetch(urlRegistry, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: "null"
+          body: JSON.stringify({ secretKey: MASTER_PASS, active: false, _deleted: true })
         });
+        await fetch(urlRegistry, { method: "DELETE" }).catch(() => {});
       }
 
       const btn = document.querySelector(`button[onclick*="'${slug}'"][onclick*="__saasDelete"]`);
       const card = btn ? btn.closest("div[style*='border-radius:12px']") : null;
       if (card) card.remove();
 
-      alert("✅ تم حذف العميل (" + slug + ") بنجاح");
+      alert("✅ تم حذف العميل (" + slug + ") نهائياً");
     } catch (err) {
       alert("❌ حدث خطأ أثناء الحذف: " + err.message);
     }
   };
+
 
 
   if (IS_ADMIN_ROUTE) {
