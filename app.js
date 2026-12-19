@@ -33,6 +33,66 @@
 
   const STORAGE_KEY = SHOP_STORAGE_PREFIX + "CNOPEL_SYSTEM_STATE_V8";
   const LOCAL_AUTH_KEY = SHOP_STORAGE_PREFIX + "CNOPEL_LOCAL_AUTH_V8";
+  const MEDIA_STORAGE_KEY = STORAGE_KEY + "_MEDIA";
+  const BACKUP_SUFFIX = "_BACKUP";
+  const IDB_NAME = SHOP_STORAGE_PREFIX + "CNOPEL_OFFLINE_DB_V1";
+  const IDB_STORE = "kv";
+
+  function getBranchStorageKey(branchId) {
+    return `${STORAGE_KEY}_${branchId || "br-1"}`;
+  }
+
+  function readStorageJson(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw || raw === "null" || raw === "undefined") return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function openOfflineDb() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error("No IDB"));
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function idbSet(key, val) {
+    try {
+      const db = await openOfflineDb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).put(val, key);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch {}
+  }
+
+  async function idbGet(key) {
+    try {
+      const db = await openOfflineDb();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, "readonly");
+        const req = tx.objectStore(IDB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result ?? null);
+        req.onerror = () => reject(req.error);
+      });
+    } catch {
+      return null;
+    }
+  }
 
 
   const THEME_PRESETS = [
@@ -382,7 +442,8 @@
     return merged;
   }
 
-      function saveLocalAuth() {
+      
+    function saveLocalAuth() {
     try {
       const emp = (state.employees || []).find((e) => e.id === state.currentEmployeeId);
       localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify({
@@ -390,16 +451,123 @@
         currentRole: state.currentRole,
         currentEmployeeId: state.currentEmployeeId,
         currentEmployeeName: emp ? emp.name : (state.currentEmployeeName || ""),
-        activeBranchId: state.activeBranchId
+        activeBranchId: state.activeBranchId,
+        activeMainTab: state.activeMainTab || "home",
+        activeUnitFilter: state.activeUnitFilter || "الكل",
+        activeSettingsTab: state.activeSettingsTab || "profile",
+        buffetCategoryFilter: state.buffetCategoryFilter || "الكل",
+        reportFilterMode: state.reportFilterMode || "day",
+        reportSelectedDate: state.reportSelectedDate || new Date().toISOString().slice(0, 10),
+        shiftHistoryDateFilter: state.shiftHistoryDateFilter || new Date().toISOString().slice(0, 10)
       }));
     } catch {}
   }
 
+  function persistStateLocally(targetState = state) {
+    if (!targetState || typeof targetState !== "object") return;
+    targetState.localSavedAt = Date.now();
+    const branchId = targetState.activeBranchId || "br-1";
+    const branchKey = getBranchStorageKey(branchId);
+
+    const mediaPayload = {
+      ownerOnlyWallpaperDataUrl: targetState.appearance?.ownerOnlyWallpaperDataUrl || "",
+      venuePhotos: Array.isArray(targetState.settings?.venue?.photos) ? targetState.settings.venue.photos : []
+    };
+
+    const slimCopy = {
+      ...targetState,
+      appearance: { ...(targetState.appearance || {}), ownerOnlyWallpaperDataUrl: "" },
+      settings: {
+        ...(targetState.settings || {}),
+        venue: { ...(targetState.settings?.venue || {}), photos: [] }
+      }
+    };
+
+    const slimJson = JSON.stringify(slimCopy);
+    try { localStorage.setItem(branchKey, slimJson); } catch {}
+    try { localStorage.setItem(STORAGE_KEY, slimJson); } catch {}
+    try { localStorage.setItem(branchKey + BACKUP_SUFFIX, slimJson); } catch {}
+    try {
+      if (mediaPayload.ownerOnlyWallpaperDataUrl || mediaPayload.venuePhotos.length > 0) {
+        localStorage.setItem(MEDIA_STORAGE_KEY, JSON.stringify(mediaPayload));
+      } else {
+        localStorage.removeItem(MEDIA_STORAGE_KEY);
+      }
+    } catch {}
+
+    try {
+      idbSet(branchKey, structuredClone(targetState));
+      idbSet(STORAGE_KEY, structuredClone(targetState));
+    } catch {}
+  }
+
+  async function hydrateFromIndexedDB() {
+    const branchId = state.activeBranchId || "br-1";
+    const branchKey = getBranchStorageKey(branchId);
+    const idbData = (await idbGet(branchKey)) || (await idbGet(STORAGE_KEY));
+    if (!idbData || typeof idbData !== "object") return;
+
+    const idbTs = Number(idbData.localSavedAt || 0);
+    const memTs = Number(state.localSavedAt || 0);
+    const hasLocal = Boolean(readStorageJson(branchKey) || readStorageJson(STORAGE_KEY));
+
+    if (!hasLocal || idbTs > memTs) {
+      const auth = readStorageJson(LOCAL_AUTH_KEY) || {};
+      state = mergeLoadedState({
+        ...idbData,
+        isLoggedIn: auth.isLoggedIn !== undefined ? Boolean(auth.isLoggedIn) : state.isLoggedIn,
+        currentRole: auth.currentRole || state.currentRole,
+        currentEmployeeId: auth.currentEmployeeId || state.currentEmployeeId,
+        currentEmployeeName: auth.currentEmployeeName || state.currentEmployeeName,
+        activeBranchId: auth.activeBranchId || state.activeBranchId,
+        activeMainTab: auth.activeMainTab || state.activeMainTab,
+        activeUnitFilter: auth.activeUnitFilter || state.activeUnitFilter,
+        activeSettingsTab: auth.activeSettingsTab || state.activeSettingsTab,
+        buffetCategoryFilter: auth.buffetCategoryFilter || state.buffetCategoryFilter,
+        reportFilterMode: auth.reportFilterMode || state.reportFilterMode,
+        reportSelectedDate: auth.reportSelectedDate || state.reportSelectedDate,
+        shiftHistoryDateFilter: auth.shiftHistoryDateFilter || state.shiftHistoryDateFilter
+      });
+      renderAll();
+    } else {
+      let mediaChanged = false;
+      if (!state.appearance.ownerOnlyWallpaperDataUrl && idbData.appearance?.ownerOnlyWallpaperDataUrl) {
+        state.appearance.ownerOnlyWallpaperDataUrl = idbData.appearance.ownerOnlyWallpaperDataUrl;
+        mediaChanged = true;
+      }
+      if ((!state.settings.venue.photos || state.settings.venue.photos.length === 0) && Array.isArray(idbData.settings?.venue?.photos) && idbData.settings.venue.photos.length > 0) {
+        state.settings.venue.photos = idbData.settings.venue.photos;
+        mediaChanged = true;
+      }
+      if (mediaChanged) renderAll();
+    }
+  }
+
   function loadState() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      const base = raw ? mergeLoadedState(JSON.parse(raw)) : structuredClone(DEFAULT_STATE);
-            if (ACTIVE_SHOP_ID && !raw) {
+      const auth = readStorageJson(LOCAL_AUTH_KEY);
+      const activeBranchId = (auth && auth.activeBranchId) || "br-1";
+      const branchKey = getBranchStorageKey(activeBranchId);
+
+      const parsed =
+        readStorageJson(branchKey) ||
+        readStorageJson(branchKey + BACKUP_SUFFIX) ||
+        readStorageJson(STORAGE_KEY) ||
+        readStorageJson(STORAGE_KEY + BACKUP_SUFFIX);
+
+      const base = parsed ? mergeLoadedState(parsed) : structuredClone(DEFAULT_STATE);
+
+      const mediaSaved = readStorageJson(MEDIA_STORAGE_KEY);
+      if (mediaSaved) {
+        if (!base.appearance.ownerOnlyWallpaperDataUrl && mediaSaved.ownerOnlyWallpaperDataUrl) {
+          base.appearance.ownerOnlyWallpaperDataUrl = mediaSaved.ownerOnlyWallpaperDataUrl;
+        }
+        if ((!Array.isArray(base.settings.venue.photos) || base.settings.venue.photos.length === 0) && Array.isArray(mediaSaved.venuePhotos)) {
+          base.settings.venue.photos = mediaSaved.venuePhotos;
+        }
+      }
+
+      if (ACTIVE_SHOP_ID && !parsed) {
         let tenantCreds = null;
         try {
           tenantCreds = JSON.parse(localStorage.getItem(`SAAS_TENANT_CREDS_${ACTIVE_SHOP_ID}`) || "null");
@@ -417,10 +585,7 @@
         base.employees = [{ id: "emp-owner", name: defUser, role: "owner", pin: defPass, permissions: { ...DEFAULT_PERMISSIONS } }];
       }
 
-
-      const authRaw = localStorage.getItem(LOCAL_AUTH_KEY);
-      if (authRaw) {
-        const auth = JSON.parse(authRaw);
+      if (auth) {
         base.isLoggedIn = Boolean(auth.isLoggedIn);
         if (auth.activeBranchId) base.activeBranchId = auth.activeBranchId;
         if (auth.currentEmployeeId) base.currentEmployeeId = auth.currentEmployeeId;
@@ -428,21 +593,24 @@
           base.currentRole = auth.currentRole === "owner" ? "owner" : "cashier";
         }
         if (auth.currentEmployeeName) base.currentEmployeeName = auth.currentEmployeeName;
-      }
-            else if (ACTIVE_SHOP_ID) {
+        if (auth.activeMainTab) base.activeMainTab = auth.activeMainTab;
+        if (auth.activeUnitFilter) base.activeUnitFilter = auth.activeUnitFilter;
+        if (auth.activeSettingsTab) base.activeSettingsTab = auth.activeSettingsTab;
+        if (auth.buffetCategoryFilter) base.buffetCategoryFilter = auth.buffetCategoryFilter;
+        if (auth.reportFilterMode) base.reportFilterMode = auth.reportFilterMode;
+        if (auth.reportSelectedDate) base.reportSelectedDate = auth.reportSelectedDate;
+        if (auth.shiftHistoryDateFilter) base.shiftHistoryDateFilter = auth.shiftHistoryDateFilter;
+      } else if (ACTIVE_SHOP_ID) {
         base.isLoggedIn = false;
       }
-
 
       return base;
     } catch {
       return structuredClone(DEFAULT_STATE);
     }
   }
-
-
   function getSharedCloudPayload() {
-    const { pendingCloudPush, ...restState } = state;
+    const { pendingCloudPush, localSavedAt, ...restState } = state;
     return {
       updatedAt: Date.now(),
       editionMode: restState.editionMode,
@@ -470,11 +638,8 @@
     if (!navigator.onLine || status === "offline") {
       dot.style.background = "#f59e0b";
       dot.style.boxShadow = "0 0 8px #f59e0b";
-          txt.textContent = "أوفلاين";
-
+      txt.textContent = "أوفلاين";
       txt.style.color = "#fbbf24";
-    
-    
     } else {
       dot.style.background = "#22c55e";
       dot.style.boxShadow = "0 0 8px #22c55e";
@@ -485,9 +650,7 @@
 
   async function pushToFirebase() {
     state.pendingCloudPush = true;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {}
+    persistStateLocally(state);
 
     if (!navigator.onLine) {
       updateNetworkIndicator("offline");
@@ -522,9 +685,7 @@
         appearance: payload.appearance,
         lastClosedInvoice: payload.lastClosedInvoice
       });
-            const res = await fetch(`${DB_ROOT}/cnopel_sync_${ACTIVE_SHOP_ID ? ACTIVE_SHOP_ID + "_" : ""}${branchKey}.json`, {
-
-
+      const res = await fetch(`${DB_ROOT}/cnopel_sync_${ACTIVE_SHOP_ID ? ACTIVE_SHOP_ID + "_" : ""}${branchKey}.json`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -532,16 +693,12 @@
       });
       if (!res.ok) throw new Error("Sync failed");
       state.pendingCloudPush = false;
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch {}
+      persistStateLocally(state);
       updateNetworkIndicator("online");
       return true;
     } catch {
       state.pendingCloudPush = true;
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch {}
+      persistStateLocally(state);
       updateNetworkIndicator("offline");
       return false;
     } finally {
@@ -556,33 +713,25 @@
       updateNetworkIndicator("offline");
       return;
     }
-        if (state.pendingCloudPush) {
+    if (state.pendingCloudPush) {
       await pushToFirebase();
       return;
     }
     if (isPushingCloud) return;
-        if (typeof isOwner === "function" && isOwner() && Date.now() - lastLocalMutationTs < 15000) return;
+    if (typeof isOwner === "function" && isOwner() && Date.now() - lastLocalMutationTs < 15000) return;
     if (!forceRender && Date.now() - lastLocalMutationTs < 4000) return;
-
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 5000);
     try {
       const branchKey = state.activeBranchId || "br-1";
-            const res = await fetch(`${DB_ROOT}/cnopel_sync_${ACTIVE_SHOP_ID ? ACTIVE_SHOP_ID + "_" : ""}${branchKey}.json?t=${Date.now()}`, {
-
-
-
-
+      const res = await fetch(`${DB_ROOT}/cnopel_sync_${ACTIVE_SHOP_ID ? ACTIVE_SHOP_ID + "_" : ""}${branchKey}.json?t=${Date.now()}`, {
         signal: controller.signal
       });
       if (!res.ok) return;
       const cloud = await res.json();
       updateNetworkIndicator("online");
-      if (!cloud || !Array.isArray(cloud.units)) {
-        
-        return;
-      }
+      if (!cloud || !Array.isArray(cloud.units)) return;
       if (!forceRender && Date.now() - lastLocalMutationTs < 4000) return;
       const incomingHash = JSON.stringify({
         editionMode: cloud.editionMode,
@@ -602,33 +751,25 @@
       });
       if (incomingHash !== lastCloudHash || forceRender) {
         lastCloudHash = incomingHash;
-        const keepLoggedIn = state.isLoggedIn;
-        const keepRole = state.currentRole;
-        const keepEmpId = state.currentEmployeeId;
-                const keepTab = state.activeMainTab;
-
-        const keepFilter = state.activeUnitFilter;
-        const keepSettingsTab = state.activeSettingsTab;
-        const keepModalUnit = state.activeSessionUnitId;
-        const keepPay = state.selectedPaymentMethod;
-        const keepBranch = state.activeBranchId;
-        const keepLocalLastClosed = lastClosedInvoiceSession;
-
         state = mergeLoadedState({
           ...cloud,
-          lastClosedInvoice: keepLocalLastClosed || cloud.lastClosedInvoice || null,
+          lastClosedInvoice: lastClosedInvoiceSession || cloud.lastClosedInvoice || null,
           pendingCloudPush: false,
-          isLoggedIn: keepLoggedIn,
-          currentRole: keepRole,
-          currentEmployeeId: keepEmpId,
-          activeMainTab: keepTab,
-          activeUnitFilter: keepFilter,
-          activeSettingsTab: keepSettingsTab,
-          activeSessionUnitId: keepModalUnit,
-          selectedPaymentMethod: keepPay,
-          activeBranchId: keepBranch
+          isLoggedIn: state.isLoggedIn,
+          currentRole: state.currentRole,
+          currentEmployeeId: state.currentEmployeeId,
+          activeMainTab: state.activeMainTab,
+          activeUnitFilter: state.activeUnitFilter,
+          activeSettingsTab: state.activeSettingsTab,
+          buffetCategoryFilter: state.buffetCategoryFilter,
+          reportFilterMode: state.reportFilterMode,
+          reportSelectedDate: state.reportSelectedDate,
+          shiftHistoryDateFilter: state.shiftHistoryDateFilter,
+          activeSessionUnitId: state.activeSessionUnitId,
+          selectedPaymentMethod: state.selectedPaymentMethod,
+          activeBranchId: state.activeBranchId
         });
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        persistStateLocally(state);
         renderAll();
         if (state.activeSessionUnitId) {
           const u = state.units.find((x) => x.id === state.activeSessionUnitId);
@@ -644,13 +785,9 @@
   }
 
   function saveState() {
-  	  
-
     lastLocalMutationTs = Date.now();
     state.pendingCloudPush = true;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {}
+    persistStateLocally(state);
     saveLocalAuth();
     updateNetworkIndicator();
     if (pendingPushTimer) clearTimeout(pendingPushTimer);
@@ -660,6 +797,16 @@
     }, 60);
   }
 
+  function flushOfflineStateNow() {
+    saveLocalAuth();
+    persistStateLocally(state);
+  }
+  window.addEventListener("pagehide", flushOfflineStateNow);
+  window.addEventListener("beforeunload", flushOfflineStateNow);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushOfflineStateNow();
+  });
+
   window.addEventListener("online", () => {
     updateNetworkIndicator("syncing");
     pushToFirebase().then((pushed) => {
@@ -668,6 +815,7 @@
     });
   });
   window.addEventListener("offline", () => {
+    flushOfflineStateNow();
     updateNetworkIndicator("offline");
     showToast("انقطع الاتصال — العمل مستمر محلياً وسيتم الرفع عند عودة النت");
   });
@@ -2590,24 +2738,50 @@
           clearTimeout(pendingPushTimer);
           pendingPushTimer = null;
         }
+        persistStateLocally(state);
         const nextBranch = selectedBranch || "br-1";
-        state.pendingCloudPush = false;
         state.activeBranchId = nextBranch;
         try {
-          const prevLock = JSON.parse(localStorage.getItem(SHOP_STORAGE_PREFIX +"CASHIER_LOCK") || "null");
+          const prevLock = JSON.parse(localStorage.getItem(SHOP_STORAGE_PREFIX + "CASHIER_LOCK") || "null");
           if (prevLock) {
             prevLock.branchId = nextBranch;
             localStorage.setItem(SHOP_STORAGE_PREFIX + "CASHIER_LOCK", JSON.stringify(prevLock));
           }
         } catch {}
         saveLocalAuth();
+
+        const cachedBranch =
+          readStorageJson(getBranchStorageKey(nextBranch)) ||
+          readStorageJson(getBranchStorageKey(nextBranch) + BACKUP_SUFFIX);
+
+        if (cachedBranch) {
+          state = mergeLoadedState({
+            ...cachedBranch,
+            isLoggedIn: state.isLoggedIn,
+            currentRole: state.currentRole,
+            currentEmployeeId: state.currentEmployeeId,
+            currentEmployeeName: state.currentEmployeeName,
+            activeBranchId: nextBranch,
+            activeMainTab: state.activeMainTab,
+            activeUnitFilter: state.activeUnitFilter,
+            activeSettingsTab: state.activeSettingsTab
+          });
+        } else {
+          state.pendingCloudPush = false;
+        }
+
         lastCloudHash = "";
         closeLoginModal();
-        await pullFromFirebase(true);
+        if (navigator.onLine) {
+          await pullFromFirebase(true);
+        } else {
+          await hydrateFromIndexedDB();
+        }
         renderAll();
         showToast("تم التبديل إلى الفرع بنجاح");
         return;
       }
+        
 
 
       const enteredName = (document.getElementById("loginCustomNameInput")?.value || "").trim();
@@ -5058,12 +5232,12 @@ if (existing.id === "emp-owner") state.profile.ownerName = name;
   };
   window.closeSubModal = () => document.getElementById("subModal").classList.add("hidden");
   window.closeLoginModal = closeLoginModal;
-  window.navigateMainTab = (tab) => { state.activeMainTab = tab; renderAll(); };
-  window.setUnitFilter = (cat) => { state.activeUnitFilter = cat; renderAll(); };
-  window.setBuffetViewFilter = (cat) => { state.buffetCategoryFilter = cat; renderAll(); };
-  window.setSettingsTab = (tabId) => { state.activeSettingsTab = tabId; renderAll(); };
-  window.setShiftDateFilter = (d) => { state.shiftHistoryDateFilter = d; renderAll(); };
-  window.setReportMode = (m) => { state.reportFilterMode = m; renderAll(); };
+  window.navigateMainTab = (tab) => { state.activeMainTab = tab; saveLocalAuth(); renderAll(); };
+  window.setUnitFilter = (cat) => { state.activeUnitFilter = cat; saveLocalAuth(); renderAll(); };
+  window.setBuffetViewFilter = (cat) => { state.buffetCategoryFilter = cat; saveLocalAuth(); renderAll(); };
+  window.setSettingsTab = (tabId) => { state.activeSettingsTab = tabId; saveLocalAuth(); renderAll(); };
+  window.setShiftDateFilter = (d) => { state.shiftHistoryDateFilter = d; saveLocalAuth(); renderAll(); };
+  window.setReportMode = (m) => { state.reportFilterMode = m; saveLocalAuth(); renderAll(); };
   window.selectThemePreset = selectThemePreset;
   window.renewClientSubscription = renewClientSubscription;
   window.openStartSessionModal = openStartSessionModal;
@@ -5587,4 +5761,5 @@ const __notifiedQrIds = new Set();
   };
 
 renderAll();
+hydrateFromIndexedDB();
 })();
