@@ -399,6 +399,25 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       const base = raw ? mergeLoadedState(JSON.parse(raw)) : structuredClone(DEFAULT_STATE);
+            if (ACTIVE_SHOP_ID && !raw) {
+        let tenantCreds = null;
+        try {
+          tenantCreds = JSON.parse(localStorage.getItem(`SAAS_TENANT_CREDS_${ACTIVE_SHOP_ID}`) || "null");
+        } catch {}
+        const defUser = (tenantCreds && tenantCreds.defaultUser) || ACTIVE_SHOP_ID;
+        const defPass = (tenantCreds && tenantCreds.defaultPass) || "1234";
+        const defShop = (tenantCreds && tenantCreds.shopName) || ACTIVE_SHOP_ID;
+        base.profile.ownerName = defUser;
+        base.profile.email = "";
+        base.profile.businessName = defShop;
+        if (base.branches && base.branches[0]) base.branches[0].name = defShop;
+        base.editionMode = "client_license";
+        base.settings.invoice.shopName = defShop;
+        base.settings.venue.venueName = defShop;
+        base.employees = [{ id: "emp-owner", name: defUser, role: "owner", pin: defPass, permissions: { ...DEFAULT_PERMISSIONS } }];
+      }
+
+
       const authRaw = localStorage.getItem(LOCAL_AUTH_KEY);
       if (authRaw) {
         const auth = JSON.parse(authRaw);
@@ -410,6 +429,11 @@
         }
         if (auth.currentEmployeeName) base.currentEmployeeName = auth.currentEmployeeName;
       }
+            else if (ACTIVE_SHOP_ID) {
+        base.isLoggedIn = false;
+      }
+
+
       return base;
     } catch {
       return structuredClone(DEFAULT_STATE);
@@ -2491,6 +2515,10 @@
   }
 
   function openLoginModal(forceLock = false, branchSwitchOnly = false) {
+  	const loginModalEl = document.getElementById("loginModal");
+    if (forceLock && loginModalEl && !loginModalEl.classList.contains("hidden") && document.getElementById("loginCustomNameInput")) {
+      return;
+    }
     const allowedBranches = getAvailableBranchesForCurrentMode();
     if (!allowedBranches.some((b) => b.id === state.activeBranchId)) {
       state.activeBranchId = allowedBranches[0].id;
@@ -2513,10 +2541,10 @@
 
 
         <div style="text-align:right;">
-          <label style="display:block;font-weight:700;font-size:0.88rem;margin-bottom:6px;">البريد الإلكتروني</label>
+          <label style="display:block;font-weight:700;font-size:0.88rem;margin-bottom:6px;">اسم الدخول أو البريد</label>
           <input id="loginCustomNameInput" list="savedLoginNamesList" type="text" class="input" value="" autocomplete="off" style="width:100%;margin-bottom:14px;border-radius:12px;" />
           <datalist id="savedLoginNamesList">
-            ${(JSON.parse(localStorage.getItem("SAVED_LOGIN_NAMES") || "[]")).map((n) => `<option value="${n}"></option>`).join("")}
+            ${(JSON.parse(localStorage.getItem(SHOP_STORAGE_PREFIX + "SAVED_LOGIN_NAMES") || "[]")).map((n) => `<option value="${n}"></option>`).join("")}
           </datalist>
 
           <label style="display:block;font-weight:700;font-size:0.88rem;margin-bottom:6px;">كلمة المرور</label>
@@ -2635,13 +2663,43 @@
         })
       );
 
-      const pool =
+      let pool =
         remoteEmps.length > 0
           ? remoteEmps
           : (state.employees || []).map((e) => ({
               ...e,
               _nodeBranch: state.activeBranchId || "br-1"
             }));
+      let needsInitialSave = false;
+      if (ACTIVE_SHOP_ID && remoteEmps.length === 0) {
+        try {
+          const hasSavedLocal = Boolean(localStorage.getItem(STORAGE_KEY));
+          const curName = state.employees?.[0]?.name || "";
+          if (!hasSavedLocal || (!state.pendingCloudPush && (curName === "Ozil PS — Owner (أنت)" || curName === ACTIVE_SHOP_ID))) {
+            const regRes = await fetch(`${BASE_DB_ROOT}/saas_registry/tenants/${ACTIVE_SHOP_ID}.json?t=${Date.now()}`);
+            if (regRes.ok) {
+              const tData = await regRes.json();
+              if (tData) {
+                const defUser = (tData.defaultUser || tData.arabicName || ACTIVE_SHOP_ID).trim();
+                const defPass = String(tData.defaultPass || "1234").trim();
+                const defShop = (tData.nameLang === "ar" && tData.arabicName) ? tData.arabicName : (tData.slug || ACTIVE_SHOP_ID);
+                state.profile.ownerName = defUser;
+                state.profile.email = "";
+                state.profile.businessName = defShop;
+                if (state.branches && state.branches[0]) state.branches[0].name = defShop;
+                state.settings.invoice.shopName = defShop;
+                state.settings.venue.venueName = defShop;
+                const ownerObj = { id: "emp-owner", name: defUser, role: "owner", pin: defPass, permissions: { ...DEFAULT_PERMISSIONS }, _nodeBranch: "br-1" };
+                state.employees = [ownerObj];
+                pool = [ownerObj];
+                needsInitialSave = true;
+              }
+            }
+          }
+        } catch (_) {}
+      }
+
+
 
       const matchEmployee = (e) => {
         if (toEnDigits(e.pin).trim() !== cleanPin) return false;
@@ -2704,10 +2762,10 @@
         })
       );
 
-      const savedNames = JSON.parse(localStorage.getItem("SAVED_LOGIN_NAMES") || "[]");
+      const savedNames = JSON.parse(localStorage.getItem(SHOP_STORAGE_PREFIX + "SAVED_LOGIN_NAMES") || "[]");
       if (!savedNames.includes(finalName)) {
         savedNames.push(finalName);
-        localStorage.setItem("SAVED_LOGIN_NAMES", JSON.stringify(savedNames));
+        localStorage.setItem(SHOP_STORAGE_PREFIX + "SAVED_LOGIN_NAMES", JSON.stringify(savedNames));
       }
 
       if (!isOwner() && state.activeMainTab === "settings") {
@@ -2715,6 +2773,9 @@
       }
 
       saveLocalAuth();
+      if (needsInitialSave) {
+        saveState();
+      }
       lastCloudHash = "";
       closeLoginModal();
       await pullFromFirebase(true);
@@ -3780,17 +3841,23 @@
     ];
 
     let bodyHtml = "";
-
-    if (state.activeSettingsTab === "profile") {
+if (state.activeSettingsTab === "profile") {
       const prof = state.profile || {};
+      const ownerEmp = (state.employees || []).find((e) => e.id === "emp-owner" || e.role === "owner");
       bodyHtml = `
         <div class="panel">
           <div class="panel-title"><span>👤 الملف الشخصي</span></div>
           <div style="display:flex;flex-direction:column;gap:12px;">
             <div>
-              <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;color:var(--text-muted);">الاسم</label>
-              <input id="profOwnerName" class="input" value="${prof.ownerName || ""}" />
+              <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;color:var(--text-muted);">اسم الدخول / المالك</label>
+              <input id="profOwnerName" class="input" value="${prof.ownerName || (ownerEmp ? ownerEmp.name : "")}" />
             </div>
+            ${isOwner() ? `
+            <div>
+              <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;color:var(--text-muted);">كلمة المرور للدخول</label>
+              <input id="profOwnerPin" type="text" class="input" value="${ownerEmp ? (ownerEmp.pin || "") : ""}" placeholder="اكتب كلمة المرور الجديدة" />
+            </div>
+            ` : ""}
             <div>
               <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;color:var(--text-muted);">البريد الإلكتروني</label>
               <input id="profEmail" type="email" class="input" value="${prof.email || ""}" />
@@ -3807,7 +3874,8 @@
           </div>
         </div>
       `;
-    } else if (state.activeSettingsTab === "employees") {
+    }
+     else if (state.activeSettingsTab === "employees") {
       const emps = state.employees || [];
       bodyHtml = `
         <div class="panel">
@@ -4235,19 +4303,36 @@
     }
 
     document.getElementById("saveProfileBtn")?.addEventListener("click", () => {
-      state.profile.ownerName = document.getElementById("profOwnerName").value.trim() || "Ozil PS — Owner";
+      const newOwnerName = document.getElementById("profOwnerName").value.trim() || "المدير";
+      const newPinEl = document.getElementById("profOwnerPin");
+      const newPin = newPinEl ? newPinEl.value.trim() : "";
+
+      state.profile.ownerName = newOwnerName;
       state.profile.email = document.getElementById("profEmail").value.trim();
       const biz = document.getElementById("profBusinessName").value.trim();
       if (biz) {
         state.profile.businessName = biz;
         if (state.branches && state.branches[0]) state.branches[0].name = biz;
       }
-      const ownerEmp = state.employees.find((e) => e.id === "emp-owner");
-      if (ownerEmp) ownerEmp.name = state.profile.ownerName;
+      const ownerEmp = state.employees.find((e) => e.id === "emp-owner" || e.role === "owner");
+      if (ownerEmp) {
+        ownerEmp.name = newOwnerName;
+        if (newPin) ownerEmp.pin = newPin;
+      }
+      if (isOwner()) {
+        state.currentEmployeeName = newOwnerName;
+        try {
+          const lk = JSON.parse(localStorage.getItem(SHOP_STORAGE_PREFIX + "CASHIER_LOCK") || "null");
+          if (lk) {
+            lk.name = newOwnerName;
+            localStorage.setItem(SHOP_STORAGE_PREFIX + "CASHIER_LOCK", JSON.stringify(lk));
+          }
+        } catch {}
+      }
       addAuditLog("تحديث الملف الشخصي", state.profile.ownerName, true);
       saveState();
       renderAll();
-      showToast("تم حفظ بيانات الملف الشخصي");
+      showToast("تم حفظ بيانات الملف الشخصي وكلمة المرور");
     });
 
     document.getElementById("savePermissionsBtn")?.addEventListener("click", () => {
@@ -4550,7 +4635,17 @@
         existing.pin = pin;
         existing.role = role;
                 existing.branchId = role === "owner" ? "all" : (state.activeBranchId || "br-1");
-
+if (existing.id === "emp-owner") state.profile.ownerName = name;
+        if (existing.id === state.currentEmployeeId) {
+          state.currentEmployeeName = name;
+          try {
+            const lk = JSON.parse(localStorage.getItem(SHOP_STORAGE_PREFIX + "CASHIER_LOCK") || "null");
+            if (lk) {
+              lk.name = name;
+              localStorage.setItem(SHOP_STORAGE_PREFIX + "CASHIER_LOCK", JSON.stringify(lk));
+            }
+          } catch {}
+        }
         addAuditLog("تعديل موظف", name, true);
       } else {
         state.employees.push({
