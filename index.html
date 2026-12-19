@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#090710" id="metaThemeColor" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="stylesheet" href="styles.css?v=20261229" />
+  <link rel="stylesheet" href="styles.css?v=20261230" />
 
   <script>
     (function () {
@@ -17,14 +17,18 @@
         r.classList.add("no-theme-anim");
         var params = new URLSearchParams(window.location.search);
         var shop = (params.get("shop") || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
-        var prefix = shop ? ("CNOPEL_SHOP_" + shop + "_") : "";
+        var prefix = shop ? ("SHOP_" + shop + "_") : "";
+        var altPrefix = shop ? ("CNOPEL_SHOP_" + shop + "_") : "";
 
-        var authRaw = localStorage.getItem(prefix + "CNOPEL_LOCAL_AUTH_V8");
+        var authRaw = localStorage.getItem(prefix + "CNOPEL_LOCAL_AUTH_V8") || (altPrefix && localStorage.getItem(altPrefix + "CNOPEL_LOCAL_AUTH_V8"));
         var activeBr = (authRaw && JSON.parse(authRaw).activeBranchId) || "br-1";
 
         var fastRaw = localStorage.getItem(prefix + "CNOPEL_FAST_THEME_" + activeBr) || localStorage.getItem("CNOPEL_FAST_THEME_" + activeBr) || localStorage.getItem(prefix + "CNOPEL_ACTIVE_THEME_NOW") || localStorage.getItem("CNOPEL_ACTIVE_THEME_NOW") || localStorage.getItem("FAST_THEME");
 
-        var stateRaw = localStorage.getItem(prefix + "CNOPEL_SYSTEM_STATE_V8_" + activeBr) || localStorage.getItem(prefix + "CNOPEL_SYSTEM_STATE_V8");
+        var stateRaw =
+          localStorage.getItem(prefix + "CNOPEL_SYSTEM_STATE_V8_" + activeBr) ||
+          localStorage.getItem(prefix + "CNOPEL_SYSTEM_STATE_V8") ||
+          (altPrefix && (localStorage.getItem(altPrefix + "CNOPEL_SYSTEM_STATE_V8_" + activeBr) || localStorage.getItem(altPrefix + "CNOPEL_SYSTEM_STATE_V8")));
         var cfg = (fastRaw && JSON.parse(fastRaw)) || (stateRaw && JSON.parse(stateRaw).appearance);
 
         if (cfg) {
@@ -273,9 +277,9 @@
 
   <!-- Toast للإشعارات السريعة -->
   <div id="toastContainer" class="toast-container"></div>
-<script src="saas.js?v=20261229"></script>
-  <script src="app.js?v=20261229"></script>
-  <script src="icons.js?v=20261229"></script>
+<script src="saas.js?v=20261230"></script>
+  <script src="app.js?v=20261230"></script>
+  <script src="icons.js?v=20261230"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="qr-system.js?v=20261228"></script>
 
