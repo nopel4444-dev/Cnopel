@@ -1676,3 +1676,56 @@ button:hover .cn-ico-lock .lk-shackle { transform: translateY(-1.5px); }
     transition: none !important;
   }
 }
+/* ===== Animated Page Icon in Top Bar ===== */
+.page-branch-title {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.top-page-anim-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--primary) 35%, transparent);
+  animation: cnTopBadgeFloat 2.8s ease-in-out infinite;
+}
+
+.top-page-anim-ico svg {
+  width: 19px;
+  height: 19px;
+}
+
+@keyframes cnTopBadgeFloat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-2px) scale(1.06); }
+}
+
+.top-page-anim-ico.cn-ico-home .home-roof {
+  transform-origin: center;
+  animation: cnHomeRoofBounce 2.2s ease-in-out infinite;
+}
+.top-page-anim-ico.cn-ico-home .home-door {
+  animation: cnBtnPulse 2.2s ease-in-out infinite;
+}
+@keyframes cnHomeRoofBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.8px); }
+}
+
+.top-page-anim-ico.cn-ico-settings .gear-wheel { animation: cnGearSpin 9s linear infinite; }
+.top-page-anim-ico.cn-ico-clock .clk-min { animation: cnClockTick 3.5s linear infinite; }
+.top-page-anim-ico.cn-ico-cafe .steam-1 { animation: cnSteamRise 1.6s ease-in-out infinite; }
+.top-page-anim-ico.cn-ico-cafe .steam-2 { animation: cnSteamRise 1.6s ease-in-out 0.45s infinite; }
+.top-page-anim-ico.cn-ico-pingpong .pp-ball { animation: cnBallBounce 0.9s ease-in-out infinite; }
+.top-page-anim-ico.cn-ico-room .rm-star { animation: cnSparkTwinkle 2s ease-in-out infinite; }
+.top-page-anim-ico.cn-ico-chart .bar-1 { animation: cnBarGrow 1.1s ease-in-out infinite; }
+.top-page-anim-ico.cn-ico-chart .bar-2 { animation: cnBarGrow 1.1s ease-in-out 0.2s infinite; }
+.top-page-anim-ico.cn-ico-chart .bar-3 { animation: cnBarGrow 1.1s ease-in-out 0.4s infinite; }
+.top-page-anim-ico.cn-ico-audit .audit-scan { animation: cnScanY 1.5s ease-in-out infinite; }
+.top-page-anim-ico.cn-ico-cart .cart-body { animation: cnBoxFloat 2.2s ease-in-out infinite; }
