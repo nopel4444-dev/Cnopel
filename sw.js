@@ -1,4 +1,4 @@
-const CACHE_NAME = "cnopel-auto-cache-v5";
+const CACHE_NAME = "cnopel-auto-cache-v6";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -13,7 +13,15 @@ const APP_FILES = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_FILES))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(
+        APP_FILES.map((url) =>
+          fetch(url, { cache: "no-cache" }).then((res) => {
+            if (res && res.ok) return cache.put(url, res);
+          })
+        )
+      )
+    )
   );
   self.skipWaiting();
 });
@@ -42,14 +50,21 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(event.request, { cache: "reload" })
       .then((res) => {
-        if (res && res.status === 200) {
+        if (res && res.ok) {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          return res;
         }
-        return res;
+        throw new Error("Offline or bad response");
       })
       .catch(() =>
-        caches.match(event.request, { ignoreSearch: true }).then((cached) => cached || caches.match("./index.html"))
+        caches.match(event.request, { ignoreSearch: true }).then((cached) => {
+          if (cached) return cached;
+          if (event.request.mode === "navigate") {
+            return caches.match("./index.html").then((idx) => idx || caches.match("./"));
+          }
+          return new Response("", { status: 504, statusText: "Offline" });
+        })
       )
   );
 });
