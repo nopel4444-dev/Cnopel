@@ -346,6 +346,8 @@
   let activeBuffetPickProdId = null;
   let activeBuffetPickQty = 1;
   let lastClosedInvoiceSession = null;
+  let showProfilePin = false;
+  let showProfileEmail = false;
   const warnedTenSecSessions = new Set();
   const expiredNotifiedSessions = new Set();
   let sharedAudioCtx = null;
@@ -4030,12 +4032,22 @@ if (state.activeSettingsTab === "profile") {
             ${isOwner() ? `
             <div>
               <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;color:var(--text-muted);">كلمة المرور للدخول</label>
-              <input id="profOwnerPin" type="text" class="input" value="${ownerEmp ? (ownerEmp.pin || "") : ""}" placeholder="اكتب كلمة المرور الجديدة" />
+              <div style="position:relative;">
+                <input id="profOwnerPin" type="${showProfilePin ? "text" : "password"}" class="input" autocomplete="new-password" style="padding-inline-end:42px;" value="${ownerEmp ? (ownerEmp.pin || "") : ""}" placeholder="اكتب كلمة المرور الجديدة" />
+                <button type="button" id="toggleProfPinBtn" title="${showProfilePin ? "إخفاء" : "إظهار"}" aria-label="${showProfilePin ? "إخفاء" : "إظهار"}" style="position:absolute;inset-inline-end:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-muted);cursor:pointer;padding:4px 6px;display:inline-flex;align-items:center;justify-content:center;font-size:1.05rem;">
+                  <span class="cn-ico ${showProfilePin ? "cn-ico-eyeOpen" : "cn-ico-eyeClosed"}"></span>
+                </button>
+              </div>
             </div>
             ` : ""}
             <div>
               <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;color:var(--text-muted);">البريد الإلكتروني</label>
-              <input id="profEmail" type="email" class="input" value="${prof.email || ""}" />
+              <div style="position:relative;">
+                <input id="profEmail" type="${showProfileEmail ? "email" : "password"}" class="input" autocomplete="off" style="padding-inline-end:42px;" value="${prof.email || ""}" />
+                <button type="button" id="toggleProfEmailBtn" title="${showProfileEmail ? "إخفاء" : "إظهار"}" aria-label="${showProfileEmail ? "إخفاء" : "إظهار"}" style="position:absolute;inset-inline-end:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-muted);cursor:pointer;padding:4px 6px;display:inline-flex;align-items:center;justify-content:center;font-size:1.05rem;">
+                  <span class="cn-ico ${showProfileEmail ? "cn-ico-eyeOpen" : "cn-ico-eyeClosed"}"></span>
+                </button>
+              </div>
             </div>
             <div>
               <label style="display:block;font-weight:700;margin-bottom:4px;font-size:0.84rem;color:var(--text-muted);">الدور</label>
@@ -4476,7 +4488,29 @@ if (state.activeSettingsTab === "profile") {
     if (activeTabBtn && activeTabBtn.scrollIntoView) {
       activeTabBtn.scrollIntoView({ behavior: "auto", inline: "center", block: "nearest" });
     }
+document.getElementById("toggleProfPinBtn")?.addEventListener("click", () => {
+      showProfilePin = !showProfilePin;
+      const inp = document.getElementById("profOwnerPin");
+      const btn = document.getElementById("toggleProfPinBtn");
+      if (inp) inp.type = showProfilePin ? "text" : "password";
+      if (btn) {
+        btn.title = showProfilePin ? "إخفاء" : "إظهار";
+        btn.setAttribute("aria-label", btn.title);
+        btn.innerHTML = `<span class="cn-ico ${showProfilePin ? "cn-ico-eyeOpen" : "cn-ico-eyeClosed"}"></span>`;
+      }
+    });
 
+    document.getElementById("toggleProfEmailBtn")?.addEventListener("click", () => {
+      showProfileEmail = !showProfileEmail;
+      const inp = document.getElementById("profEmail");
+      const btn = document.getElementById("toggleProfEmailBtn");
+      if (inp) inp.type = showProfileEmail ? "email" : "password";
+      if (btn) {
+        btn.title = showProfileEmail ? "إخفاء" : "إظهار";
+        btn.setAttribute("aria-label", btn.title);
+        btn.innerHTML = `<span class="cn-ico ${showProfileEmail ? "cn-ico-eyeOpen" : "cn-ico-eyeClosed"}"></span>`;
+      }
+    });
     document.getElementById("saveProfileBtn")?.addEventListener("click", () => {
       const newOwnerName = document.getElementById("profOwnerName").value.trim() || "المدير";
       const newPinEl = document.getElementById("profOwnerPin");
@@ -4914,9 +4948,29 @@ if (existing.id === "emp-owner") state.profile.ownerName = name;
       audit: "سجل المراقبة",
       settings: "الإعدادات"
     };
+    const pageIcons = {
+      home: "home",
+      manage_devices: "gamepad",
+      manage_tables: "pingpong",
+      manage_rooms: "room",
+      manage_cafe: "cafe",
+      buffet: "cart",
+      shifts: "clock",
+      reports: "chart",
+      audit: "audit",
+      settings: "settings"
+    };
+    const tabKey = state.activeMainTab || "home";
+    const iconName = pageIcons[tabKey] || "home";
+    const pageTitle = pageTitles[tabKey] || "الرئيسية";
     const topTitleEl = document.getElementById("topPageBranchTitle");
     if (topTitleEl) {
-      topTitleEl.textContent = `${pageTitles[state.activeMainTab] || "الرئيسية"} — ${brName}`;
+      if (topTitleEl.dataset.renderedTab !== tabKey || topTitleEl.dataset.renderedBranch !== brName) {
+        topTitleEl.dataset.renderedTab = tabKey;
+        topTitleEl.dataset.renderedBranch = brName;
+        topTitleEl.title = `${pageTitle} — ${brName}`;
+        topTitleEl.innerHTML = `<span class="cn-ico cn-ico-${iconName} top-page-anim-ico is-live" aria-hidden="true"></span><span style="overflow:hidden;text-overflow:ellipsis;">${brName}</span>`;
+      }
     }
 
     const lastInvoice = getLastClosedInvoice();
