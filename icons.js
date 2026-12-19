@@ -321,7 +321,13 @@
       <circle class="mn-coin" cx="12" cy="12" r="9.2" fill="#fbbf24" stroke="#d97706" stroke-width="1.4"/>
       <path d="M12 7v10M14.5 9.5c0-1-1.1-1.8-2.5-1.8s-2.5.8-2.5 1.8 1 1.6 2.5 2 2.5 1 2.5 2-1.1 1.8-2.5 1.8-2.5-.8-2.5-1.8" fill="none" stroke="#78350f" stroke-width="1.9" stroke-linecap="round"/>
     </svg>`,
-
+meal: `<svg viewBox="0 0 24 24">
+      <g class="ml-dish">
+        <path d="M4.5 11.5a7.5 6.5 0 0 1 15 0z" fill="#f59e0b" stroke="#fde68a" stroke-width="1.2"/>
+        <path d="M3.5 14h17" stroke="#22c55e" stroke-width="2.2" stroke-linecap="round"/>
+        <rect x="4" y="16" width="16" height="3.2" rx="1.6" fill="#d97706" stroke="#fde68a" stroke-width="1"/>
+      </g>
+    </svg>`,
     juice: `<svg viewBox="0 0 24 24">
       <path class="jc-straw" d="M12 7V3l3.2-1" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/>
       <rect x="7" y="7" width="10" height="14" rx="2" fill="#fb923c" stroke="#fed7aa" stroke-width="1.2"/>
@@ -490,6 +496,9 @@
     if (/بينج|بنج/i.test(t)) return "pingpong";
     if (/بلياردو/i.test(t)) return "billiard";
     if (/كافيه|طاول/i.test(t)) return "cafe";
+    if (/مشروبات/i.test(t)) return "juice";
+    if (/وجبات/i.test(t)) return "meal";
+    if (/أخرى|اخرى/i.test(t)) return "box";
     return "gamepad";
   }
 
@@ -536,14 +545,15 @@
   }
 
   function upgradeUnitCards(root) {
-    const cards = root.querySelectorAll ? root.querySelectorAll(".unit-card, .manage-unit-card") : [];
+    const cards = root.querySelectorAll ? root.querySelectorAll(".unit-card, .manage-unit-card, .buffet-prod-card") : [];
     cards.forEach((card) => {
       const top = card.querySelector(".unit-top");
       const pill = card.querySelector(".unit-cat-pill");
       if (!top || !pill || top.querySelector(".unit-cat-anim-ico")) return;
 
       const iconName = getCategoryIconName(pill.textContent);
-      const isBusy = card.classList.contains("busy");
+      const isBuffetCard = card.classList.contains("buffet-prod-card");
+      const isBusy = card.classList.contains("busy") || (isBuffetCard && !card.querySelector(".sold-out-badge"));
       const isMaint = card.classList.contains("maintenance-card");
       const ico = createIconSpan(
         isMaint ? "wrench" : iconName,
