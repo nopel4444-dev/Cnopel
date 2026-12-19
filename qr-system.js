@@ -1,6 +1,7 @@
 (() => {
   const seenNotifiedIds = new Set();
   let isPolling = false;
+  let qrLibLoadingPromise = null;
 
   function getInboxBaseUrl(ctx) {
     if (!ctx) return "";
@@ -17,6 +18,107 @@
     p.set("br", ctx.branchId || "br-1");
     p.set("unit", unitId);
     return `${baseDir}qr.html?${p.toString()}`;
+  }
+
+  function ensureQrLibrary() {
+    if (window.QRCode) return Promise.resolve(true);
+    if (qrLibLoadingPromise) return qrLibLoadingPromise;
+
+    const urls = [
+      "https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js",
+      "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"
+    ];
+
+    qrLibLoadingPromise = new Promise((resolve) => {
+      let idx = 0;
+      const tryNext = () => {
+        if (window.QRCode) return resolve(true);
+        if (idx >= urls.length) {
+          qrLibLoadingPromise = null;
+          return resolve(false);
+        }
+        const s = document.createElement("script");
+        s.src = urls[idx++];
+        s.crossOrigin = "anonymous";
+        s.onload = () => resolve(Boolean(window.QRCode));
+        s.onerror = tryNext;
+        document.head.appendChild(s);
+      };
+      tryNext();
+    });
+
+    return qrLibLoadingPromise;
+  }
+
+  function renderQrIntoWrap(qrWrap, qrUrl) {
+    if (!qrWrap) return;
+
+    const drawWithLib = () => {
+      qrWrap.innerHTML = "";
+      new window.QRCode(qrWrap, {
+        text: qrUrl,
+        width: 210,
+        height: 210,
+        colorDark: "#090710",
+        colorLight: "#ffffff",
+        correctLevel: window.QRCode.CorrectLevel.M
+      });
+      const canvas = qrWrap.querySelector("canvas");
+      const img = qrWrap.querySelector("img");
+      if (canvas && img) {
+        img.onerror = () => {
+          img.style.display = "none";
+          canvas.style.display = "block";
+        };
+        setTimeout(() => {
+          if (!img.getAttribute("src") || img.naturalWidth === 0) {
+            try {
+              const dataUrl = canvas.toDataURL("image/png");
+              if (dataUrl && dataUrl.length > 50) {
+                img.src = dataUrl;
+                img.style.display = "block";
+                canvas.style.display = "none";
+              } else {
+                canvas.style.display = "block";
+              }
+            } catch {
+              canvas.style.display = "block";
+            }
+          }
+        }, 60);
+      }
+    };
+
+    const drawWithRemoteImg = () => {
+      qrWrap.innerHTML = "";
+      const img = document.createElement("img");
+      img.alt = "QR Code";
+      img.style.cssText = "width:210px;height:210px;display:block;color:#090710;";
+      img.src = `https://api.qrserver.com/v1/create-qr-code/?size=210x210&margin=4&data=${encodeURIComponent(qrUrl)}`;
+      img.onerror = () => {
+        if (!img.dataset.fallbackTried) {
+          img.dataset.fallbackTried = "1";
+          img.src = `https://quickchart.io/qr?size=210&margin=1&text=${encodeURIComponent(qrUrl)}`;
+        }
+      };
+      qrWrap.appendChild(img);
+    };
+
+    if (window.QRCode) {
+      try {
+        drawWithLib();
+        return;
+      } catch {}
+    }
+
+    drawWithRemoteImg();
+    ensureQrLibrary().then((loaded) => {
+      if (loaded && document.body.contains(qrWrap)) {
+        try {
+          drawWithLib();
+        } catch {}
+      }
+    });
   }
 
   function playQrChime() {
@@ -70,7 +172,7 @@
       </div>
 
       <div style="text-align:center;padding:8px 0 14px;">
-        <div id="qrCodeRenderWrap" style="background:#ffffff;padding:14px;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;min-width:228px;min-height:228px;box-shadow:0 10px 30px rgba(0,0,0,0.45);"></div>
+        <div id="qrCodeRenderWrap" style="background:#ffffff;color:#090710;padding:14px;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;min-width:228px;min-height:228px;box-shadow:0 10px 30px rgba(0,0,0,0.45);"></div>
         <div style="font-size:0.76rem;color:var(--text-muted);margin-top:10px;direction:ltr;word-break:break-all;background:var(--bg-input);padding:7px 10px;border-radius:10px;border:1px solid var(--border-subtle);">
           ${qrUrl}
         </div>
@@ -86,22 +188,7 @@
     `;
 
     const qrWrap = document.getElementById("qrCodeRenderWrap");
-    if (window.QRCode && qrWrap) {
-      try {
-        new window.QRCode(qrWrap, {
-          text: qrUrl,
-          width: 210,
-          height: 210,
-          colorDark: "#090710",
-          colorLight: "#ffffff",
-          correctLevel: window.QRCode.CorrectLevel.M
-        });
-      } catch {
-        qrWrap.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=210x210&margin=4&data=${encodeURIComponent(qrUrl)}" alt="QR Code" style="width:210px;height:210px;display:block;" />`;
-      }
-    } else if (qrWrap) {
-      qrWrap.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=210x210&margin=4&data=${encodeURIComponent(qrUrl)}" alt="QR Code" style="width:210px;height:210px;display:block;" />`;
-    }
+    renderQrIntoWrap(qrWrap, qrUrl);
 
     document.getElementById("btnCopyUnitQr").onclick = () => {
       if (navigator.clipboard) {
@@ -111,10 +198,19 @@
     };
 
     document.getElementById("btnPrintUnitQr").onclick = () => {
-      const imgOrCanvas = qrWrap.querySelector("img, canvas");
+      const canvasEl = qrWrap.querySelector("canvas");
+      const imgEl = qrWrap.querySelector("img");
       let imgSrc = "";
-      if (imgOrCanvas) {
-        imgSrc = imgOrCanvas.tagName === "CANVAS" ? imgOrCanvas.toDataURL("image/png") : imgOrCanvas.src;
+      if (canvasEl && typeof canvasEl.toDataURL === "function") {
+        try {
+          imgSrc = canvasEl.toDataURL("image/png");
+        } catch {}
+      }
+      if (!imgSrc && imgEl && imgEl.src) {
+        imgSrc = imgEl.src;
+      }
+      if (!imgSrc) {
+        imgSrc = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=4&data=${encodeURIComponent(qrUrl)}`;
       }
       const w = window.open("", "_blank", "width=420,height=560");
       if (!w) { window.print(); return; }
