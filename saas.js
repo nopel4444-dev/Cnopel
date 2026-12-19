@@ -336,6 +336,15 @@
       setCachedTenantMeta({ tenant, supportPhone, checkedAt: Date.now() });
       enforceTenantRules(tenant, supportPhone);
       if (tenant) {
+      	        try {
+          localStorage.setItem(`SAAS_TENANT_CREDS_${RAW_SHOP}`, JSON.stringify({
+            defaultUser: tenant.defaultUser || tenant.arabicName || RAW_SHOP,
+            defaultPass: tenant.defaultPass || "1234",
+            shopName: (tenant.nameLang === "ar" && tenant.arabicName) ? tenant.arabicName : (tenant.slug || RAW_SHOP)
+          }));
+        } catch {}
+
+
         const displayShopName = (tenant.nameLang === "ar" && tenant.arabicName) ? tenant.arabicName : (tenant.slug || RAW_SHOP);
         const replaceOzilBrand = () => {
           if (!displayShopName) return;
@@ -405,6 +414,8 @@
           const isActive = t.active !== false && !isExpired;
           const expStr = exp > 0 ? new Date(exp).toLocaleDateString("ar-EG") : "مفتوح";
           const shopLink = baseUrl + "?shop=" + slug;
+          const defUser = t.defaultUser || t.arabicName || slug;
+          const defPass = t.defaultPass || "1234";
 
           return `
             <div style="background:#1e293b;border:1px solid ${isActive ? "rgba(34,197,94,0.45)" : "rgba(239,68,68,0.55)"};border-radius:12px;padding:12px;margin-bottom:10px;">
@@ -416,9 +427,14 @@
                     الحالة: <strong style="color:${isActive ? "#4ade80" : "#fca5a5"};">${isActive ? "🟢 نشط" : "🔴 منتهي / موقوف"}</strong>
                     • ينتهي: <strong>${expStr}</strong> • الفروع: <strong>${t.maxBranches || 1}</strong>
                   </div>
+                  <div style="font-size:0.76rem;color:#fde68a;margin-top:3px;">
+                    👤 الدخول: <strong>${defUser}</strong> • 🔑 الباسورد: <strong>${defPass}</strong>
+                  </div>
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
                   <button type="button" onclick="window.__saasCopyLink('${shopLink}')" style="background:#2563eb;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:700;cursor:pointer;font-size:0.78rem;">📋 نسخ الرابط</button>
+                  <button type="button" onclick="window.__saasCopyCreds('${defUser.replace(/'/g, "\\'")}', '${defPass.replace(/'/g, "\\'")}', '${shopLink}')" style="background:#7c3aed;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:700;cursor:pointer;font-size:0.78rem;">📩 نسخ بالبيانات</button>
+                  <button type="button" onclick="window.__saasEditCreds('${slug}')" style="background:#0891b2;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:700;cursor:pointer;font-size:0.78rem;">🔑 تعديل الدخول</button>
                   <button type="button" onclick="window.__saasRenew('${slug}')" style="background:#16a34a;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:700;cursor:pointer;font-size:0.78rem;">🔄 تمديد / تجديد</button>
                   <button type="button" onclick="window.__saasToggle('${slug}', ${t.active === false})" style="background:#d97706;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:700;cursor:pointer;font-size:0.78rem;">${t.active === false ? "▶️ تشغيل" : "⏸️ إيقاف"}</button>
                   <button type="button" onclick="window.__saasDelete('${slug}')" style="background:#dc2626;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:700;cursor:pointer;font-size:0.78rem;">🗑️ حذف</button>
@@ -449,19 +465,23 @@
 
         <div style="background:#1e293b;border-radius:12px;padding:12px;margin-bottom:16px;">
           <div style="font-weight:800;margin-bottom:8px;color:#93c5fd;">➕ إضافة محل / عميل جديد</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
-            <input id="saasNewSlug" placeholder="كود المحل بالإنجليزي (مثال: elking)" style="padding:9px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;" />
-            <input id="saasNewArabic" placeholder="اسم المحل بالعربي (مثال: الكينج PS)" style="padding:9px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;" />
+          <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:8px;">
+            <input id="saasNewSlug" placeholder="كود المحل (مثال: elking)" style="width:100%;min-width:0;box-sizing:border-box;padding:9px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;" />
+            <input id="saasNewArabic" placeholder="اسم المحل بالعربي" style="width:100%;min-width:0;box-sizing:border-box;padding:9px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;" />
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
-            <select id="saasNewDays" style="padding:9px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;">
+          <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:8px;">
+            <input id="saasNewLoginUser" placeholder="اسم الدخول الافتراضي" style="width:100%;min-width:0;box-sizing:border-box;padding:9px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;" />
+            <input id="saasNewLoginPass" placeholder="كلمة المرور الافتراضية" style="width:100%;min-width:0;box-sizing:border-box;padding:9px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;" />
+          </div>
+          <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:10px;">
+            <select id="saasNewDays" style="width:100%;min-width:0;box-sizing:border-box;padding:9px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;">
               <option value="3">3 أيام (عرض تجريبي)</option>
               <option value="7">7 أيام (فترة تجريبية)</option>
               <option value="30" selected>30 يوم (اشتراك شهري)</option>
               <option value="90">90 يوم (3 شهور)</option>
               <option value="365">365 يوم (سنة كاملة)</option>
             </select>
-            <select id="saasNewBranches" style="padding:9px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;">
+            <select id="saasNewBranches" style="width:100%;min-width:0;box-sizing:border-box;padding:9px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;">
               <option value="1" selected>فرع واحد (1)</option>
               <option value="2">فرعين (2)</option>
               <option value="3">3 فروع</option>
@@ -486,7 +506,51 @@
     navigator.clipboard?.writeText(link);
     alert("✅ تم نسخ رابط العميل بنجاح:\n" + link);
   };
+window.__saasCopyCreds = (user, pass, link) => {
+    const msg = `رابط النظام:\n${link}\n\n👤 اسم الدخول: ${user}\n🔑 كلمة المرور: ${pass}\n\n(يمكنك تغيير الاسم وكلمة المرور من الإعدادات ← الملف الشخصي بعد الدخول)`;
+    navigator.clipboard?.writeText(msg);
+    alert("✅ تم نسخ الرابط مع اسم الدخول والباسورد");
+  };
 
+  window.__saasEditCreds = async (slug) => {
+    const u = prompt(`اسم الدخول الافتراضي للعميل (${slug}):`, slug);
+    if (u === null || !u.trim()) return;
+    const p = prompt(`كلمة المرور للعميل (${slug}):`, "1234");
+    if (p === null || !p.trim()) return;
+    const cleanUser = u.trim();
+    const cleanPass = p.trim();
+
+    await fetch(`${DB_ROOT}/saas_registry/tenants/${slug}.json`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ secretKey: MASTER_PASS, defaultUser: cleanUser, defaultPass: cleanPass })
+    });
+
+    try {
+      const syncUrl = `${DB_ROOT}/saas_tenants/${slug}/cnopel_sync_${slug}_br-1.json`;
+      const res = await fetch(`${syncUrl}?t=${Date.now()}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && Array.isArray(data.employees)) {
+          const idx = data.employees.findIndex((e) => e.id === "emp-owner" || e.role === "owner");
+          if (idx !== -1) {
+            data.employees[idx].name = cleanUser;
+            data.employees[idx].pin = cleanPass;
+          } else {
+            data.employees.unshift({ id: "emp-owner", name: cleanUser, role: "owner", pin: cleanPass });
+          }
+          await fetch(syncUrl, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ employees: data.employees })
+          });
+        }
+      }
+    } catch {}
+
+    alert(`✅ تم تحديث دخول (${slug}):\n👤 ${cleanUser}\n🔑 ${cleanPass}`);
+    openSuperAdminPanel();
+  };
   window.__saasSaveSupportPhone = async () => {
     const val = document.getElementById("saasSupportPhoneInp").value.trim();
     await fetch(DB_ROOT + "/saas_registry/config.json", {
@@ -500,6 +564,9 @@
   window.__saasCreateTenant = async () => {
     const rawSlug = document.getElementById("saasNewSlug").value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
     const arabicName = document.getElementById("saasNewArabic").value.trim();
+        const defaultUser = (document.getElementById("saasNewLoginUser")?.value || "").trim() || rawSlug;
+    const defaultPass = (document.getElementById("saasNewLoginPass")?.value || "").trim() || "1234";
+
     const days = Number(document.getElementById("saasNewDays").value || 30);
     const maxBranches = Number(document.getElementById("saasNewBranches").value || 1);
     const nameLang = document.getElementById("saasNewNameLang")?.value || "en";
@@ -514,6 +581,9 @@
       slug: rawSlug,
       nameLang,
       arabicName: arabicName || rawSlug,
+            defaultUser,
+      defaultPass,
+
       active: true,
       maxBranches,
       createdAt: Date.now(),
