@@ -2181,27 +2181,28 @@
 
         grid.style.display = "block";
         grid.innerHTML = `
-          <div class="buffet-box" style="padding:18px;text-align:center;margin:8px 0;">
-            <div style="font-size:1.15rem;font-weight:800;margin-bottom:4px;">${prod.name}</div>
-            <div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:14px;">${formatMoney(prod.price)} ج.م × الكمية</div>
+                    <div class="buffet-box" style="width:88%;max-width:265px;margin:16px auto;padding:15px 12px;text-align:center;border-radius:16px;">
+            <div style="font-size:1.05rem;font-weight:800;margin-bottom:4px;">${prod.name}</div>
+            <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:12px;">${formatMoney(prod.price)} ج.م × الكمية</div>
 
-            <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:14px;">
-              <button type="button" class="btn" id="pickQtyPlusBtn" style="width:44px;height:44px;font-size:1.25rem;font-weight:800;">+</button>
-              <div style="min-width:96px;padding:10px 16px;border-radius:12px;background:var(--bg-input);border:1px solid var(--border-strong);font-size:1.1rem;font-weight:800;">
+            <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:12px;">
+              <button type="button" class="btn" id="pickQtyPlusBtn" style="width:38px;height:38px;padding:0;font-size:1.2rem;font-weight:800;">+</button>
+              <div style="min-width:65px;padding:8px 10px;border-radius:10px;background:var(--bg-input);border:1px solid var(--border-strong);font-size:1.05rem;font-weight:800;">
                 ${activeBuffetPickQty}
               </div>
-              <button type="button" class="btn" id="pickQtyMinusBtn" style="width:44px;height:44px;font-size:1.25rem;font-weight:800;">-</button>
+              <button type="button" class="btn" id="pickQtyMinusBtn" style="width:38px;height:38px;padding:0;font-size:1.2rem;font-weight:800;">-</button>
             </div>
 
-            <div style="font-size:0.96rem;font-weight:800;color:#60a5fa;margin-bottom:16px;">
+            <div style="font-size:0.9rem;font-weight:800;color:#60a5fa;margin-bottom:14px;">
               الإجمالي: ${formatMoney(lineTotal)} ج.م
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-              <button type="button" class="btn btn-primary" id="confirmPickBuffetQtyBtn">✅ إضافة ${activeBuffetPickQty}</button>
-              <button type="button" class="btn" id="cancelPickBuffetQtyBtn">إلغاء</button>
+            <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:8px;">
+              <button type="button" class="btn btn-primary" id="confirmPickBuffetQtyBtn" style="padding:9px;font-size:0.88rem;">✅ إضافة ${activeBuffetPickQty}</button>
+              <button type="button" class="btn" id="cancelPickBuffetQtyBtn" style="padding:9px;font-size:0.88rem;">إلغاء</button>
             </div>
           </div>
+
         `;
 
         document.getElementById("pickQtyPlusBtn").onclick = () => {
